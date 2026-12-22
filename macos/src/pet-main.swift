@@ -1139,7 +1139,9 @@ final class Companion3D: NSObject, NSApplicationDelegate {
     func energyFreshnessLine() -> String { energy.freshnessLine() }
 
     func hoyolabStatusLine(compact: Bool = false) -> String {
-        guard hoyolabLinked else { return "尚未連動 HoYoLAB" }
+        guard hoyolabLinked else {
+            return energy.needsCleanup ? "已停止同步，鑰匙圈待清理。請重試清除。" : "尚未連動 HoYoLAB"
+        }
         guard let live = hoyolabLive() else {
             return energy.fetching ? "正在讀取 HoYoLAB…" : (energy.error ?? "尚未取得電量")
         }
@@ -1257,7 +1259,13 @@ final class Companion3D: NSObject, NSApplicationDelegate {
         NSApp.activate(ignoringOtherApps: true)
         let alert = NSAlert()
         alert.messageText = hoyolabLinked ? "HoYoLAB 絕區零帳號連動" : "連動 HoYoLAB 即時電量"
-        alert.informativeText = "請使用 HoYoLAB 的連動憑證，請勿填入 Mac 或遊戲密碼。先驗證再儲存。開啟本視窗不會讀取鑰匙圈，取消不會修改原連動。"
+        alert.informativeText = """
+        這是非官方工具，連動可能涉及服務條款與帳號風險。也可改用手動電量估算。請勿輸入密碼。
+
+        「測試連線」和「驗證並連動」都會將 UID、伺服器及 Cookie 憑證 ltuid_v2、ltoken_v2 傳給 HoYoLAB（sg-act-public-api.hoyolab.com）。取消無法撤回已送出的資料。
+
+        測試不儲存。連動成功後，憑證存入鑰匙圈，角色資料與電量存入本機偏好。勾選「僅本次連動」可保留原設定。
+        """
         let grid = NSGridView(numberOfColumns: 2, rows: 0)
         grid.rowSpacing = 8
         grid.columnSpacing = 8
@@ -1266,7 +1274,7 @@ final class Companion3D: NSObject, NSApplicationDelegate {
         let server = NSPopUpButton(frame: .zero, pullsDown: false)
         for s in ZZZServer.all { server.addItem(withTitle: s.title); server.lastItem?.representedObject = s.code }
         if let idx = ZZZServer.all.firstIndex(where: { $0.code == energy.server }) { server.selectItem(at: idx) }
-        let ltuid = NSTextField(string: "")
+        let ltuid = NSSecureTextField(string: "")
         ltuid.placeholderString = "ltuid_v2"
         let ltoken = NSSecureTextField(string: "")
         ltoken.placeholderString = "ltoken_v2"
@@ -1309,8 +1317,16 @@ final class Companion3D: NSObject, NSApplicationDelegate {
 
         let controls: [NSControl] = [uid, server, ltuid, ltoken, sessionOnly, alert.buttons[0], alert.buttons[1]]
         var pending = false
+        var cancelVerification: (() -> Void)?
         var saved = false
-        defer { pending = false; ltoken.stringValue = "" }
+        defer {
+            if pending {
+                pending = false
+                cancelVerification?()
+            }
+            ltuid.stringValue = ""
+            ltoken.stringValue = ""
+        }
         while true {
             let response = alert.runModal()
             if saved { return }
@@ -1324,7 +1340,7 @@ final class Companion3D: NSObject, NSApplicationDelegate {
             controls.forEach { $0.isEnabled = false }
             statusLabel.stringValue = "正在驗證 HoYoLAB…"
             statusLabel.textColor = .secondaryLabelColor
-            energy.verify(role: role, server: code, id: id, token: token) { [weak self] result in
+            cancelVerification = energy.verify(role: role, server: code, id: id, token: token) { [weak self] result in
                 guard pending, let self else { return }
                 defer {
                     pending = false
@@ -1353,7 +1369,7 @@ final class Companion3D: NSObject, NSApplicationDelegate {
                     case is PetKeychain.Failure:
                         statusLabel.stringValue = "HoYoLAB 驗證成功，鑰匙圈未儲存。可勾選「僅本次連動」。"
                     default:
-                        statusLabel.stringValue = error.localizedDescription
+                        statusLabel.stringValue = (error as? ZZZNoteError ?? .network).localizedDescription
                     }
                     statusLabel.textColor = .systemRed
                 }

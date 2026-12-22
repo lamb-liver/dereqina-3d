@@ -325,6 +325,23 @@ check(p.panel.isVisible, "automatic avoidance recovers")
 p.toggleHideShow()
 print("PASS manual and timed reveal, 50 rapid reversals, automatic avoidance cooldown")
 
+// Count calls only. No real foreground app, window list or title is read here.
+func verifyDesktopChecks() {
+    let front = PetRuntime.frontApp, scan = PetRuntime.activityWindows, windows = PetRuntime.windows
+    defer { PetRuntime.frontApp = front; PetRuntime.activityWindows = scan; PetRuntime.windows = windows }
+    var apps = 0, lists = 0
+    PetRuntime.frontApp = { apps += 1; return nil }
+    PetRuntime.activityWindows = { lists += 1; return [] as NSArray }
+    PetRuntime.windows = { _ in [] } // Use the synchronous test path.
+    p.refreshActivity()
+    check(apps == 0 && lists == 0 && p.timer == nil, "manual hide skips foreground and geometry checks")
+    p.toggleSnooze()
+    check(!p.avoidFullscreen && apps > 0 && lists > 0, "game routing still checks with fullscreen avoidance off")
+    p.toggleHideShow()
+    print("PASS manual hide and fullscreen preference have distinct desktop privacy effects")
+}
+verifyDesktopChecks()
+
 // Queue a desktop change before the previous scan can return to the main run loop.
 func verifyRoutingDuringWake() {
     let original = PetRuntime.activityWindows

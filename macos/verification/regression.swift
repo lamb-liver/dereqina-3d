@@ -26,7 +26,7 @@ func energyTests() throws {
         credentials[key] = value
     }, remove: { credentials.removeValue(forKey:$0); return Safety.SecretDeleteResult() })
     var responses: [(Result<ZZZNote, Error>) -> Void] = []
-    let fetch: EnergySession.Fetch = { _,_,_,_,reply in responses.append(reply) }
+    let fetch: EnergySession.Fetch = { _,_,_,_,reply in responses.append(reply); return {} }
     let e = EnergySession(defaults:prefs, store:store, fetch:fetch)
     let controller = Companion3D(energy:e)
     let cache = "pet.hoyolab.snapshot.v2"
@@ -141,7 +141,7 @@ func dueBatteryTest() throws {
     var replies: [(Result<ZZZNote,Error>)->Void] = []
     let session = EnergySession(defaults:prefs, store:.init(read: { _,_ in fatalError("no keychain") },
         write: { _,_ in fatalError("no keychain") }, remove: { _ in .init() }),
-        fetch: { _,_,_,_,reply in replies.append(reply) })
+        fetch: { _,_,_,_,reply in replies.append(reply); return {} })
     try session.link(role:"1",server:"JP",id:"123",token:"mock",verified:ZZZNote(current:239,max:240,restore:60),remember:false)
     let c = Companion3D(energy:session)
     c.panel = panel(p.panelSize)

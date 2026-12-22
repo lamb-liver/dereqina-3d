@@ -9,7 +9,8 @@ def run(folder, valid=True):
     if valid:
         assert r.returncode == 0 and 'specs=26' in r.stdout and '完整播放' in r.stdout, r
     else:
-        assert r.returncode == 1 and 'ERROR:' in r.stderr, r
+        assert r.returncode == 1 and 'ERROR:' in r.stderr, r.returncode
+        assert str(folder) not in r.stderr + r.stdout, 'private pack path in diagnostics'
 run(app/'Resources/pack')
 print('PASS standalone bundled resources and full stretch')
 with tempfile.TemporaryDirectory() as d:

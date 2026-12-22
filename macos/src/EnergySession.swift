@@ -58,7 +58,8 @@ final class EnergySession {
         case nil: return "立即重新整理"
         }
     }
-    typealias Fetch = (String, String, String, String, @escaping (Result<ZZZNote, Error>) -> Void) -> Void
+    typealias Fetch = (String, String, String, String, @escaping (Result<ZZZNote, Error>) -> Void) -> () -> Void
+    private var cancelRefresh: (() -> Void)?
     private let defaults: UserDefaults
     private let store: Store
     private let fetch: Fetch
@@ -112,6 +113,8 @@ final class EnergySession {
         pause = nil
         temporary = false
         generation = UUID()
+        cancelRefresh?()
+        cancelRefresh = nil
         fetching = false
         nextPoll = .distantPast
         snapshot = nil
@@ -131,7 +134,7 @@ final class EnergySession {
     }
 
     func verify(role: String, server: String, id: String, token: String,
-                completion: @escaping (Result<ZZZNote, Error>) -> Void) {
+                completion: @escaping (Result<ZZZNote, Error>) -> Void) -> () -> Void {
         fetch(role, server, id, token, completion)
     }
 
@@ -181,7 +184,7 @@ final class EnergySession {
         for key in [Self.account, HoYoLABZZZ.ltokenAccount, HoYoLABZZZ.ltuidAccount] {
             let result = store.remove(key)
             if !result.ok {
-                error = result.error
+                error = "鑰匙圈待清理。" + result.error
                 return result
             }
         }
@@ -247,7 +250,7 @@ final class EnergySession {
             case PetKeychain.Failure.invalid, PetKeychain.Failure.status(errSecItemNotFound):
                 suspend(.missingCredentials, error.localizedDescription)
             default:
-                suspend(.keychain, error.localizedDescription)
+                suspend(.keychain, (error as? PetKeychain.Failure)?.localizedDescription ?? "鑰匙圈暫時無法使用。")
             }
             updated?()
             return
@@ -256,14 +259,15 @@ final class EnergySession {
         if !temporary { defaults.removeObject(forKey: Self.pauseKey) }
         error = nil
         let ticket = generation
-        fetch(role, server, pair.id, pair.token) { [weak self] result in
+        cancelRefresh = fetch(role, server, pair.id, pair.token) { [weak self] result in
             guard let self, !Safety.staleHoYoLABResponse(ticket: ticket, epoch: self.generation, linked: self.linked) else { return }
+            self.cancelRefresh = nil
             self.fetching = false
             switch result {
             case .success(let note): self.accept(note)
             case .failure(let error):
                 if case ZZZNoteError.notLoggedIn = error { self.suspend(.expired, error.localizedDescription) }
-                else { self.error = error.localizedDescription }
+                else { self.error = (error as? ZZZNoteError ?? .network).localizedDescription }
             }
             self.updated?()
         }

@@ -23,7 +23,7 @@ extension Companion3D {
                 }
                 return valid
             } catch {
-                NSLog("影格包無法使用 · %@", error.localizedDescription)
+                NSLog("影格包無法使用，嘗試下一個來源")
                 if url.path == paths.first {
                     defaults.removeObject(forKey: "packPath")
                 }
@@ -37,7 +37,7 @@ extension Companion3D {
         if let i = args.firstIndex(of: "--pack"), args.indices.contains(i + 1) {
             do { return try PetPack(rootURL: URL(fileURLWithPath: args[i + 1])) }
             catch {
-                fputs("ERROR: \(error.localizedDescription)\n", stderr)
+                fputs("ERROR: 無法讀取或驗證指定的影格包。\n", stderr)
                 if testing { return nil }
             }
         }
@@ -64,7 +64,8 @@ extension Companion3D {
     private func retryAfterError(_ error: Error, startup: Bool) -> Bool {
         let alert = NSAlert()
         alert.messageText = startup ? "無法開啟影格包" : "未更換影格包"
-        alert.informativeText = Polish.packFallbackMessage(error.localizedDescription)
+        let detail = error is PackIssue ? "影格包內容不符合規格" : "請確認檔案可讀且格式正確"
+        alert.informativeText = Polish.packFallbackMessage(detail)
         alert.addButton(withTitle: "回到內建素材")
         alert.addButton(withTitle: "重新選擇…")
         alert.addButton(withTitle: startup ? "結束" : "保留目前版本")

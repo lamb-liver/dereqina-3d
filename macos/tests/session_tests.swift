@@ -7,11 +7,11 @@ enum SessionTests {
         let domain = "local.dereqina.test." + UUID().uuidString
         let prefs = UserDefaults(suiteName: domain)!
         defer { prefs.removePersistentDomain(forName: domain) }
-        prefs.set(true, forKey: "pet.hoyolab.enabled")
-        prefs.set("1300000000", forKey: "pet.hoyolab.role")
         var reads = [Bool]()
         var writes = 0
         var removals = 0
+        var cancelled = 0
+        var denyRemovalOf: String?
         var denied: OSStatus? = errSecUserCanceled
         var items = ["ltuid_v2": "123", "ltoken_v2": "fake"]
         var replies = [(Result<ZZZNote, Error>) -> Void]()
@@ -26,13 +26,23 @@ enum SessionTests {
             items[key] = value
         }, remove: { key in
             removals += 1
-            if denied != nil { return .init(ok:false, error:"cancelled") }
-            items.removeValue(forKey:key)
-            return .init()
+            if let denied, denyRemovalOf == nil || denyRemovalOf == key {
+                return PetKeychain.deletionResult(denied)
+            }
+            return PetKeychain.deletionResult(items.removeValue(forKey:key) == nil ? errSecItemNotFound : errSecSuccess)
         })
         func session() -> EnergySession {
-            EnergySession(defaults:prefs, store:store, fetch:{ _,_,_,_,reply in replies.append(reply) })
+            EnergySession(defaults:prefs, store:store, fetch:{ _,_,_,_,reply in
+                replies.append(reply)
+                return { cancelled += 1 }
+            })
         }
+        let clean = session()
+        clean.refresh()
+        clean.refresh(force:true)
+        precondition(!clean.linked && reads.isEmpty && replies.isEmpty)
+        prefs.set(true, forKey: "pet.hoyolab.enabled")
+        prefs.set("1300000000", forKey: "pet.hoyolab.role")
         let old = session()
         for _ in 0..<3 { old.refresh(force:true) }
         precondition(reads.isEmpty && old.pause == .legacy)
@@ -47,7 +57,10 @@ enum SessionTests {
         let note = ZZZNote(current:239,max:240,restore:30)
         replies.removeFirst()(.success(note))
         old.refresh(force:true)
-        replies.removeFirst()(.failure(ZZZNoteError.network("offline")))
+        let timeout = NSError(domain:NSURLErrorDomain, code:NSURLErrorTimedOut,
+                              userInfo:[NSLocalizedDescriptionKey:"private-test-value"])
+        replies.removeFirst()(.failure(timeout))
+        precondition(old.error == ZZZNoteError.network.localizedDescription)
         precondition(old.pause == nil && old.freshness() == .offline && reads.count == 3)
         precondition(old.freshnessLine().contains("上次同步") && old.freshnessLine(compact:true) == "離線")
         try old.link(role:"1300000000",server:"prod_gf_jp",id:"123",token:"fake",verified:note)
@@ -80,6 +93,38 @@ enum SessionTests {
         precondition(prefs.data(forKey:"pet.hoyolab.snapshot.v2") == nil && prefs.string(forKey:"pet.hoyolab.role") == nil)
         precondition(memory.unlink().ok && !memory.temporary && !memory.linked)
         precondition(before == (reads.count, writes, removals))
+        denied = nil
+        let active = session()
+        try active.link(role:"1300000000",server:"prod_gf_jp",id:"123",token:"fake",verified:note)
+        let original = items
+        active.refresh(force:true)
+        try active.link(role:"1300000001",server:"prod_gf_jp",id:"321",token:"mock",verified:note,remember:false)
+        precondition(cancelled == 1 && active.temporary)
+        replies.removeFirst()(.failure(ZZZNoteError.notLoggedIn))
+        precondition(active.error == nil && active.pause == nil && active.unlink().ok && items == original)
+        let restored = session()
+        precondition(restored.linked && restored.role == "1300000000" && restored.snapshot?.current == 239)
+        restored.refresh(force:true)
+        items["ltoken_v2"] = "mock"
+        items["ltuid_v2"] = "123"
+        denyRemovalOf = "ltoken_v2"
+        denied = errSecAuthFailed
+        precondition(!restored.unlink().ok && cancelled == 2 && restored.needsCleanup)
+        precondition(items[EnergySession.account] == nil && items.count == 2)
+        replies.removeFirst()(.success(note))
+        precondition(restored.snapshot == nil && prefs.data(forKey:"pet.hoyolab.snapshot.v2") == nil)
+        for status in [errSecUserCanceled, errSecInteractionNotAllowed, errSecNotAvailable] {
+            denied = status
+            let retry = session()
+            retry.refresh(force:true)
+            precondition(!retry.linked && retry.needsCleanup && replies.isEmpty)
+            precondition(!retry.unlink().ok && retry.needsCleanup && items.count == 2)
+        }
+        denied = nil
+        precondition(session().unlink().ok && items.isEmpty && !session().needsCleanup)
+        session().refresh(force:true)
+        precondition(replies.isEmpty && PetKeychain.deletionResult(errSecItemNotFound).missing)
+        print("PASS unlinked startup, cancellation, temporary account isolation, partial deletion and retry after restart")
         // Missing or malformed records cannot be repaired by approving another read.
         for bad in [nil, "not-json"] as [String?] {
             denied = nil

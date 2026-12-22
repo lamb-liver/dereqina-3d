@@ -64,14 +64,19 @@ enum PetKeychain {
     }
 
     static func delete(_ account: String) -> Safety.SecretDeleteResult {
-        let status = SecItemDelete(base(account) as CFDictionary)
+        deletionResult(SecItemDelete(base(account) as CFDictionary))
+    }
+
+    static func deletionResult(_ status: OSStatus) -> Safety.SecretDeleteResult {
         if status == errSecSuccess { return Safety.interpretSecretDelete(apiSucceeded: true, notFound: false, detail: "") }
         if status == errSecItemNotFound { return Safety.interpretSecretDelete(apiSucceeded: false, notFound: true, detail: "") }
         let detail: String
         switch status {
         case errSecUserCanceled:
             detail = "已停止同步。已取消刪除鑰匙圈項目，可稍後重試。"
-        case errSecAuthFailed, errSecInteractionNotAllowed:
+        case errSecAuthFailed:
+            detail = "未獲授權刪除鑰匙圈項目，請重新授權後再試。"
+        case errSecInteractionNotAllowed:
             detail = "鑰匙圈目前無法存取，請解鎖後再試。"
         case errSecNotAvailable:
             detail = "鑰匙圈服務無法使用，請稍後再試。"
@@ -125,14 +130,14 @@ struct ZZZNote {
 }
 
 enum ZZZNoteError: LocalizedError {
-    case notLoggedIn, notPublic, noRole, badResponse, server(Int, String), network(String)
+    case notLoggedIn, notPublic, noRole, badResponse, server(Int), network
     var errorDescription: String? {
         switch self {
         case .notLoggedIn: return "登入憑證無效或已過期，請重新複製 ltuid_v2 與 ltoken_v2。"
         case .notPublic: return "HoYoLAB 的即時便箋未公開，請到 HoYoLAB 戰績頁開啟「實時便箋」。"
         case .noRole: return "找不到這個 UID 的絕區零角色，請確認 UID 與伺服器。"
         case .badResponse: return "回應格式無法解析。"
-        case .server(let code, _): return "HoYoLAB 回傳錯誤（\(code)）。請稍後重試。"
+        case .server(let code): return "HoYoLAB 回傳錯誤（\(code)）。請稍後重試。"
         case .network: return "無法連線到 HoYoLAB，請確認網路後重試。"
         }
     }
@@ -189,12 +194,11 @@ enum HoYoLABZZZ {
         guard let root = try? JSONSerialization.jsonObject(with: data) as? [String: Any] else { throw ZZZNoteError.badResponse }
         let code = intValue(root["retcode"]) ?? -1
         if code != 0 {
-            let message = root["message"] as? String ?? ""
             switch code {
             case -100, 10001, -101: throw ZZZNoteError.notLoggedIn
             case 10102: throw ZZZNoteError.notPublic
             case -10001, 10002, -10002: throw ZZZNoteError.noRole
-            default: throw ZZZNoteError.server(code, message)
+            default: throw ZZZNoteError.server(code)
             }
         }
         guard let payload = root["data"] as? [String: Any],
@@ -226,13 +230,19 @@ enum HoYoLABZZZ {
             completionHandler(nil)
         }
     }
-    private static let session = URLSession(configuration: .ephemeral, delegate: NoRedirect(), delegateQueue: nil)
+    static let session: URLSession = {
+        let config = URLSessionConfiguration.ephemeral
+        config.httpShouldSetCookies = false
+        config.httpCookieAcceptPolicy = .never
+        config.httpCookieStorage = nil
+        config.urlCache = nil
+        return URLSession(configuration: config, delegate: NoRedirect(), delegateQueue: nil)
+    }()
 
-    static func fetch(roleID: String, server: String, ltuid: String, ltoken: String,
-                      completion: @escaping (Result<ZZZNote, Error>) -> Void) {
+    static func noteRequest(roleID: String, server: String, ltuid: String, ltoken: String) -> URLRequest? {
         var comps = URLComponents(string: endpoint)!
         comps.queryItems = [URLQueryItem(name: "server", value: server), URLQueryItem(name: "role_id", value: roleID)]
-        guard let url = comps.url else { completion(.failure(ZZZNoteError.badResponse)); return }
+        guard let url = comps.url else { return nil }
         var request = URLRequest(url: url, cachePolicy: .reloadIgnoringLocalCacheData, timeoutInterval: 15)
         request.setValue("ltuid_v2=\(ltuid); ltoken_v2=\(ltoken)", forHTTPHeaderField: "Cookie")
         request.setValue("5", forHTTPHeaderField: "x-rpc-client_type")
@@ -243,17 +253,28 @@ enum HoYoLABZZZ {
         request.setValue("https://act.hoyolab.com/", forHTTPHeaderField: "Referer")
         request.setValue("application/json, text/plain, */*", forHTTPHeaderField: "Accept")
         request.httpShouldHandleCookies = false
+        return request
+    }
+
+    // A form and a linked account can share the session without sharing cancellation.
+    static func fetch(roleID: String, server: String, ltuid: String, ltoken: String,
+                      completion: @escaping (Result<ZZZNote, Error>) -> Void) -> () -> Void {
+        guard let request = noteRequest(roleID: roleID, server: server, ltuid: ltuid, ltoken: ltoken) else {
+            completion(.failure(ZZZNoteError.badResponse))
+            return {}
+        }
         let task = session.dataTask(with: request) { data, response, error in
             let result: Result<ZZZNote, Error>
-            if let error {
-                result = .failure(ZZZNoteError.network(error.localizedDescription))
+            if error != nil {
+                result = .failure(ZZZNoteError.network)
             } else if let http = response as? HTTPURLResponse, !(200...299).contains(http.statusCode) {
-                result = .failure(http.statusCode == 401 ? ZZZNoteError.notLoggedIn : ZZZNoteError.server(http.statusCode, ""))
+                result = .failure(http.statusCode == 401 ? ZZZNoteError.notLoggedIn : ZZZNoteError.server(http.statusCode))
             } else if let data {
                 do { result = .success(try parse(data)) } catch { result = .failure(error) }
             } else { result = .failure(ZZZNoteError.badResponse) }
             DispatchQueue.main.async { completion(result) }
         }
         task.resume()
+        return { task.cancel() }
     }
 }

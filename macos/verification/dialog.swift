@@ -3,6 +3,8 @@ func views(_ root: NSView) -> [NSView] {
     [root] + root.subviews.flatMap(views)
 }
 var writes = 0
+var requests = 0
+var cancellations = 0
 var denySave = false
 var pendingReply: ((Result<ZZZNote, Error>) -> Void)?
 let mockStore = EnergySession.Store(read: { _,_ in fatalError("form read Keychain") },
@@ -12,14 +14,17 @@ let mockStore = EnergySession.Store(read: { _,_ in fatalError("form read Keychai
                                     }, remove: { _ in .init() })
 let demo = EnergySession(defaults:prefs, store:mockStore, fetch:{ _,_,_,_,reply in
     check(pendingReply == nil,"one request at a time")
+    requests += 1
     pendingReply = reply
+    return { cancellations += 1 }
 })
 let form = Companion3D(energy:demo)
 form.panel = p.panel
 form.closePanel = p.closePanel
 form.pack = p.pack
 let sample = ZZZNote(current:93,max:240)
-for cancel in [true,false] {
+for scenario in ["close", "test", "cancel", "save"] {
+    let before = requests
     var step = 0
     let start = Date()
     let timer = Timer(timeInterval:0.15,repeats:true) { _ in
@@ -29,17 +34,31 @@ for cancel in [true,false] {
         let buttons = all.compactMap { $0 as? NSButton }
         guard let save = buttons.first(where: { $0.title == "驗證並連動" }) else { return }
         if step == 0 {
+            check(requests == before, "opening the form sends nothing")
+            let labels = all.compactMap { ($0 as? NSTextField)?.stringValue }
+            check(labels.contains { $0.contains("帳號風險") && $0.contains("sg-act-public-api.hoyolab.com") &&
+                $0.contains("ltuid_v2") && $0.contains("ltoken_v2") }, "notice visible before sending")
+            if scenario == "close" {
+                buttons.first(where: { $0.title == "取消" })?.performClick(nil)
+                return
+            }
             let fields = all.compactMap { $0 as? NSTextField }.filter { $0.isEditable }
-            check(fields.count==3,"three form fields")
+            check(fields.count==3 && fields.filter { $0 is NSSecureTextField }.count == 2,"two masked credential fields")
             for field in fields {
                 check(field.stringValue.isEmpty,"no prefilling")
-                field.stringValue = field is NSSecureTextField ? "mock" : (field.placeholderString=="ltuid_v2" ? "123" : "1300000000")
+                field.stringValue = field.placeholderString=="ltoken_v2" ? "mock" : (field.placeholderString=="ltuid_v2" ? "123" : "1300000000")
             }
             step = 1
-            save.performClick(nil)
+            let submit = scenario == "test" ? buttons.first { $0.title == "測試連線" } : save
+            submit?.performClick(nil)
         } else if let reply = pendingReply {
             check(!save.isEnabled,"disable repeated submit")
-            if cancel {
+            if scenario == "test" {
+                pendingReply = nil
+                reply(.success(sample))
+                check(save.isEnabled && writes == 0 && !demo.linked, "test does not link")
+                buttons.first(where: { $0.title == "取消" })?.performClick(nil)
+            } else if scenario == "cancel" {
                 buttons.first(where: { $0.title == "取消" })?.performClick(nil)
             } else {
                 pendingReply = nil
@@ -67,12 +86,17 @@ for cancel in [true,false] {
     RunLoop.main.add(timer, forMode:.modalPanel)
     form.setupHoYoLAB()
     timer.invalidate()
-    if cancel {
+    if scenario == "close" || scenario == "test" {
+        check(requests == before + (scenario == "test" ? 1 : 0) && cancellations == 0, "exact request count")
+    } else if scenario == "cancel" {
+        check(cancellations == 1 && requests == before + 1,"cancel pending task once")
         pendingReply?(.success(sample))
+        pendingReply?(.failure(ZZZNoteError.network))
         pendingReply = nil
         check(!demo.linked && writes==0,"no save after cancel")
     } else {
-        check(demo.linked && demo.snapshot?.current==93 && writes==1 && pendingReply==nil,"save verified exactly once")
+        check(demo.linked && demo.snapshot?.current==93 && writes==1 && pendingReply==nil &&
+              cancellations == 1 && requests == before + 3, "save verified exactly once")
     }
 }
 print("PASS live AppKit mock-account form, cancellation, rejected request, denied keychain write, verified save")
