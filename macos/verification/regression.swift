@@ -238,3 +238,83 @@ func checkDisplayPreferences() {
     print("PASS positions, per-display sizes, migration and invalid saved values")
 }
 checkDisplayPreferences()
+
+func frameCacheChecks() throws {
+    guard p.pack.hasPoses else { return }
+    let pack = try PetPack(rootURL: p.pack.rootURL)
+    let store = FrameStore()
+    let idle = pack.clip("idle")
+    let first = DisplaySample(clip: idle, index: 0, flipped: false)
+    let original = store.frame(first, pack: pack, scale: 2) { nil }
+    guard let original else { check(false, "decode native frame"); return }
+    check(original.width < 288 && original.height == 312, "transparent columns removed")
+    check(store.bytes == original.bytesPerRow * original.height, "stride-based cost")
+    func restoredPixels(_ frame: CGImage) -> Data {
+        let context = CGContext(data: nil, width: 288, height: 312, bitsPerComponent: 8,
+                                bytesPerRow: 288 * 4, space: frame.colorSpace!,
+                                bitmapInfo: frame.bitmapInfo.rawValue)!
+        context.draw(frame, in: CGRect(x: (288 - frame.width) / 2, y: 0, width: frame.width, height: 312))
+        return Data(bytes: context.data!, count: context.bytesPerRow * context.height)
+    }
+    var clips = [String: LoadedClip]()
+    for id in ["idle", "start", "walk", "stop", "rightstart", "rightwalk", "rightstop"] {
+        let clip = pack.clip(id)
+        clips[id] = clip
+        for index in clip.images.indices {
+            let sample = DisplaySample(clip: clip, index: index, flipped: false)
+            let cached = store.frame(sample, pack: pack, scale: 2) { nil }
+            guard let cached else { check(false, "native cache admission"); return }
+            guard let full = FrameStore.nativeFrame(sample, pack: pack) else {
+                check(false, "decode reference frame"); return
+            }
+            check(restoredPixels(cached) == restoredPixels(full), "lossless centered frame")
+            check(store.bytes <= FrameStore.limit, "bounded frame store")
+        }
+    }
+    check(pack.cachedClipCount == 7 && clips.allSatisfy { pack.clip($0.key) === $0.value },
+          "return trip retains both directions")
+    check(store.frame(first, pack: pack, scale: 2) { nil } === original, "all 210 frames fit without evicting idle")
+    var renders = 0
+    func thumbnail() -> CGImage? {
+        renders += 1
+        return FrameStore.nativeFrame(first, pack: pack)?.cropping(to: CGRect(x: 0, y: 0, width: 144, height: 156))
+    }
+    let reduced = store.frame(first, pack: pack, scale: 1, thumbnail: thumbnail)
+    check(reduced?.width == 144 && store.frame(first, pack: pack, scale: 1, thumbnail: thumbnail) === reduced
+          && renders == 1, "scale change invalidates native pixels and reuses thumbnail")
+    let replacement = DisplaySample(clip: p.pack.clip("idle"), index: 0, flipped: false)
+    _ = store.frame(replacement, pack: p.pack, scale: 1, thumbnail: thumbnail)
+    check(renders == 2, "pack change invalidates matching frame IDs")
+    _ = pack.clip("perch")
+    check(pack.cachedClipCount == 6, "unrelated clips restore normal limit")
+    pack.setActiveClip("perch")
+    pack.trimCache()
+    store.clear()
+    check(pack.cachedClipCount == 2 && store.bytes == 0, "pressure retains only idle and active clips")
+    let window = petPanel(NSSize(width: 144, height: 156))
+    let view = Pet3DView(frame: .zero)
+    view.companion = p
+    window.contentView = view
+    view.setFrameSample(replacement)
+    for width in [144, 216, 144, 108, 144] {
+        window.setContentSize(PetSizes.size(width))
+        let children = view.subviews.compactMap { $0 as? FrameCanvas }
+        check(children.count == (width == 144 ? 1 : 0), "single renderer after resize")
+        guard let canvas = children.first else { continue }
+        check(canvas.hitTest(.zero) == nil && !canvas.isAccessibilityElement(), "parent owns interaction")
+        canvas.updateLayer()
+        let layers = canvas.layer?.sublayers ?? []
+        check(layers.count == 2 && layers.last?.contents != nil, "upright character displayed")
+        view.prevImage = view.currentImage
+        view.crossfadeAlpha = 0.5
+        canvas.updateLayer()
+        check(layers.first?.contents == nil && layers.last?.contents != nil, "blend replaces both layers")
+        view.endBlend()
+        view.currentImage = nil
+        canvas.updateLayer()
+        check(layers.allSatisfy { $0.contents == nil }, "no old image after clear")
+        view.setFrameSample(replacement)
+    }
+    print("PASS frame reuse, clip limits, pressure, scale, pack replacement and layer transitions")
+}
+try frameCacheChecks()

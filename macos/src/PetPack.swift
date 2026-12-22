@@ -207,7 +207,17 @@ private final class PackReader {
 final class PetPack {
     let rootURL: URL
     let manifest: PackManifest
-    let maxCachedClips = 6
+    // An uninterrupted round trip needs idle plus three clips per direction.
+    // Custom packs and unrelated animation combinations keep the six-clip limit.
+    static let gaitSet: Set<String> = ["idle","start","walk","stop","rightstart","rightwalk","rightstop"]
+    private static let usualLimit = 6
+    var maxCachedClips: Int { hasPoses ? Self.gaitSet.count : Self.usualLimit }
+
+    func frameData(_ id: String, at index: Int) -> Data? {
+        guard let frames = snapshots[id]?.frames, frames.indices.contains(index) else { return nil }
+        return frames[index]
+    }
+
     private let snapshots: [String: ClipSnapshot]
     private let lock = NSCondition()
     private let idle: LoadedClip
@@ -304,7 +314,10 @@ final class PetPack {
     }
 
     private func evictIfNeededLocked() {
-        while cache.count > maxCachedClips {
+        while cache.count > Self.usualLimit {
+            if hasPoses && cache.count == Self.gaitSet.count && cache.keys.allSatisfy(Self.gaitSet.contains) {
+                break
+            }
             guard let victim = lruOrder.first(where: { !pinnedIDs.contains($0) }) else { break }
             cache.removeValue(forKey: victim)
             if let idx = lruOrder.firstIndex(of: victim) { lruOrder.remove(at: idx) }

@@ -43,15 +43,15 @@ struct DisplaySample {
 }
 
 final class Pet3DView: NSView {
-    var currentImage: NSImage? { didSet { needsDisplay = true } }
+    var currentImage: NSImage? { didSet { invalidateFrame() } }
     var prevImage: NSImage?
     var prevFlipX = false
-    var crossfadeAlpha: CGFloat = 1.0 { didSet { if abs(oldValue - crossfadeAlpha) > 0.005 { needsDisplay = true } } }
-    var sillGuide: CGRect? { didSet { if oldValue != sillGuide { needsDisplay = true } } }
-    var insideShelf = false { didSet { if oldValue != insideShelf { needsDisplay = true } } }
+    var crossfadeAlpha: CGFloat = 1.0 { didSet { if abs(oldValue - crossfadeAlpha) > 0.005 { invalidateFrame() } } }
+    var sillGuide: CGRect? { didSet { if oldValue != sillGuide { invalidateFrame() } } }
+    var insideShelf = false { didSet { if oldValue != insideShelf { invalidateFrame() } } }
 
     // Feedback is drawn in the same panel and never expands the hit mask.
-    var emote: EmoteParticle? { didSet { needsDisplay = true } }
+    var emote: EmoteParticle? { didSet { invalidateFrame() } }
     var shadowYFrac: CGFloat {
         guard let p = companion, let pack = p.pack else { return 0.032 }
         return CGFloat(p.seat != nil || p.refuge != nil ? pack.manifest.seatYFrac : pack.manifest.footYFrac)
@@ -71,7 +71,7 @@ final class Pet3DView: NSView {
         return CGFloat(pose.alpha)
     }
 
-    private func drawContactShadow() {
+    func drawContactShadow() {
         let a = max(0.0, min(1.0, shadowAlpha))
         guard a > 0.02 else { return }
         let cx = bounds.midX
@@ -158,8 +158,8 @@ final class Pet3DView: NSView {
         }
     }
 
-    var dragTiltDeg: CGFloat = 0.0 { didSet { if abs(oldValue - dragTiltDeg) > 0.05 { needsDisplay = true } } }
-    var flipX = false { didSet { if oldValue != flipX { needsDisplay = true } } }
+    var dragTiltDeg: CGFloat = 0.0 { didSet { if abs(oldValue - dragTiltDeg) > 0.05 { invalidateFrame() } } }
+    var flipX = false { didSet { if oldValue != flipX { invalidateFrame() } } }
     weak var companion: Companion3D?
 
     var sample: DisplaySample?
@@ -187,6 +187,7 @@ final class Pet3DView: NSView {
     }
 
     func setFrameSample(_ value: DisplaySample) {
+        if sample == nil { configureCanvas() }
         sample = value
         flipX = value.flipped
         let image = value.clip.images[value.index]
@@ -227,9 +228,53 @@ final class Pet3DView: NSView {
     }
     override func accessibilityPerformPress() -> Bool { accessibilityPerformShowMenu() }
 
+    // Only the canonical bundled size has a layer renderer. Keep AppKit's
+    // original draw path and backing store for other sizes and custom packs.
+    private var canvas: FrameCanvas?
+
+    var uprightSample: (DisplaySample, PetPack)? {
+        guard prevImage == nil, emote == nil, sillGuide == nil, !insideShelf,
+              !hasPoseTransform, let sample, let pack = companion?.pack, pack.hasPoses,
+              sample.clip.images[sample.index] === currentImage else { return nil }
+        return (sample, pack)
+    }
+
+    private var hasPoseTransform: Bool {
+        abs(dragTiltDeg) > 0.05 || abs(squashX - 1) > 0.002 || abs(squashY - 1) > 0.002
+    }
+
+    func invalidateFrame() {
+        if let canvas { canvas.needsDisplay = true }
+        else { needsDisplay = true }
+    }
+
+    private func configureCanvas() {
+        let eligible = window != nil && bounds.size == CGSize(width: 144, height: 156)
+            && companion?.pack?.hasPoses == true
+        guard eligible != (canvas != nil) else { return }
+        clearDetail()
+        if eligible {
+            let child = FrameCanvas(frame: bounds)
+            child.wantsLayer = true
+            child.layerContentsRedrawPolicy = .onSetNeedsDisplay
+            canvas = child
+            addSubview(child)
+        } else {
+            canvas?.removeFromSuperview()
+            canvas = nil
+        }
+        needsDisplay = true
+    }
+
+    override func setFrameSize(_ newSize: NSSize) {
+        super.setFrameSize(newSize)
+        configureCanvas()
+    }
+
     // Release transparent pixels and window controls between animation ticks.
     override func viewDidMoveToWindow() {
         super.viewDidMoveToWindow()
+        configureCanvas()
         window?.acceptsMouseMovedEvents = true
     }
     override func updateTrackingAreas() {
@@ -268,7 +313,11 @@ final class Pet3DView: NSView {
         case sharpened(Int32)
     }
     private var detailMode: DetailMode?
-    func clearDetail() { detail.removeAllObjects(); detailMode = nil }
+    func clearDetail() {
+        detail.removeAllObjects()
+        detailMode = nil
+        canvas?.clearFrames()
+    }
     private func prepareDetail(_ mode: DetailMode) {
         guard detailMode != mode else { return }
         detail.removeAllObjects()
@@ -277,7 +326,7 @@ final class Pet3DView: NSView {
     override func viewDidChangeBackingProperties() {
         super.viewDidChangeBackingProperties()
         clearDetail()
-        needsDisplay = true
+        invalidateFrame()
     }
 
     private func imageForDisplay(_ input: NSImage) -> NSImage {
@@ -369,6 +418,15 @@ final class Pet3DView: NSView {
     }
 
     override func draw(_ dirtyRect: NSRect) {
+        if canvas != nil && NSGraphicsContext.current?.isDrawingToScreen == true {
+            NSColor.clear.setFill()
+            dirtyRect.fill(using: .copy)
+            return
+        }
+        paintFrame(dirtyRect)
+    }
+
+    func paintFrame(_ dirtyRect: NSRect) {
         NSColor.clear.setFill()
         dirtyRect.fill(using: .copy)
         guard let img = currentImage else { return }
@@ -376,7 +434,7 @@ final class Pet3DView: NSView {
         drawSillGuide()
         drawContactShadow()
         NSGraphicsContext.current?.imageInterpolation = .high
-        if abs(dragTiltDeg) > 0.05 || abs(squashX - 1) > 0.002 || abs(squashY - 1) > 0.002 {
+        if hasPoseTransform {
             let pivot = NSPoint(x: bounds.midX, y: bounds.height * shadowYFrac)
             let pose = NSAffineTransform()
             pose.translateX(by: pivot.x, yBy: pivot.y)

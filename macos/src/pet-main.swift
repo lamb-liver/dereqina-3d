@@ -2270,7 +2270,7 @@ final class Companion3D: NSObject, NSApplicationDelegate {
         lastPointer = point
         dragMotion.sample(point,at:now)
         let leftSeat = seat != nil
-        if !dragged { view.needsDisplay = true }
+        if !dragged { view.invalidateFrame() }
         dragged = true; visit = nil; seat = nil; queuedAction = nil; invalidSeatSince = nil
         approaching=nil
         if leftSeat { syncMenu() }
@@ -2431,7 +2431,7 @@ final class Companion3D: NSObject, NSApplicationDelegate {
                 let curve = Polish.landingCurve(height: Double(plan.height), impactSpeed: plan.topSpeed, scale: Double(panel.frame.width/144))
                 squash.impact(fallSpeed: plan.topSpeed * max(0.15, curve.impact), scale: Double(panel.frame.width/144))
                 view.endBlend()
-                view.needsDisplay = true
+                view.invalidateFrame()
             }
         }
         if clipTime >= plan.duration { finishLanding(in:area,now:now) }

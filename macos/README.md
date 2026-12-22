@@ -1,8 +1,14 @@
 # 德蕾琪娜 3D 0.6.0 · macOS
 
-Apple Silicon，macOS 13 以上。版本號 `0.6.0`，Build `35`，Bundle ID `local.dereqina.pet3d.companion`。建置目標為 `arm64-apple-macos13.0`。Intel Mac 不在此版支援範圍。
+Apple Silicon，macOS 13 以上。版本號 `0.6.0`，Build `37`，Bundle ID `local.dereqina.pet3d.companion`。建置目標為 `arm64-apple-macos13.0`。Intel Mac 不在此版支援範圍。
 
 本機產物以 `codesign --sign -` 做臨時簽章，未經公證。若系統無法驗證開發者，先確認來源，參閱[根目錄的開啟說明](../README.md#macos)及 [Apple 安全指引](https://support.apple.com/zh-tw/102445)。
+
+## Build 37 顯示與快取
+
+- 內建角色在 144 pt 時，待機和行走可直接顯示已解碼影格。2x 螢幕上的其他直立動作也可直接顯示原生影格。傾斜、落地回彈、交叉淡化與表情仍使用原有合成方式。其他尺寸保留原本的縮放與銳化。
+- `FrameCanvas` 負責顯示角色與陰影，`Pet3DView` 保留透明命中及互動。`FrameStore` 依實際像素列寬計算快取用量，上限 32 MiB。2x 快取只略過左右等寬且完全透明的欄位，置中顯示時保留原始位置、尺寸與命中遮罩。更換影格包、切換螢幕倍率或收到記憶體壓力通知時會清理快取。
+- 待機與雙向起步、行走、停止共七段可一起保留，切換其他動作組合時恢復六段上限。
 
 ## Build 35 架構整理
 
