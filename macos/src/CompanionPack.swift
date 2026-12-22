@@ -7,16 +7,27 @@ extension Companion3D {
             defaults.set(current, forKey: "previousPackPath")
         }
         defaults.set(url.path, forKey: "packPath")
+        defaults.removeObject(forKey: "preferBuiltInPack")
+    }
+
+    private func rememberBuiltIn() {
+        let defaults = PetRuntime.defaults
+        defaults.removeObject(forKey: "packPath")
+        defaults.removeObject(forKey: "previousPackPath")
+        // An explicit restore must outlast old copies in Application Support.
+        defaults.set(true, forKey: "preferBuiltInPack")
     }
 
     func initialPack(defaults: UserDefaults = PetRuntime.defaults, fallback: [URL]) -> PetPack? {
         var seen = Set<String>()
-        let paths = ["packPath", "previousPackPath"].compactMap { defaults.string(forKey: $0) }
-        for url in paths.map({ URL(fileURLWithPath: $0) }) + fallback {
+        let current = defaults.string(forKey: "packPath")
+        let previous = defaults.string(forKey: "previousPackPath")
+        let saved = [current, previous].compactMap { $0 }.map { URL(fileURLWithPath: $0) }
+        for url in saved + fallback {
             guard seen.insert(url.standardizedFileURL.path).inserted else { continue }
             do {
                 let valid = try PetPack(rootURL: url)
-                if let first = paths.first, first != url.path {
+                if !saved.isEmpty && current != url.path {
                     defaults.set(url.path, forKey: "packPath")
                     defaults.removeObject(forKey: "previousPackPath")
                     NSLog("已改用上次可讀的影格包")
@@ -24,12 +35,13 @@ extension Companion3D {
                 return valid
             } catch {
                 NSLog("影格包無法使用，嘗試下一個來源")
-                if url.path == paths.first {
-                    defaults.removeObject(forKey: "packPath")
-                }
             }
         }
         return nil
+    }
+
+    private func packProblem(_ error: Error) -> String {
+        (error as? PackIssue)?.message ?? "無法解析影格包，請確認檔案完整"
     }
 
     func loadStartupPack() -> PetPack? {
@@ -37,12 +49,15 @@ extension Companion3D {
         if let i = args.firstIndex(of: "--pack"), args.indices.contains(i + 1) {
             do { return try PetPack(rootURL: URL(fileURLWithPath: args[i + 1])) }
             catch {
-                fputs("ERROR: 無法讀取或驗證指定的影格包。\n", stderr)
+                fputs("ERROR: \(packProblem(error))\n", stderr)
                 if testing { return nil }
             }
         }
         let user = FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask).first
-        let fallback = [user?.appendingPathComponent("Dereqina3D/pack-pmx-0.5.11"),user?.appendingPathComponent("Dereqina3D/pack"), PetRuntime.resources?.appendingPathComponent("pack")].compactMap { $0 }
+        let legacy = [user?.appendingPathComponent("Dereqina3D/pack-pmx-0.5.11"),
+                      user?.appendingPathComponent("Dereqina3D/pack")].compactMap { $0 }
+        let builtin = [PetRuntime.resources?.appendingPathComponent("pack")].compactMap { $0 }
+        let fallback = PetRuntime.defaults.bool(forKey: "preferBuiltInPack") ? builtin + legacy : legacy + builtin
         if testing { return fallback.lazy.compactMap { try? PetPack(rootURL: $0) }.first }
         return initialPack(fallback: fallback)
     }
@@ -56,25 +71,41 @@ extension Companion3D {
                 let valid = try PetPack(rootURL: url)
                 rememberPack(url)
                 return valid
-            } catch { if !retryAfterError(error, startup: true) { break } }
+            } catch {
+                switch packErrorChoice(error, startup: true) {
+                case .alertFirstButtonReturn:
+                    // finishLaunching still owns panel creation. Do not install into a nil panel.
+                    if let builtin = startupBuiltInPack() { return builtin }
+                    let alert = NSAlert()
+                    alert.messageText = "無法還原內建影格包"
+                    alert.informativeText = "請重新選擇可用的影格包，或重新安裝 App。"
+                    alert.addButton(withTitle: "重新選擇…")
+                    alert.addButton(withTitle: "結束")
+                    if alert.runModal() != .alertFirstButtonReturn { return nil }
+                case .alertSecondButtonReturn: continue
+                default: return nil
+                }
+            }
         }
         return nil
     }
 
-    private func retryAfterError(_ error: Error, startup: Bool) -> Bool {
+    func startupBuiltInPack() -> PetPack? {
+        guard let url = PetRuntime.resources?.appendingPathComponent("pack"),
+              let loaded = try? PetPack(rootURL: url) else { return nil }
+        rememberBuiltIn()
+        return loaded
+    }
+
+    private func packErrorChoice(_ error: Error, startup: Bool) -> NSApplication.ModalResponse {
         let alert = NSAlert()
         alert.messageText = startup ? "無法開啟影格包" : "未更換影格包"
-        let detail = error is PackIssue ? "影格包內容不符合規格" : "請確認檔案可讀且格式正確"
-        alert.informativeText = Polish.packFallbackMessage(detail)
+        let detail = packProblem(error)
+        alert.informativeText = startup ? detail : Polish.packFallbackMessage(detail)
         alert.addButton(withTitle: "回到內建素材")
         alert.addButton(withTitle: "重新選擇…")
         alert.addButton(withTitle: startup ? "結束" : "保留目前版本")
-        let response = alert.runModal()
-        if response == .alertFirstButtonReturn {
-            restoreBuiltInPack()
-            return false
-        }
-        return response == .alertSecondButtonReturn
+        return alert.runModal()
     }
 
     private func promptForPackURL(showGuidance: Bool = false) -> URL? {
@@ -97,14 +128,23 @@ extension Companion3D {
     }
 
     @objc func choosePackFromMenu() {
-        guard !checkingPack, let url = promptForPackURL() else { return }
-        checkingPack = true
-        DispatchQueue.global(qos: .userInitiated).async {
+        guard packCheck == nil, let url = promptForPackURL() else { return }
+        checkPack(url)
+    }
+
+    func checkPack(_ url: URL, restoring: Bool = false) {
+        let ticket = UUID()
+        packCheck = ticket
+        packQueue.async { [weak self] in
             let result = Result { try PetPack(rootURL: url) }
             DispatchQueue.main.async { [weak self] in
-                guard let self else { return }
-                self.checkingPack = false
+                guard let self, self.packCheck == ticket else { return }
+                self.packCheck = nil
                 switch result {
+                case .success(let candidate) where restoring:
+                    self.installPack(candidate, persist: false)
+                    self.rememberBuiltIn()
+                    self.showHint("已還原內建影格包", glyph: .check, seconds: 3)
                 case .success(let candidate):
                     let m = candidate.manifest
                     let alert = NSAlert()
@@ -113,8 +153,14 @@ extension Companion3D {
                     alert.addButton(withTitle: "使用此影格包")
                     alert.addButton(withTitle: "取消")
                     if alert.runModal() == .alertFirstButtonReturn { self.installPack(candidate) }
+                case .failure where restoring:
+                    self.showHint("無法還原內建影格包，已保留目前角色。", glyph: .warning, seconds: 4)
                 case .failure(let error):
-                    if self.retryAfterError(error, startup: false) { self.choosePackFromMenu() }
+                    switch self.packErrorChoice(error, startup: false) {
+                    case .alertFirstButtonReturn: self.restoreBuiltInPack()
+                    case .alertSecondButtonReturn: self.choosePackFromMenu()
+                    default: break
+                    }
                 }
             }
         }
@@ -125,14 +171,6 @@ extension Companion3D {
             showHint("找不到內建影格包，請重新安裝 App。", glyph: .warning, seconds: 4)
             return
         }
-        do {
-            let loaded = try PetPack(rootURL: url)
-            PetRuntime.defaults.removeObject(forKey: "packPath")
-            PetRuntime.defaults.removeObject(forKey: "previousPackPath")
-            installPack(loaded, persist: false)
-            showHint("已還原內建影格包", glyph: .check, seconds: 3)
-        } catch {
-            showHint("無法還原內建影格包，請重新安裝 App。", glyph: .warning, seconds: 4)
-        }
+        checkPack(url, restoring: true)
     }
 }

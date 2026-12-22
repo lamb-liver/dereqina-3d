@@ -2,9 +2,9 @@
 
 **免費、非商業的《絕區零》同人桌寵，與官方無關。** 所有原作及第三方內容的權利歸各自權利人。權利人如不同意公開，我們會下架相關內容。[權利聲明與聯絡方式](#rights)
 
-**[MIT 授權](LICENSE)只涵蓋本專案有權授權的原創程式碼。[美術、角色、預渲染影格等素材明確排除](macos/NOTICE.txt)。** 倉庫公開範圍含原始碼、素材、測試附件與歷史版本，尚未正式發行安裝包。 macOS 是首階段驗收平台，Windows 實機測試另行安排，Linux 為附帶維護。自動建置產物僅供開發驗證。[macOS Build 38 連動與隱私](#hoyolab-與隱私)
+**[MIT 授權](LICENSE)只涵蓋本專案有權授權的原創程式碼。[美術、角色、預渲染影格等素材明確排除](macos/NOTICE.txt)。** 倉庫公開範圍含原始碼、素材、測試附件與歷史版本，尚未正式發行安裝包。 macOS 是首階段驗收平台，Windows 實機測試另行安排，Linux 為附帶維護。自動建置產物僅供開發驗證。[連動與隱私](#hoyolab-與隱私)
 
-德蕾琪娜 3D **0.6.0**（macOS Build 38）是可坐在窗沿、在桌面活動的陪伴角色。macOS、Linux、Windows 共用 `macos/pack` 與 `macos/Extras` 的預渲染影格；內建包合計 26 個不同的動作 ID（含方向及姿勢變體）。
+德蕾琪娜 3D **0.6.0**（macOS Build 39）是可坐在窗沿、在桌面活動的陪伴角色。角色由 3D 模型預渲染，以透明影格播放。macOS、Linux、Windows 共用 `macos/pack` 與 `macos/Extras`，內建 26 個動作 ID（含方向及姿勢變體），原始動畫每秒 15 格。
 
 核心陪伴、窗沿坐下、提醒與手動電量估算都可離線使用，不需帳號。HoYoLAB 絕區零電量同步是選用功能，macOS、Linux 與 Windows 都可連動、選擇伺服器（含歐服 `prod_gf_eu`）與解除連動。
 
@@ -12,7 +12,7 @@
 
 | | macOS | Linux | Windows |
 | --- | --- | --- | --- |
-| 版本 | 0.6.0（38） | 0.6.0 | 0.6.0 |
+| 版本 | 0.6.0（39） | 0.6.0 | 0.6.0 |
 | 架構與系統 | Apple Silicon，macOS 13 以上 | X11；GTK 3／Cairo／Xlib | Win32 x64；Windows 10 1703 以上或 Windows 11 |
 | 建置 | `bash macos/build.sh` | `cd linux && ./build.sh` | 在 Linux 執行 `cd windows && sh build_win.sh` |
 | 產物 | 專案根目錄 `德蕾琪娜3D.app` | `linux/dereqina-pet` | `windows/dist/DereqinaPet.exe`（須與 `pack`、`Extras` 同層） |
@@ -92,7 +92,7 @@ sh build_win.sh
 
 **不連動也能使用桌寵、提醒和手動電量估算。** 這是非官方工具，第三方存取可能涉及服務條款與帳號風險。請勿輸入密碼，或在截圖、Issues、私訊中提供 UID、Cookie 或 Token。
 
-### macOS Build 38 何時會連線
+### macOS 何時會連線
 
 | 操作 | 會發生什麼 |
 | --- | --- |
@@ -127,7 +127,9 @@ macOS 版不要求螢幕錄製權限。關閉全螢幕避讓後，遊戲辨識�
 多半是滑鼠穿透仍生效。再啟動一次程式選「恢復互動」，或從選單列／系統匣關閉穿透。規則或安靜模式造成的穿透，需先改規則或離開該 App。
 
 **外部影格包載入失敗**  
-程式會保留目前角色，並提供「回到內建素材」（macOS 設定裡的按鈕文字是「還原內建影格包」）。自備影格包須符合 `dereqina-3d-pack-v1`，並包含 `idle`、`walk`、`start`、`stop`、`sit`、`perch`、`rise`、`greeting`、`tuck`、`drowsy`、`look`、`stretch`。只有與內建 `macos/pack/manifest.json` 完全相同的包，才會再載入 `macos/Extras` 的互動姿勢。
+macOS 會先驗證整包，確認使用後才替換角色。若驗證失敗，可保留目前版本、重新選擇，或到「設定 → 支援 → 還原內建影格包」。[查看檔案大小、圖片尺寸與恢復方式](macos/README.md#影格包)
+
+自備影格包須符合 `dereqina-3d-pack-v1`，並包含 `idle`、`walk`、`start`、`stop`、`sit`、`perch`、`rise`、`greeting`、`tuck`、`drowsy`、`look`、`stretch`。只有與內建 `macos/pack/manifest.json` 完全相同的包，才會再載入 `macos/Extras` 的互動姿勢。
 
 <a id="rights"></a>
 ## 授權與素材權利

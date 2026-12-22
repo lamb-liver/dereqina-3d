@@ -58,13 +58,10 @@ static bool safeRel(const std::string& rel) {
 }
 
 static bool inflateRaw(const std::vector<uint8_t>& in, std::vector<uint8_t>& out, size_t expect) {
-    int len = 0;
-    char* raw = stbi_zlib_decode_noheader_malloc(reinterpret_cast<const char*>(in.data()), int(in.size()), &len);
-    if (!raw) return false;
-    bool ok = size_t(len) == expect;
-    if (ok) out.assign(reinterpret_cast<uint8_t*>(raw), reinterpret_cast<uint8_t*>(raw) + len);
-    free(raw);
-    return ok;
+    out.resize(expect);
+    int len = stbi_zlib_decode_noheader_buffer(reinterpret_cast<char*>(out.data()), int(expect),
+                                               reinterpret_cast<const char*>(in.data()), int(in.size()));
+    return len >= 0 && size_t(len) == expect;
 }
 
 static bool pngHeaderOk(const std::vector<uint8_t>& b, int w, int h) {
@@ -318,11 +315,11 @@ bool PetPack::load(const std::string& packDir, const std::string& extrasDir) {
         for (auto& spec : extra.clips) extraIds.insert(spec.id);
         if (extraIds.size() != counts.size()) { error = "缺少互動動作"; return false; }
         for (auto& kv : counts) if (!extraIds.count(kv.first)) { error = "缺少互動動作"; return false; }
+        Budget extraBudget;
+        extraBudget.reserve(extraBytes.size(), 0);
         for (auto& spec : extra.clips) {
             if (spec.frames != counts[spec.id]) { error = "互動影格數錯誤"; return false; }
             Snapshot snap;
-            Budget extraBudget;
-            extraBudget.reserve(extraBytes.size(), 0);
             if (!validateClip(extrasDir, spec, manifest, extraBudget, snap, error)) return false;
             snapshots[spec.id] = std::move(snap);
         }

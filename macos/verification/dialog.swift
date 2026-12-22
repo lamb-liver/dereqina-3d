@@ -2,6 +2,51 @@
 func views(_ root: NSView) -> [NSView] {
     [root] + root.subviews.flatMap(views)
 }
+func verifyPackChanges() {
+    let good = p.pack.rootURL
+    let missing = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+    let previous = p.pack!
+    func waitForPack(_ button: String?) {
+        let deadline = Date(timeIntervalSinceNow: 15)
+        var clicked = false
+        let timer = Timer(timeInterval: 0.05, repeats: true) { _ in
+            guard let root = NSApp.modalWindow?.contentView else { return }
+            guard let button, let control = views(root).compactMap({ $0 as? NSButton }).first(where: { $0.title == button })
+            else { fatalError("unexpected pack alert") }
+            clicked = true
+            control.performClick(nil)
+        }
+        RunLoop.main.add(timer, forMode: .modalPanel)
+        while p.packCheck != nil && Date() < deadline {
+            RunLoop.main.run(until: Date(timeIntervalSinceNow: 0.02))
+        }
+        timer.invalidate()
+        check(p.packCheck == nil && clicked == (button != nil), "expected pack decision")
+    }
+    p.checkPack(missing)
+    waitForPack("保留目前版本")
+    p.checkPack(good)
+    waitForPack("取消")
+    check(p.pack === previous && prefs.object(forKey:"packPath") == nil, "failure and cancel preserve current pack")
+    for _ in 0..<3 {
+        weak var old = p.pack
+        p.checkPack(good)
+        waitForPack("使用此影格包")
+        check(old === previous || old == nil, "prior replacement released")
+        check(p.pack !== previous && p.pack.specCount == 26 && prefs.string(forKey:"packPath") == good.path,
+              "confirmed replacement saved")
+    }
+    weak var last = p.pack
+    p.checkPack(missing)
+    p.restoreBuiltInPack()
+    waitForPack(nil)
+    check(last == nil && p.pack.specCount == 26 && prefs.object(forKey:"packPath") == nil &&
+          prefs.object(forKey:"previousPackPath") == nil, "restore supersedes delayed validation")
+    prefs.removeObject(forKey:"preferBuiltInPack")
+    print("PASS failed, cancelled, repeated and superseded pack changes, release and built-in restore")
+}
+verifyPackChanges()
+
 var writes = 0
 var requests = 0
 var cancellations = 0

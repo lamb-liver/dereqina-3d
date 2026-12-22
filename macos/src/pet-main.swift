@@ -455,7 +455,8 @@ final class Companion3D: NSObject, NSApplicationDelegate {
         )
     }
 
-    var checkingPack = false
+    var packCheck: UUID?
+    let packQueue = DispatchQueue(label: "local.dereqina.pet3d.pack", qos: .userInitiated)
     var invalidSeatSince: Double?
 
     func installPack(_ loaded: PetPack, persist: Bool = true) {

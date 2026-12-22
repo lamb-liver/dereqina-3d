@@ -72,8 +72,8 @@ private struct ClipSnapshot {
 
     func decode() throws -> LoadedClip {
         let mask = try Self.inflateMask(compressedMask, spec)
-        let images = try frames.enumerated().map { index, data -> NSImage in
-            guard let image = NSImage(data: data) else { throw PackIssue(spec.frameFiles[index]) }
+        let images = try frames.map { data -> NSImage in
+            guard let image = NSImage(data: data) else { throw PackIssue("無法解碼 PNG 影格") }
             return image
         }
         return LoadedClip(spec: spec, images: images, mask: mask)
@@ -96,9 +96,42 @@ private struct ClipSnapshot {
             }
         }
         guard status == Z_STREAM_END, stream.total_out == count, stream.avail_in == 0
-            else { throw PackIssue("遮罩損壞或長度不符 · \(s.maskFile)") }
+            else { throw PackIssue("遮罩損壞或長度不符") }
         buffer.removeLast()
         return buffer
+    }
+}
+
+// User-facing failures never echo filenames, clip IDs or underlying system errors.
+enum PackFile: String {
+    case manifest = "manifest.json", extras = "內建互動清單", frame = "PNG 影格", mask = "壓縮遮罩"
+
+    var limit: Int {
+        switch self {
+        case .manifest: return 2_000_000
+        case .extras: return 200_000
+        case .frame: return 8_000_000
+        case .mask: return 20_000_000
+        }
+    }
+}
+
+struct PackBudget {
+    private var bytesLeft = 192 * 1024 * 1024
+    private var pixelsLeft = 300_000_000
+
+    mutating func reserve(bytes: Int, for file: PackFile) throws {
+        guard bytes > 0 else { throw PackIssue("\(file.rawValue) 是空檔案") }
+        guard bytes <= file.limit else { throw PackIssue("\(file.rawValue) 超過 \(file.limit) 位元組") }
+        guard bytes <= bytesLeft else { throw PackIssue("影格包檔案總量超過 192 MiB") }
+        bytesLeft -= bytes
+    }
+
+    mutating func reserve(pixels: Int, maskPixels: Int) throws {
+        guard pixels <= 48_000_000 else { throw PackIssue("單段影像超過 4,800 萬像素") }
+        guard maskPixels <= 16_000_000 else { throw PackIssue("單段遮罩超過 1,600 萬像素") }
+        guard pixels <= pixelsLeft else { throw PackIssue("影格包影像總量超過 3 億像素") }
+        pixelsLeft -= pixels
     }
 }
 
@@ -106,16 +139,7 @@ private final class PackReader {
     let root: URL
     private let lock = NSLock()
     init(root: URL) { self.root = root }
-    private var remaining = 192 * 1024 * 1024
-    private var pixels = 0
-    // All workers draw from one budget, including the manifest and masks.
-    private func reserve(bytes: Int = 0, pixels count: Int = 0) -> Bool {
-        lock.lock(); defer { lock.unlock() }
-        guard bytes <= remaining, pixels + count <= 300_000_000 else { return false }
-        remaining -= bytes
-        pixels += count
-        return true
-    }
+    private var budget = PackBudget()
 
     func validateAll(_ specs: [PackClipSpec], manifest: PackManifest) throws -> [String: ClipSnapshot] {
         let jobs = specs.sorted { $0.frames > $1.frames }
@@ -143,15 +167,21 @@ private final class PackReader {
         return results
     }
 
-    func read(_ rel: String, limit: Int) throws -> Data {
-        guard Polish.packPathSafe(rel), !rel.hasPrefix("/"), !rel.contains("\u{0}"),
-              !rel.split(separator: "/").contains("..") else { throw PackIssue("路徑不合法 · \(rel)") }
+    func read(_ rel: String, as kind: PackFile) throws -> Data {
+        guard Polish.packPathSafe(rel), !rel.hasPrefix("/") else { throw PackIssue("檔案路徑必須相對於影格包") }
         let url = root.appendingPathComponent(rel).resolvingSymlinksInPath().standardizedFileURL
-        guard url.path.hasPrefix(root.path + "/"),
-              let props = try? url.resourceValues(forKeys: [.isRegularFileKey, .fileSizeKey]),
-              props.isRegularFile == true, let size = props.fileSize, size > 0, size <= limit, reserve(bytes: size),
-              let bytes = try? Data(contentsOf: url, options: .uncached), bytes.count == size
-            else { throw PackIssue("缺少檔案、無法讀取或超出容量 · \(rel)") }
+        guard url.path.hasPrefix(root.path + "/") else { throw PackIssue("檔案必須位於影格包內") }
+        let unavailable = PackIssue("\(kind.rawValue) 缺少或無法讀取，請確認資料夾與磁碟仍可用")
+        // Check and read the same open file. Never read past the reserved size plus one byte.
+        let fd = open(url.path, O_RDONLY | O_CLOEXEC | O_NOFOLLOW | O_NONBLOCK)
+        guard fd >= 0 else { throw unavailable }
+        let file = FileHandle(fileDescriptor: fd, closeOnDealloc: false)
+        defer { try? file.close() }
+        var info = stat()
+        guard fstat(fd, &info) == 0, info.st_mode & S_IFMT == S_IFREG else { throw unavailable }
+        let size = Int(info.st_size)
+        try lock.withLock { try budget.reserve(bytes: size, for: kind) }
+        guard let bytes = try? file.read(upToCount: size + 1), bytes.count == size else { throw unavailable }
         return bytes
     }
 
@@ -159,19 +189,22 @@ private final class PackReader {
         guard (1...600).contains(s.frames), s.frames == s.frameFiles.count,
               (1...120).contains(s.fps), s.width == m.frameWidth, s.height == m.frameHeight,
               s.maskWidth == m.maskWidth, s.maskHeight == m.maskHeight else {
-            throw PackIssue("影格數、尺寸或播放速率有誤 · \(s.id)")
+            throw PackIssue("影格數、尺寸或播放速率有誤")
         }
-        guard reserve(pixels: s.width * s.height * s.frames), s.width * s.height * s.frames <= 48_000_000,
-              s.maskWidth * s.maskHeight * s.frames <= 16_000_000 else {
-            throw PackIssue("片段超出解碼上限 · \(s.id)")
+        try lock.withLock {
+            try budget.reserve(pixels: s.width * s.height * s.frames, maskPixels: s.maskWidth * s.maskHeight * s.frames)
         }
-        let compressed = try read(s.maskFile, limit: 20_000_000)
+        let compressed = try read(s.maskFile, as: .mask)
         let mask = try ClipSnapshot.inflateMask(compressed, s)
         var frames: [Data] = [], cropped: [Int] = []
         for (i, rel) in s.frameFiles.enumerated() {
-            let bytes = try read(rel, limit: 8_000_000)
+            let bytes = try read(rel, as: .frame)
             try autoreleasepool {
-                guard bytes.starts(with: [137,80,78,71,13,10,26,10]),
+                // Reject an inconsistent IHDR before handing the image to ImageIO.
+                guard bytes.count >= 45,
+                      bytes.starts(with: [137,80,78,71,13,10,26,10,0,0,0,13,73,72,68,82]),
+                      bytes[16..<20].reduce(0, { ($0 << 8) | Int($1) }) == s.width,
+                      bytes[20..<24].reduce(0, { ($0 << 8) | Int($1) }) == s.height,
                       bytes.suffix(12).elementsEqual([0,0,0,0,73,69,78,68,174,66,96,130]),
                       let source = CGImageSourceCreateWithData(bytes as CFData, nil),
                       CGImageSourceGetCount(source) == 1,
@@ -179,18 +212,19 @@ private final class PackReader {
                       props[kCGImagePropertyPixelWidth] as? Int == s.width,
                       props[kCGImagePropertyPixelHeight] as? Int == s.height,
                       let image = CGImageSourceCreateImageAtIndex(source, 0, [kCGImageSourceShouldCacheImmediately: true] as CFDictionary),
+                      image.width == s.width, image.height == s.height,
                       CGImageSourceGetStatusAtIndex(source, 0) == .statusComplete
-                    else { throw PackIssue("PNG 損壞或尺寸不符 · \(rel)") }
+                    else { throw PackIssue("PNG 損壞或尺寸不符") }
                 let start = i * s.maskWidth * s.maskHeight
                 let plane = mask[start..<(start + s.maskWidth * s.maskHeight)]
                 guard plane.contains(where: { $0 > m.alphaThreshold }) else {
-                    throw PackIssue("遮罩全透明 · \(s.id) 第 \(i) 格")
+                    throw PackIssue("遮罩全透明 第 \(i + 1) 格")
                 }
                 if s.id == "stretch" {
                     guard let row = image.cropping(to: CGRect(x: 0, y: 0, width: s.width, height: 1)),
                           let ctx = CGContext(data: nil, width: s.width, height: 1, bitsPerComponent: 8,
                                               bytesPerRow: s.width * 4, space: CGColorSpaceCreateDeviceRGB(), bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue),
-                          let ptr = ctx.data else { throw PackIssue("無法檢查上緣 · \(rel)") }
+                          let ptr = ctx.data else { throw PackIssue("無法檢查上緣") }
                     ctx.clear(CGRect(x: 0, y: 0, width: s.width, height: 1))
                     ctx.draw(row, in: CGRect(x: 0, y: 0, width: s.width, height: 1))
                     let alpha = UnsafeBufferPointer(start: ptr.assumingMemoryBound(to: UInt8.self), count: s.width * 4)
@@ -250,20 +284,21 @@ final class PetPack {
             throw PackIssue("找不到影格包資料夾")
         }
         let reader = PackReader(root: rootURL.resolvingSymlinksInPath().standardizedFileURL)
-        let data = try reader.read("manifest.json", limit: 2_000_000)
+        let data = try reader.read("manifest.json", as: .manifest)
         guard let m = try? JSONDecoder().decode(PackManifest.self, from: data),
               m.schema == "dereqina-3d-pack-v1", (1...120).contains(m.fps),
               (1...2048).contains(m.frameWidth), (1...2048).contains(m.frameHeight),
               (1...m.frameWidth).contains(m.maskWidth), (1...m.frameHeight).contains(m.maskHeight),
               m.frameWidth * 13 == m.frameHeight * 12,
               (0...1).contains(m.footYFrac), (0...0.88).contains(m.seatYFrac),
-              (0...1).contains(m.sitXFrac), m.alphaThreshold < 255, m.clips.count <= 64
+              (0...1).contains(m.sitXFrac), m.alphaThreshold < 255
             else { throw PackIssue("manifest.json 格式、版本、尺寸、錨點或播放速率有誤") }
+        guard m.clips.count <= 64 else { throw PackIssue("基礎清單超過 64 段動作") }
         manifest = m
         var ids = Set<String>()
         for s in m.clips {
-            guard !s.id.isEmpty, ids.insert(s.id).inserted else { throw PackIssue("片段名稱重複或空白 · \(s.id)") }
-            if ["sit","rise","start","stop"].contains(s.id) && s.loop { throw PackIssue("過渡片段不可循環 · \(s.id)") }
+            guard !s.id.isEmpty, ids.insert(s.id).inserted else { throw PackIssue("片段名稱重複或空白") }
+            if ["sit","rise","start","stop"].contains(s.id) && s.loop { throw PackIssue("過渡片段不可循環") }
         }
         let required: Set<String> = ["idle","walk","start","stop","sit","perch","rise","greeting","tuck","drowsy","look","stretch"]
         let missing = required.subtracting(ids).sorted()
@@ -275,7 +310,7 @@ final class PetPack {
         if key == "1a90fe627dd028e0fa062be83a3400f8ae04bcd5c8799b110595fa13c58dd16b",
            let resources = PetRuntime.resources {
             let reader = PackReader(root:resources.appendingPathComponent("Extras").resolvingSymlinksInPath().standardizedFileURL)
-            let extra = try JSONDecoder().decode(PackManifest.self,from:reader.read("manifest.json",limit:200000))
+            let extra = try JSONDecoder().decode(PackManifest.self,from:reader.read("manifest.json", as: .extras))
             hasPoses = true
             let counts = ["gaze":90,"wriggle":24,"nuzzle":32,"breath":90,
                           "start":24,"stop":18,"rightstart":24,"rightwalk":18,

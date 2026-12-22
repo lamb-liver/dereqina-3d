@@ -185,6 +185,32 @@ check(CompanionStatus.snoozed(.distantFuture).shortTitle == "已收起","manual 
 check(CompanionStatus.snoozed(Date(timeIntervalSinceNow:599)).shortTitle == "收起 10 分","timed hide")
 check(p.pack.specCount == 26 && p.pack.stretchLimit == nil && p.pack.clip("stretch").images.count == 69,"full stretch")
 print("PASS manual and timed hide, 26 clips, uncropped 69-frame stretch")
+func packLimitsTest() throws {
+    func rejects(_ test: () throws -> Void) -> Bool {
+        do { try test(); return false } catch is PackIssue { return true } catch { return false }
+    }
+    for (file, limit) in [(PackFile.frame, 8_000_000), (.mask, 20_000_000),
+                          (.manifest, 2_000_000), (.extras, 200_000)] {
+        var budget = PackBudget()
+        try budget.reserve(bytes: limit, for: file)
+        check(rejects { try budget.reserve(bytes: limit + 1, for: file) }, "per-file limit")
+    }
+    // Exercise both accounting limits without allocating hundreds of MiB.
+    var budgets = [PackBudget(), PackBudget()]
+    for i in budgets.indices {
+        for _ in 0..<10 { try budgets[i].reserve(bytes: 20_000_000, for: .mask) }
+        try budgets[i].reserve(bytes: 192 * 1024 * 1024 - 200_000_000, for: .frame)
+        check(rejects { try budgets[i].reserve(bytes: 1, for: .frame) }, "total bytes")
+        check(rejects { try budgets[i].reserve(pixels: 48_000_001, maskPixels: 1) }, "clip pixels")
+        check(rejects { try budgets[i].reserve(pixels: 16_000_001, maskPixels: 16_000_001) }, "mask pixels")
+        for _ in 0..<6 { try budgets[i].reserve(pixels: 48_000_000, maskPixels: 16_000_000) }
+        try budgets[i].reserve(pixels: 12_000_000, maskPixels: 1)
+        check(rejects { try budgets[i].reserve(pixels: 1, maskPixels: 1) }, "total pixels")
+    }
+    print("PASS independent base and Extras budgets at the limit and one unit over")
+}
+try packLimitsTest()
+
 func packFallbackTest() throws {
     let bad = FileManager.default.temporaryDirectory.appendingPathComponent("pack-test-" + UUID().uuidString)
     try FileManager.default.createDirectory(at: bad, withIntermediateDirectories:true)
@@ -197,7 +223,31 @@ func packFallbackTest() throws {
     check(recovered?.specCount == 26 && recovered?.stretchLimit == nil && recovered != nil &&
           prefs.string(forKey:"packPath") == good.path && prefs.object(forKey:"previousPackPath") == nil,"pack recovery")
     prefs.removeObject(forKey:"packPath")
-    print("PASS missing assets fall back to last working pack")
+    prefs.set(good.path,forKey:"previousPackPath")
+    check(p.initialPack(defaults:prefs, fallback:[]) != nil &&
+          prefs.string(forKey:"packPath") == good.path && prefs.object(forKey:"previousPackPath") == nil,
+          "promote a lone previous path")
+    let boot = Companion3D()
+    let resources = PetRuntime.resources
+    PetRuntime.resources = bad
+    check(boot.startupBuiltInPack() == nil && prefs.string(forKey:"packPath") == good.path,
+          "unavailable built-in does not erase paths")
+    PetRuntime.resources = resources
+    prefs.set(bad.path,forKey:"previousPackPath")
+    check(boot.panel == nil && boot.startupBuiltInPack()?.specCount == 26 &&
+          prefs.object(forKey:"packPath") == nil && prefs.object(forKey:"previousPackPath") == nil &&
+          prefs.bool(forKey:"preferBuiltInPack"), "restore before panels exist")
+    prefs.removeObject(forKey:"preferBuiltInPack")
+    print("PASS last usable pack, interrupted startup and restoration before panel creation")
+
+    let copy = bad.appendingPathComponent("external")
+    try FileManager.default.copyItem(at:good, to:copy)
+    let external = try PetPack(rootURL:copy)
+    try FileManager.default.moveItem(at:copy, to:bad.appendingPathComponent("unavailable"))
+    check(external.clip("greeting").spec.id == "greeting" && external.clip("walk").spec.id == "walk",
+          "uncached clips survive a disconnected folder")
+    check((try? PetPack(rootURL:copy)) == nil, "cannot load missing folder again")
+    print("PASS snapshot playback after source folder disappears")
 }
 try packFallbackTest()
 
