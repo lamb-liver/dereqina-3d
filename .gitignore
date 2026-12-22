@@ -1,0 +1,32 @@
+# 建置產物
+*.app
+*.exe
+*.o
+*.res
+dist/
+build/
+linux/dereqina-pet
+linux/tests/host_tests
+linux/tests/fakewin
+linux/tests/xprobe
+windows/tests/host_tests
+*.icns
+
+# 封裝與系統垃圾
+*.zip
+*.tar.gz
+.DS_Store
+__MACOSX/
+._*
+Thumbs.db
+*.log
+
+# 本機測試與暫存建置
+.build-*/
+__pycache__/
+*.pyc
+.env
+.env.*
+*.p12
+*.mobileprovision
+macos/verification/*.png

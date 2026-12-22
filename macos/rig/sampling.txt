@@ -1,0 +1,33 @@
+  const wanted=[
+   ['swing','perch',75,35],['seatpat','perch',24,35],['boot','idle',30,0],['leftboot','idle',30,0],['wind','idle',240,0]
+  ].map(([id,base,count,angle])=>({id,file:base+'.vmd',angle,loop:id==='swing',seated:base==='perch',count,base}))
+  for(let ci=0;ci<wanted.length;ci++){
+   if(stopScan)throw Error('已取消匯出獨立桌寵包')
+   const spec=wanted[ci]
+   const match=vmdFiles.find(k=>k.split('/').pop().toLowerCase()===spec.file)
+   if(!match)continue
+   $('motions').value=match;$('next').value=''
+   loadMotion();play(false)
+   angle=spec.angle;$('angle').value=spec.angle;$('scale').value=100;$('pan').value=0
+   const n=spec.count
+   hairSample=null
+   const concatMask=new Uint8Array(n*MASK_WIDTH*MASK_HEIGHT)
+   const frameFiles=[]
+   let clipMaxY=-1
+   let lastYield=performance.now()
+   for(let i=0;i<n;i++){
+    if(stopScan)throw Error('已取消匯出獨立桌寵包')
+    if(performance.now()-lastYield>120){
+     $('progress').textContent='匯出獨立桌寵包 ['+(ci+1)+'/'+wanted.length+'] '+spec.id+' · 第 '+(i+1)+'/'+n+' 格'
+     await new Promise(r=>setTimeout(r,0));lastYield=performance.now()
+    }
+    const t=n===1?0:i*dur/n
+    extraPose=[spec.id,i,n];hairFrame=i
+    const pngB64=snap(PACK_CANONICAL_PT,(spec.id==='wind'?i%24:i)/15)
+    const fname='frames/'+spec.id+'/'+String(i).padStart(3,'0')+'.png'
+    files[fname]=bytes(pngB64)
+    frameFiles.push(fname)
+    const mInfo=extractAlphaMask(pic,maskCanvas)
+    concatMask.set(mInfo.alpha,i*MASK_WIDTH*MASK_HEIGHT)
+    if(mInfo.maxY>clipMaxY)clipMaxY=mInfo.maxY
+   }

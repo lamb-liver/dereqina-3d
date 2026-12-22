@@ -1,0 +1,94 @@
+德蕾琪娜 3D 0.6.0 授權範圍與第三方聲明
+
+MIT 僅適用於本專案有權授權的原創程式碼（含建置腳本與測試程式）。
+下列美術與素材明確排除於本專案 MIT 授權之外，無論是否嵌入程式或隨建置產物提供。
+
+• 《絕區零》、德蕾琪娜、角色設計、商標、名稱及相關視覺識別。
+• 美術、模型、材質、動作資料、預渲染影格、姿勢圖、精靈圖、遮罩、圖示、截圖及其衍生素材。
+• macos/pack/、macos/Extras/、assets/ 中的全部內容，其他路徑及歷史版本中的上述素材亦同。
+
+原作及素材權利歸 miHoYo／HoYoverse 及各自權利人。模型編輯署名為杏子酱Kyouko。
+本專案不授予上述素材的使用或再散布權。第三方程式碼沿用各自條款。
+權利人如不同意公開，請至 https://github.com/lamb-liver/dereqina-3d/issues 聯絡下架。
+
+The MIT License below covers only original project code, including build and
+test scripts. It excludes all art, characters, models, textures, motion data,
+pre-rendered frames, masks, sprites, icons, screenshots, branding and other
+assets, including macos/pack/, macos/Extras/ and assets/, even when bundled
+or embedded. Third-party components retain their respective licenses.
+
+=======================================================================
+本專案程式碼
+
+MIT License
+
+Copyright (c) 2026 lamb-liver and contributors
+
+Permission is hereby granted, free of charge, to any person obtaining a copy
+of this software and associated documentation files (the "Software"), to deal
+in the Software without restriction, including without limitation the rights
+to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+copies of the Software, and to permit persons to whom the Software is
+furnished to do so, subject to the following conditions:
+
+The above copyright notice and this permission notice shall be included in all
+copies or substantial portions of the Software.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+SOFTWARE.
+
+第三方元件
+=======================================================================
+stb_image 2.34
+https://github.com/nothings/stb
+檔案：shared/stb_image.h
+使用範圍：Linux 與 Windows 解碼 PNG。macOS 使用系統 ImageIO，不編譯此檔。
+
+This software is available under 2 licenses -- choose whichever you prefer.
+
+ALTERNATIVE A - MIT License
+Copyright (c) 2017 Sean Barrett
+Permission is hereby granted, free of charge, to any person obtaining a copy of
+this software and associated documentation files (the "Software"), to deal in
+the Software without restriction, including without limitation the rights to
+use, copy, modify, merge, publish, distribute, sublicense, and/or sell copies
+of the Software, and to permit persons to whom the Software is furnished to do
+so, subject to the following conditions:
+The above copyright notice and this permission notice shall be included in all
+copies or substantial portions of the Software.
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+SOFTWARE.
+
+ALTERNATIVE B - Public Domain (www.unlicense.org)
+This is free and unencumbered software released into the public domain.
+Anyone is free to copy, modify, publish, use, compile, sell, or distribute this
+software, either in source code form or as a compiled binary, for any purpose,
+commercial or non-commercial, and by any means.
+
+=======================================================================
+系統與工具鏈元件（未隨倉庫散布原始碼）
+
+macOS：AppKit、Core Graphics、ImageIO、zlib、Security / Keychain、
+ServiceManagement、Carbon HIToolbox、IOKit。
+
+Linux：GTK 3、Cairo、X11、zlib、libcurl、libsecret。由發行版套件提供。
+
+Windows：Win32、GDI、DWM、Shell、WinHTTP、認證管理員（advapi32）。
+交叉編譯使用 mingw-w64；產出的執行檔靜態連結執行期，並只匯入系統 DLL。
+
+=======================================================================
+未包含在 0.6.0 執行檔內
+
+目前倉庫與三平台執行檔都不包含 three.js、Ammo.js / Bullet，
+也不包含 Vuena「8 Free Blocky Characters」範例包。
+macos/rig 內的重繪腳本若要重跑，需另備原渲染工程副本；那些工具不在本倉庫。

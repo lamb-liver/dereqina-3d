@@ -1,0 +1,13 @@
+[Desktop Entry]
+Type=Application
+Version=1.0
+Name=德蕾琪娜 3D
+Name[zh_TW]=德蕾琪娜 3D
+GenericName=Desktop Companion
+Comment=德蕾琪娜 3D 0.6.0 桌面寵物
+Exec=dereqina-pet
+Icon=dereqina-pet
+Terminal=false
+Categories=Utility;
+StartupNotify=false
+X-GNOME-Autostart-enabled=true

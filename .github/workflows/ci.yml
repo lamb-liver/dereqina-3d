@@ -1,0 +1,122 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+    tags: ["v*"]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  macos:
+    name: macOS
+    runs-on: macos-15
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - name: Build, test, and package
+        run: cd macos && sh build_p0.sh
+      - name: Run macOS controller regression tests with isolated preferences
+        run: python3 macos/verification/test.py macos/pack
+      - name: Replay companion behavior
+        run: python3 macos/verification/test.py macos/pack --replay
+      - uses: actions/upload-artifact@v4
+        with:
+          name: dereqina-macos-0.6.0
+          path: macos/build/*.zip
+          if-no-files-found: error
+
+  linux:
+    name: Linux
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install build and X11 smoke dependencies
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends \
+            g++ pkg-config libgtk-3-dev libx11-dev zlib1g-dev \
+            libcurl4-openssl-dev libsecret-1-dev \
+            xvfb xfwm4 x11-utils python3-pil imagemagick
+      - name: Build, unit tests, and pack self-test
+        run: cd linux && sh build.sh
+      - name: X11 smoke test
+        run: |
+          set -eu
+          cd linux
+          gcc -O2 -o tests/xprobe tests/xprobe.c -lX11
+          gcc -O2 -o tests/fakewin tests/fakewin.c -lX11
+          bash tests/smoke_x11.sh
+          grep -q 'body probe hit pet=1' /tmp/dereqina-smoke/report.txt
+          grep -q 'pet exit code 0' /tmp/dereqina-smoke/report.txt
+      - name: Package tarball
+        run: |
+          set -eu
+          stage=dereqina-pet-linux-0.6.0
+          rm -rf "$stage"
+          mkdir -p "$stage"
+          cp linux/dereqina-pet linux/install.sh linux/dereqina-pet.desktop linux/dereqina-pet.png linux/README.md "$stage/"
+          cp macos/NOTICE.txt "$stage/"
+          cp -a macos/pack "$stage/pack"
+          cp -a macos/Extras "$stage/Extras"
+          tar -czf dereqina-pet-linux-0.6.0.tar.gz "$stage"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: dereqina-linux-0.6.0
+          path: dereqina-pet-linux-0.6.0.tar.gz
+          if-no-files-found: error
+
+  windows:
+    name: Windows (mingw-w64)
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install mingw-w64
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends \
+            g++ g++-mingw-w64-x86-64-posix binutils-mingw-w64-x86-64 zip zlib1g-dev
+      - name: Host tests, cross-compile, and PE import check
+        run: cd windows && sh build_win.sh
+      - name: Package zip
+        run: (cd windows/dist && zip -r ../../DereqinaPet-windows-0.6.0.zip .)
+      - uses: actions/upload-artifact@v4
+        with:
+          name: dereqina-windows-0.6.0
+          path: DereqinaPet-windows-0.6.0.zip
+          if-no-files-found: error
+
+  release:
+    name: GitHub Release
+    if: startsWith(github.ref, 'refs/tags/v')
+    needs: [macos, linux, windows]
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          path: artifacts
+      - name: Attach build artifacts to the release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -eu
+          tag="${GITHUB_REF_NAME}"
+          mapfile -d '' files < <(find artifacts -type f -print0)
+          if gh release view "$tag" >/dev/null 2>&1; then
+            gh release upload "$tag" "${files[@]}" --clobber
+          else
+            gh release create "$tag" "${files[@]}" \
+              --title "$tag" \
+              --notes "德蕾琪娜 3D ${tag}：macOS、Linux、Windows 建置產物。"
+          fi

@@ -1,0 +1,38 @@
+#!/bin/sh
+# 德蕾琪娜 3D 0.6.0 Windows x64：主機端測試 → 交叉編譯 → PE 相依檢查。
+set -eu
+cd "$(dirname "$0")"
+PACK="${PACK:-../macos/pack}"
+EXTRAS="${EXTRAS:-../macos/Extras}"
+OUT="${OUT_DIR:-dist}"
+CXX="${CXX_WIN:-x86_64-w64-mingw32-g++-posix}"
+command -v "$CXX" >/dev/null 2>&1 || CXX=x86_64-w64-mingw32-g++
+mkdir -p "$OUT" tests
+SRC="../shared/pack.cpp ../shared/energy.cpp ../shared/draw.cpp ../shared/companion.cpp"
+
+echo "== 主機端測試"
+g++ -std=c++17 -O2 -Wall -Wextra -I../shared -o tests/host_tests tests/host_tests.cpp $SRC -lm -lpthread
+./tests/host_tests "$PACK" "$EXTRAS"
+
+echo "== 資源檔"
+x86_64-w64-mingw32-windres -c 65001 -i res/DereqinaPet.rc -o "$OUT/DereqinaPet.res.o" -I res
+
+echo "== 交叉編譯 DereqinaPet.exe"
+"$CXX" -std=c++17 -O2 -Wall -Wextra -municode -mwindows -DNDEBUG -I../shared \
+  -o "$OUT/DereqinaPet.exe" src/main_win.cpp $SRC "$OUT/DereqinaPet.res.o" \
+  -static -static-libgcc -static-libstdc++ -s \
+  -ldwmapi -lshell32 -lcomdlg32 -lgdi32 -luser32 -lkernel32 -ladvapi32 -lole32 -lwinhttp -lwinpthread
+rm -f "$OUT/DereqinaPet.res.o"
+rm -rf "$OUT/pack" "$OUT/Extras" "$OUT/Resources"
+cp -a "$PACK" "$OUT/pack"
+cp -a "$EXTRAS" "$OUT/Extras"
+cp README.md "$OUT/README.md"
+cp ../macos/NOTICE.txt "$OUT/NOTICE.txt"
+
+echo "== PE 檢查"
+file "$OUT/DereqinaPet.exe" || true
+x86_64-w64-mingw32-objdump -p "$OUT/DereqinaPet.exe" | grep -i "DLL Name" | sort -u
+if x86_64-w64-mingw32-objdump -p "$OUT/DereqinaPet.exe" | grep -i "DLL Name" | grep -Eiv "KERNEL32|USER32|GDI32|SHELL32|DWMAPI|ADVAPI32|COMDLG32|OLE32|WINHTTP|msvcrt|api-ms-win-crt" ; then
+  echo "有非系統 DLL 相依！"; exit 1
+fi
+ls -l "$OUT/DereqinaPet.exe"

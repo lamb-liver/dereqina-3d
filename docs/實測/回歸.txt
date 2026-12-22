@@ -1,0 +1,34 @@
+PASS Dereqina3D standalone self-test (specs=26, cached=4/4, rssMB=151.1, seatYFrac=0.3158, footYFrac=0.0321)
+PASS energy session, stale replies, unlink, rollback, offline cache, unknown restore, timed refill, deferred notice, input validation
+PASS manual and timed hide, 26 clips, uncropped 69-frame stretch
+PASS missing assets fall back to last working pack
+PASS timers idle 15, nearby 30, gesture 15, hidden off. All panels offscreen.
+PASS 108 hat, sole, shift +8, last point, overlap 2, flush, moved 16, covered, replaced, closed, miss, lost support
+PASS 144 hat, sole, shift +8, last point, overlap 2, flush, moved 16, covered, replaced, closed, miss, lost support
+PASS 180 hat, sole, shift +8, last point, overlap 2, flush, moved 16, covered, replaced, closed, miss, lost support
+PASS 216 hat, sole, shift +8, last point, overlap 2, flush, moved 16, covered, replaced, closed, miss, lost support
+PASS gaze L/R/up, pass-through, animated grip, stroke level 3/8, cooldown, reset, wait 45/120, welcome x3
+PASS automatic wake, quiet, disabled
+PASS 108 left travel 136.62 blend ticks 0
+PASS 108 right travel 136.62 blend ticks 0
+PASS 144 left travel 182.15999999999997 blend ticks 0
+PASS 144 right travel 182.15999999999997 blend ticks 0
+PASS 180 left travel 227.70000000000005 blend ticks 0
+PASS 180 right travel 227.7 blend ticks 0
+PASS 216 left travel 273.2399999999999 blend ticks 0
+PASS 216 right travel 273.23999999999995 blend ticks 0
+PASS nine interrupted walks, grip to seat, grip to flight and seated hit mask
+PASS seat pat, repeated tap, swing, pause
+PASS five zones, anticipatory motion, double-click
+PASS lateral inertia, heave, return to neutral
+PASS intentional approach, pause, cooldown, abandon
+PASS 8/15/30 Hz, long stall, stretch completion and landing
+PASS real MSI MP273U headroom 0 inset true state perched
+SKIP unavailable or covered 300
+PASS real ASUS VG279Q1A headroom 0 inset true state perched
+PASS real ASUS VG279Q1A headroom 943 inset false state perched
+PASS real ASUS VG279Q1A headroom 0 inset true state perched
+PASS real ASUS VG279Q1A headroom 945 inset false state perched
+PASS standalone bundled resources and full stretch
+PASS rejected truncated PNG, mask and manifest, restored pack valid
+PASS 69 masks, four clear edges and stable foot row 150

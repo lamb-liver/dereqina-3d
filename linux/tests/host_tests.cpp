@@ -1,0 +1,535 @@
+#include "../../shared/companion.hpp"
+#include "../../shared/energy.hpp"
+#include "../../shared/motion.hpp"
+#include "../../shared/physics.hpp"
+#include "../../shared/pack.hpp"
+#include "../../shared/polish.hpp"
+#include "../../shared/product.hpp"
+#include "../../shared/safety.hpp"
+#include "../../shared/shield.hpp"
+#include <cmath>
+#include <cstdio>
+#include <fstream>
+#include <functional>
+#include <map>
+#include <string>
+#include <vector>
+
+static int fail(const char* msg) {
+    std::fprintf(stderr, "ERROR: %s\n", msg);
+    return 1;
+}
+
+int main(int argc, char** argv) {
+    std::string pack = argc > 1 ? argv[1] : "../macos/pack";
+    std::string extras = argc > 2 ? argv[2] : "../macos/Extras";
+    Companion pet;
+    if (!pet.loadPack(pack, extras)) {
+        std::fprintf(stderr, "ERROR: %s\n", pet.pack.error.c_str());
+        return 1;
+    }
+    std::string report = pet.selfTest();
+    if (report.find("ERROR:") != std::string::npos || report.find("PASS") == std::string::npos) {
+        std::fputs(report.c_str(), stderr);
+        return 1;
+    }
+    if (pet.pack.specCount() != 26) {
+        std::fprintf(stderr, "ERROR: expected 26 clips, got %d\n", pet.pack.specCount());
+        return 1;
+    }
+    ZZZNote note;
+    std::string err;
+    if (!parseZZZNote("{\"retcode\":0,\"data\":{\"energy\":{\"progress\":{\"current\":80,\"max\":240},\"restore\":57600}}}", note, err) ||
+        note.current != 80 || note.max != 240) {
+        return fail("parse note");
+    }
+    EnergySnapshot snap{"1000000001", "prod_gf_us", 80, 240, 57600, 0};
+    auto live = snap.live(0);
+    if (live.current != 80 || !live.secondsToFull) return fail("live energy");
+    DropPlan plan(DropCause::Release, 200, 1, 40, 31, 100, 80, 0, 1800);
+    if (plan.duration() <= 0 || plan.remaining(0) < 199) return fail("drop plan");
+    if (touchZone(0.5, 0.9, false) != PetTouch::Head || touchZone(0.2, 0.1, false) != PetTouch::LeftShoe)
+        return fail("touch zones");
+
+    if (walkEaseFactor(0.04, 2.0) >= 0.25) return fail("easing start");
+    if (walkEaseFactor(0.40, 2.0) < 0.98) return fail("easing cruise");
+    if (walkEaseFactor(1.2, 0.05) >= 0.30) return fail("easing stop");
+    if (std::abs(stridePlaybackRate(25.3, 50.6) - 0.5) > 0.02) return fail("stride sync");
+    if (edgeApproachFactor(8, 144) >= 0.55) return fail("edge decelerate");
+    if (crossfadeSeconds(false) < 0.10 || crossfadeSeconds(false) > 0.16) return fail("crossfade window");
+    if (crossfadeSeconds(true) != 0) return fail("instant landing cut");
+
+    TurnGate gate;
+    if (gate.request(true, 0.05)) return fail("turn should settle");
+    if (!gate.request(true, 0.20) || !gate.facingLeft) return fail("turn completes");
+    GazeHysteresis gaze;
+    if (gaze.observe(0.02) != 0) return fail("gaze deadzone");
+    if (gaze.observe(-0.20) != -1) return fail("gaze commit");
+    if (gaze.observe(-0.02) != -1) return fail("gaze hysteresis");
+
+    LandingSquash squash;
+    squash.impact(640, 1);
+    if (!(squash.scaleY < 0.97 && squash.scaleX > 1.0)) return fail("squash plant");
+    SpriteXform xf;
+    xf.scaleX = squash.scaleX;
+    xf.scaleY = squash.scaleY;
+    xf.pivotY = 0.032;
+    double ox = 0, oy = 0;
+    inverseSprite(0.5, 0.032, xf, ox, oy);
+    if (std::abs(ox - 0.5) > 1e-9 || std::abs(oy - 0.032) > 1e-9) return fail("feet stay planted");
+    for (int i = 0; i < 90; i++) squash.advance(1.0 / 60.0);
+    if (std::abs(squash.scaleY - 1) > 0.02) return fail("squash rebound");
+
+    DragSway sway;
+    for (int i = 0; i < 20; i++) sway.advance(900, 1.0 / 60.0, true, 1);
+    if (std::abs(sway.angle) <= 2 || std::abs(sway.angle) > 11.01) return fail("drag sway cap");
+    for (int i = 0; i < 80; i++) sway.advance(0, 1.0 / 60.0, false, 1);
+    if (std::abs(sway.angle) >= 0.4) return fail("drag sway damp");
+
+    PettingDetector petting;
+    std::optional<std::string> reply;
+    for (int i = 0; i < 18; i++) {
+        double x = 0.42 + 0.03 * std::sin(i * 0.7);
+        auto hit = petting.sample(x, 0.84, i * 0.05, true, false);
+        if (hit) reply = hit;
+    }
+    if (!reply || *reply != "nuzzle") return fail("petting detection");
+    PettingDetector clicky;
+    if (clicky.sample(0.5, 0.84, 0.1, true, true)) return fail("petting ignores clicks");
+
+    InactivityWatch idle;
+    idle.observe(0, true);
+    idle.observe(901, false);
+    if (!idle.observe(902, true)) return fail("welcome back");
+
+    BehaviorScheduler life;
+    std::string a = life.pick(0.1, 14, 4, true, true, 0);
+    std::string b = life.pick(0.1, 14, 4, true, true, 0);
+    if (a == b) return fail("scheduler repeat");
+    life.updateMood(2, 0, 0);
+    if (life.mood != Mood::Sleepy) return fail("night sleepy mood");
+
+    Safety::HotkeyChord fresh;
+    if (fresh.assigned || !Safety::advertisedLabel(fresh).empty()) return fail("fresh hotkeys unassigned");
+    Safety::HotkeyChord chord{true, unsigned('K'), Safety::MacOption | Safety::MacCommand, true, false, "⌥⌘K"};
+    if (Safety::advertisedLabel(chord) != "⌥⌘K") return fail("advertise registered hotkey");
+    chord.registered = false;
+    if (!Safety::advertisedLabel(chord).empty()) return fail("hide unregistered hotkey");
+    if (!Safety::macSystemConflict('D', Safety::MacOption | Safety::MacCommand)) return fail("opt-cmd-d conflict");
+    if (!Safety::macSystemConflict('H', Safety::MacOption | Safety::MacCommand)) return fail("opt-cmd-h conflict");
+    if (Safety::macSystemConflict('K', Safety::MacOption | Safety::MacCommand)) return fail("opt-cmd-k allowed");
+    if (Safety::menuTitle("持續滑鼠穿透", chord) != "持續滑鼠穿透") return fail("menu hides dead shortcut");
+
+    auto overlay = Safety::resolveOverlay(true, false, false, false, true, true, false, false);
+    if (!overlay.clickThrough || overlay.showHoverBar || !overlay.hoverIgnoresMouse || !overlay.hintIgnoresMouse)
+        return fail("click-through covers overlays");
+    overlay = Safety::resolveOverlay(false, true, false, false, true, true, false, false);
+    if (!overlay.clickThrough || overlay.showHoverBar) return fail("timed pass hides hover");
+    overlay = Safety::resolveOverlay(false, false, true, false, true, true, false, false);
+    if (!overlay.clickThrough) return fail("rule pass");
+    overlay = Safety::resolveOverlay(false, false, false, true, true, false, false, false);
+    if (!overlay.hideOverlays || overlay.showHoverBar) return fail("hidden hides overlays");
+    overlay = Safety::resolveOverlay(false, false, false, false, true, true, false, false);
+    if (!overlay.showHoverBar || overlay.hoverIgnoresMouse) return fail("interactive hover");
+
+    auto insets = Safety::titlebarInsets(Safety::Platform::Mac);
+    if (insets.left < 88 || insets.left > 100 || insets.right < 40) return fail("mac titlebar insets");
+    if (Safety::seatClearsTitlebar(40, 0, 800, insets)) return fail("traffic light exclusion");
+    if (Safety::seatClearsTitlebar(780, 0, 800, insets)) return fail("right control exclusion");
+    if (!Safety::seatClearsTitlebar(200, 0, 800, insets)) return fail("safe seat");
+    Rect win{0, 0, 800, 500};
+    if (!Safety::titlebarStripHit(20, 490, win, insets, true)) return fail("titlebar strip");
+    if (Safety::titlebarStripHit(20, 400, win, insets, true)) return fail("below titlebar");
+
+    if (Safety::maskUID("130012341234") != "••••1234") return fail("uid mask");
+    if (Safety::maskUID("12") != "**") return fail("short uid mask");
+    auto missing = Safety::interpretSecretDelete(false, true, "locked");
+    if (!missing.ok || !missing.missing) return fail("missing secret is success");
+    auto locked = Safety::interpretSecretDelete(false, false, "keychain locked");
+    if (locked.ok || locked.error.empty()) return fail("secret delete error");
+    auto leak = Safety::interpretSecretDelete(false, false, "failed cookie: ltoken_v2=secret");
+    if (Safety::looksSensitive(leak.error) || leak.error.find("secret") != std::string::npos) return fail("sanitize delete error");
+    if (!Safety::staleHoYoLABResponse(1, 2, true) || !Safety::staleHoYoLABResponse(2, 2, false) || Safety::staleHoYoLABResponse(2, 2, true))
+        return fail("stale generation");
+
+    Safety::RecoveryState rec;
+    rec.hidden = true;
+    rec.autoAvoidance = true;
+    rec.hideReason = "遊戲或全螢幕避讓中，結束後會自動恢復";
+    if (Safety::canRevealCharacter(rec)) return fail("avoidance blocks fake reveal");
+    if (Safety::recoverySummary(rec).find("避讓") == std::string::npos) return fail("recovery reason");
+
+    std::vector<Rect> displays{{0, 0, 1000, 800}, {1000, 0, 1000, 800}};
+    std::vector<bool> fits{true, true};
+    ActivityWindow full;
+    full.pid = 7;
+    full.bounds = {0, 0, 1000, 800};
+    full.game = false;
+    full.layer = 0;
+    full.onScreen = true;
+    auto route = GameShield::destination(7, false, {full}, displays, fits, 0, {}, true);
+    if (route.kind != GameShield::Destination::Rest || route.index != 1) return fail("per-screen fullscreen rest");
+    ActivityWindow full2 = full;
+    full2.bounds = {1000, 0, 1000, 800};
+    route = GameShield::destination(7, false, {full, full2}, displays, fits, 0, {}, true);
+    if (route.kind != GameShield::Destination::Hidden) return fail("both screens fullscreen hide");
+
+    Product::PassSources pass{true, false, true, false};
+    if (!Product::effectivePass(pass) || Product::passAnnotation(pass) != "此 App 仍要求穿透")
+        return fail("manual pass annotation");
+    pass = Product::clearManualPass(pass);
+    if (pass.preferenceManual || !pass.rule || !Product::effectivePass(pass))
+        return fail("clearing manual keeps rule");
+    pass.timed = true;
+    pass = Product::clearTimedPass(pass);
+    if (pass.timed || !pass.rule) return fail("timer expiry keeps rule");
+    Product::PassSources quiet{true, false, false, true};
+    quiet = Product::clearQuietMode(quiet);
+    if (!quiet.preferenceManual || !Product::effectivePass(quiet)) return fail("clearing quiet keeps manual");
+
+    Product::LifeSources lifeSrc{true, true, false};
+    if (Product::effectiveLife(lifeSrc) || Product::lifeAnnotation(lifeSrc) != "使用電池，暫停自主動作")
+        return fail("battery annotation");
+    lifeSrc.batteryPause = false;
+    if (!Product::effectiveLife(lifeSrc) || !Product::lifeAnnotation(lifeSrc).empty()) return fail("life preference stays");
+
+    const char* snapPath = "/tmp/dereqina-product-settings.json";
+    Settings store;
+    store.path = snapPath;
+    Product::PersistSnapshot persistSnap;
+    persistSnap.companionMode = "stay";
+    persistSnap.pinned = false;
+    persistSnap.lockClickThrough = true;
+    persistSnap.followAllSpaces = false;
+    persistSnap.approachCursor = true;
+    persistSnap.seekSill = false;
+    persistSnap.widthPt = 180;
+    persistSnap.lastScreenKey = "main";
+    persistSnap.lastFraction = 0.4;
+    Product::writeSnapshot(store, persistSnap);
+    Settings loadedStore;
+    loadedStore.load(snapPath);
+    auto loaded = Product::readSnapshot(loadedStore);
+    if (loaded.companionMode != "stay" || loaded.pinned || !loaded.lockClickThrough || loaded.followAllSpaces)
+        return fail("pin pass spaces persist");
+    if (!loaded.approachCursor || loaded.seekSill || loaded.widthPt != 180 || loaded.lastScreenKey != "main")
+        return fail("split flags and size persist");
+    loadedStore.setFlag("pet.explore", true);
+    loadedStore.remove("pet.approachCursor");
+    loadedStore.remove("pet.seekSill");
+    auto migrated = Product::readSnapshot(loadedStore);
+    if (!migrated.approachCursor || !migrated.seekSill) return fail("legacy explore migrates");
+
+    Product::HoverMachine hover;
+    Product::HoverSample sample;
+    sample.allowed = true;
+    sample.nearCharacter = true;
+    sample.now = 0;
+    if (Product::updateHover(hover, sample)) return fail("hover waits");
+    sample.now = 0.10;
+    if (Product::updateHover(hover, sample)) return fail("fast pass does not reveal");
+    sample.nearCharacter = false;
+    sample.now = 0.12;
+    if (Product::updateHover(hover, sample) || hover.phase != Product::HoverPhase::Idle)
+        return fail("leaving before delay cancels");
+    sample.nearCharacter = true;
+    sample.now = 1.0;
+    if (Product::updateHover(hover, sample)) return fail("delay starts again");
+    sample.now = 1.31;
+    if (!Product::updateHover(hover, sample) || hover.phase != Product::HoverPhase::Visible)
+        return fail("reveal after 300ms");
+    sample.nearCharacter = false;
+    sample.towardBar = true;
+    sample.now = 1.40;
+    if (!Product::updateHover(hover, sample)) return fail("grace triangle keeps toolbar");
+    sample.towardBar = false;
+    sample.now = 1.50;
+    if (!Product::updateHover(hover, sample) || hover.phase != Product::HoverPhase::Dismissing)
+        return fail("hysteresis starts");
+    sample.now = 1.60;
+    if (!Product::updateHover(hover, sample)) return fail("still visible during hysteresis");
+    sample.now = 1.80;
+    if (Product::updateHover(hover, sample)) return fail("dismiss after hysteresis");
+    hover = {};
+    Product::hoverPress(hover, 2);
+    if (Product::hoverRelease(hover, 2, false) != -1) return fail("drag out cancels");
+    Product::hoverPress(hover, 2);
+    if (Product::hoverRelease(hover, 2, true) != 2) return fail("mouseup inside activates");
+
+    Product::IntroGate intro;
+    intro.characterVisible = false;
+    intro.hiddenByAvoidance = true;
+    if (Product::canConsumeIntro(intro)) return fail("hidden intro is not consumed");
+    intro.characterVisible = true;
+    intro.hiddenByAvoidance = false;
+    if (!Product::canConsumeIntro(intro)) return fail("visible intro can be consumed");
+    intro.asleep = true;
+    if (Product::canConsumeIntro(intro)) return fail("sleep blocks intro");
+
+    if (Product::versionLabel("0.6.0", 18) != "德蕾琪娜 3D · 0.6.0（18）") return fail("dynamic version");
+    if (Product::versionLabel("1.2.3", 9).find("1.2.3") == std::string::npos) return fail("version from inputs");
+    if (Product::resetConfirmationText().find("永遠置頂") == std::string::npos) return fail("reset lists pin");
+    if (Product::missingScreenMessage() != "原螢幕未連接，移至主螢幕") return fail("actionable missing screen");
+    if (Product::loginStatusLabel(Product::LoginKind::RequiresApproval) != "待系統批准") return fail("login approval");
+    if (Product::hideShowTitle(true) != "顯示角色") return fail("hide slot toggles");
+    Product::StatusInput status;
+    if (Product::statusSummary(status) != "原地陪伴 · 主螢幕") return fail("default status");
+    status.hiddenManual = true;
+    status.hideMinutesLeft = 15;
+    if (Product::statusSummary(status) != "已收起 · 15 分鐘後顯示") return fail("timed hide status");
+    if (Product::recoveryAction(status) != "顯示角色") return fail("hidden recovery");
+
+    Companion persist;
+    persist.host = nullptr;
+    persist.platform = Safety::Platform::Linux;
+    persist.approachCursor = true;
+    persist.seekSill = false;
+    persist.pinned = false;
+    persist.lockClickThrough = true;
+    persist.mode = CompanionMode::Stay;
+    persist.prefs.path = "/tmp/dereqina-companion-persist.json";
+    persist.savePrefs();
+    Companion restored;
+    restored.loadPrefs("/tmp/dereqina-companion-persist.json");
+    if (restored.approachCursor != true || restored.seekSill != false || restored.pinned || !restored.lockClickThrough)
+        return fail("companion persistence round-trip");
+    if (restored.mode != CompanionMode::Stay) return fail("companion mode persist");
+
+    if (!Polish::allowCrossfade(true, false, "walk", "walk", false, false)) { /* expected block */ }
+    else return fail("opposing walk crossfade");
+    if (!Polish::allowCrossfade(true, true, "walk", "stop", false, false)) return fail("same facing blend");
+    if (!Polish::allowCrossfade(true, true, "idle", "start", false, true)) return fail("reduce motion keeps switch record");
+    auto tiny = Polish::landingCurve(3, 40, 1);
+    if (!tiny.skipDrop) return fail("low drop skip");
+    auto lowLand = Polish::landingCurve(24, 80, 1);
+    auto highLand = Polish::landingCurve(220, 640, 1);
+    if (!(lowLand.crouch < highLand.crouch && lowLand.squash < highLand.squash)) return fail("landing scale");
+    auto nearA = Polish::landingCurve(109, 400, 1);
+    auto nearB = Polish::landingCurve(111, 400, 1);
+    if (std::abs(nearA.flightBlend - nearB.flightBlend) >= 0.12) return fail("110 pt landing jump");
+
+    Polish::ActionQueue queue;
+    if (!queue.offer("greeting", Polish::ActionPriority::User, Polish::ActionPriority::Autonomous)) return fail("queue user");
+    if (!queue.offer("stretch", Polish::ActionPriority::User, Polish::ActionPriority::Autonomous) || queue.pending != "stretch")
+        return fail("replace pending");
+    if (queue.offer("look", Polish::ActionPriority::Autonomous, Polish::ActionPriority::User)) return fail("autonomy overrides user");
+    queue.clear();
+    if (queue.pending) return fail("clear pending");
+    if (!Polish::quietAllowsUserClick(true, true, false)) return fail("quiet clicks");
+    if (Polish::quietAllowsAutonomy(true, true, false, false, false)) return fail("quiet autonomy");
+    if (!Polish::reduceMotionActive(false, true) || !Polish::reduceMotionActive(true, false)) return fail("reduce motion sources");
+    if (Polish::clampFrameDt(2.5) != Polish::kMaxFrameDt) return fail("dt clamp");
+
+    Polish::VisibilitySources vis{false, true, true, false};
+    Polish::PassLayer passLayer{true, true, true};
+    Polish::AutonomySources lifeLayer{true, true, true, false};
+    auto rules = Polish::resolveRules(vis, passLayer, lifeLayer);
+    if (rules.visible || !rules.clickThrough || rules.autonomous) return fail("three layer resolve");
+    vis.manualHide = false;
+    rules = Polish::resolveRules(vis, passLayer, lifeLayer);
+    if (rules.visible || !rules.clickThrough) return fail("clear hide keeps app hide");
+    passLayer.manual = false;
+    rules = Polish::resolveRules(vis, passLayer, lifeLayer);
+    if (!rules.clickThrough) return fail("clear manual keeps timed/rule");
+    lifeLayer.quiet = false;
+    rules = Polish::resolveRules(vis, passLayer, lifeLayer);
+    if (rules.autonomous) return fail("clear quiet keeps battery");
+
+    if (Polish::reminderDecision(true, false) != Polish::ReminderDecision::ConfirmReplace) return fail("reminder confirm");
+    if (Polish::reminderReplacePrompt("water", "21:40").find("喝口水") == std::string::npos) return fail("replace prompt");
+    if (Polish::missedReminderPolicy("water", 40 * 60, false, false) != Polish::MissedReminder::SkipStale) return fail("stale water");
+    if (Polish::missedReminderPolicy("rest", 120, true, false) != Polish::MissedReminder::Hold) return fail("held reminder");
+    if (Polish::missedReminderPolicy("rest", 120, false, true) != Polish::MissedReminder::SkipStale) return fail("dedupe reminder");
+    if (Polish::missedReminderPolicy("zzzBattery", 10, false, false) != Polish::MissedReminder::RefreshEnergyFirst)
+        return fail("battery refresh first");
+
+    if (Polish::validateManualEnergy("", false).ok) return fail("empty energy");
+    if (Polish::validateManualEnergy("-3", false).ok) return fail("negative energy");
+    if (Polish::validateManualEnergy("240", false).ok) return fail("full energy");
+    if (Polish::validateManualEnergy("241", false).ok) return fail("over energy");
+    if (!Polish::validateManualEnergy("80", true).cancelled) return fail("cancel energy");
+    auto energyOk = Polish::validateManualEnergy("120", false);
+    if (!energyOk.ok || energyOk.assumption.find("上限 240") == std::string::npos) return fail("valid energy");
+
+    if (std::string(Polish::freshnessLabel(Polish::EnergyFreshness::FirstLoad)) != "首次載入") return fail("freshness first");
+    if (Polish::classifyFreshness(true, false, true, false, true, 0, 20) != Polish::EnergyFreshness::Offline) return fail("offline freshness");
+    EnergySnapshot staleSnap{"1", "prod_gf_jp", 200, 240, 40 * 360, 0};
+    if (Polish::mayAnnounceFull(staleSnap, 40 * 360, Polish::EnergyFreshness::Offline, false)) return fail("stale full announce");
+    EnergySnapshot fullSnap{"1", "prod_gf_jp", 240, 240, 0, 0};
+    if (Polish::mayAnnounceFull(fullSnap, 10, Polish::EnergyFreshness::Synced, true)) return fail("repeat full announce");
+    if (!Polish::mayAnnounceFull(fullSnap, 10, Polish::EnergyFreshness::Synced, false)) return fail("fresh full announce");
+
+    if (Polish::packPathSafe("../secret") || Polish::packPathSafe("/tmp/pack/../../etc")) return fail("pack traversal");
+    if (!Polish::packPathSafe("/tmp/pack")) return fail("safe pack path");
+    {
+        const char* persistPath = "/tmp/dereqina-atomic-settings.json";
+        Settings atomic;
+        atomic.path = persistPath;
+        atomic.setStr("keep", "old");
+        atomic.save();
+        atomic.setStr("keep", "new");
+        atomic.save();
+        Settings reread;
+        if (!reread.load(persistPath) || reread.str("keep") != "new") return fail("atomic settings save");
+        std::ifstream leftover(std::string(persistPath) + ".tmp");
+        if (leftover) return fail("settings tmp leftover");
+    }
+    PetPack bad;
+    if (bad.load("/tmp/dereqina-missing-pack-dir", extras)) return fail("missing pack dir");
+    PetPack kept;
+    if (!kept.load(pack, extras)) return fail("reload good pack");
+    int specs = kept.specCount();
+    PetPack broken;
+    if (broken.load("/tmp/dereqina-missing-pack-dir", extras) || kept.specCount() != specs) return fail("failed load keeps previous");
+    if (Polish::packFallbackMessage("資料夾已移動").find("內建素材") == std::string::npos) return fail("fallback copy");
+
+    {
+        Settings stamp;
+        stamp.path = "/tmp/dereqina-fireat.json";
+        stamp.setNum("pet.reminder.fireAt", 1797851234.5);
+        stamp.save();
+        std::ifstream raw("/tmp/dereqina-fireat.json");
+        std::string body((std::istreambuf_iterator<char>(raw)), std::istreambuf_iterator<char>());
+        if (body.find("1.79785e+09") != std::string::npos || body.find("e+09") != std::string::npos)
+            return fail("fireAt scientific truncation");
+        Settings loaded;
+        if (!loaded.load("/tmp/dereqina-fireat.json")) return fail("fireAt reload");
+        if (std::abs(loaded.num("pet.reminder.fireAt", 0) - 1797851234.5) >= 1e-3) return fail("fireAt precision");
+    }
+
+    Product::StatusInput normalMenu;
+    if (Product::recoveryAction(normalMenu) != "立即收起") return fail("normal recovery is hide");
+    auto normalTitles = Product::topLevelControlTitles(normalMenu);
+    bool hasHide = false;
+    for (auto& t : normalTitles) if (t == "立即收起") hasHide = true;
+    if (!hasHide) return fail("top-level menu dropped 立即收起");
+    Product::StatusInput hiddenMenu;
+    hiddenMenu.hiddenManual = true;
+    auto hiddenTitles = Product::topLevelControlTitles(hiddenMenu);
+    int showCount = 0;
+    for (auto& t : hiddenTitles) if (t == "顯示角色") showCount++;
+    if (showCount != 1) return fail("hidden menu show title");
+
+    if (zzzSavedServer("prod_gf_eu") != "prod_gf_eu") return fail("save keeps EU");
+    if (zzzSuggestedServer("1500123489", "prod_gf_jp", false) != "prod_gf_eu") return fail("uid 15 suggests EU");
+    if (zzzSuggestedServer("1300123489", "prod_gf_eu", true) != "prod_gf_eu") return fail("explicit EU not overwritten");
+    if (zzzSuggestedServer("1000123489", "prod_gf_jp", false) != "prod_gf_us") return fail("uid 10 suggests US");
+    if (zzzSuggestedServer("1700123489", "prod_gf_jp", false) != "prod_gf_sg") return fail("uid 17 suggests SG");
+    const char* servers[] = {"prod_gf_jp", "prod_gf_sg", "prod_gf_us", "prod_gf_eu"};
+    for (auto* code : servers) {
+        Companion saved;
+        saved.hoyolabServer = code;
+        saved.hoyolabRole = "1500123489";
+        saved.hoyolabLinked = true;
+        saved.prefs.path = "/tmp/dereqina-hoyolab-server.json";
+        saved.savePrefs();
+        Companion loaded;
+        loaded.loadPrefs("/tmp/dereqina-hoyolab-server.json");
+        if (loaded.hoyolabServer != code) return fail("hoyolab server persist");
+    }
+
+    struct StubHost : Host {
+        double now = 10;
+        double unix = 1'700'000'000;
+        bool visible = true;
+        std::map<std::string, std::string> secrets;
+        std::vector<ActivityWindow> wins;
+        std::optional<int> front;
+        double uptime() override { return now; }
+        double unixNow() override { return unix; }
+        Pt cursor() override { return {40, 40}; }
+        int buttons() override { return 0; }
+        std::vector<ScreenInfo> screens() override {
+            return {ScreenInfo{"0", "螢幕", {0, 0, 1920, 1080}, {0, 0, 1920, 1040}, 1}};
+        }
+        std::vector<ActivityWindow> windows() override { return wins; }
+        std::optional<int> frontPid() override { return front; }
+        bool frontIsSystem() override { return !front.has_value(); }
+        bool classifyGame(const ActivityWindow& w) override { return w.game; }
+        bool onBattery() override { return false; }
+        void place(Rect) override {}
+        void setVisible(bool v) override { visible = v; }
+        void setPassThrough(bool) override {}
+        void requestRedraw() override {}
+        void showHint(const std::string&, const std::string&, double, bool, double) override {}
+        void announcePass(bool) override {}
+        void syncChrome() override {}
+        std::string configDir() override { return "/tmp"; }
+        bool secretRead(const std::string& account, std::string& value) override {
+            auto it = secrets.find(account);
+            if (it == secrets.end()) return false;
+            value = it->second;
+            return true;
+        }
+        bool secretWrite(const std::string& account, const std::string& value) override {
+            secrets[account] = value;
+            return true;
+        }
+        bool secretDelete(const std::string& account, std::string& error) override {
+            secrets.erase(account);
+            error.clear();
+            return true;
+        }
+        void httpGetNote(const std::string&, const std::string&, const std::string&, const std::string&,
+                         std::function<void(bool, ZZZNote, std::string)> done) override {
+            done(false, {}, "offline");
+        }
+    };
+
+    {
+        Companion recover;
+        if (!recover.loadPack(pack, extras)) return fail("recover pack");
+        StubHost host;
+        recover.host = &host;
+        recover.platform = Safety::Platform::Linux;
+        recover.start(host.now);
+        recover.refreshActivity();
+        recover.toggleHide();
+        if (!recover.snoozeUntil) return fail("manual hide sets snooze");
+        if (host.visible) return fail("manual hide unmaps");
+        if (recover.hideReason() != "手動收起中") return fail("manual hide reason");
+        if (!recover.recoverShowCharacter()) return fail("recoverShowCharacter after manual hide");
+        if (recover.snoozeUntil) return fail("recover clears snooze");
+        if (!host.visible) return fail("recover remaps window");
+        if (!recover.interactive()) return fail("recover restores interactive");
+    }
+
+    {
+        Companion blocked;
+        if (!blocked.loadPack(pack, extras)) return fail("avoid pack");
+        StubHost host;
+        ActivityWindow game;
+        game.pid = 99;
+        game.id = 1;
+        game.bounds = {0, 0, 1920, 1080};
+        game.opaque = true;
+        game.game = true;
+        game.onScreen = true;
+        game.layer = 0;
+        host.wins = {game};
+        host.front = 99;
+        blocked.host = &host;
+        blocked.start(host.now);
+        blocked.refreshActivity();
+        blocked.toggleHide();
+        if (blocked.recoverShowCharacter()) return fail("fullscreen still blocks reveal");
+    }
+
+    {
+        Companion hoyo;
+        StubHost host;
+        hoyo.host = &host;
+        hoyo.linkHoYoLAB("1500123489", "prod_gf_eu", "123456", "token-value");
+        if (!hoyo.hoyolabLinked || hoyo.hoyolabServer != "prod_gf_eu") return fail("link keeps EU");
+        if (hoyo.maskedRole().find("1500123489") != std::string::npos) return fail("uid masked");
+        if (!hoyo.unlinkHoYoLAB()) return fail("unlink");
+        if (hoyo.hoyolabLinked || !hoyo.hoyolabRole.empty()) return fail("unlink clears role");
+        std::string leftover;
+        if (host.secretRead("ltuid_v2", leftover) || host.secretRead("ltoken_v2", leftover))
+            return fail("unlink deletes secrets");
+    }
+
+    std::fputs(report.c_str(), stdout);
+    std::puts("PASS host tests");
+    return 0;
+}
