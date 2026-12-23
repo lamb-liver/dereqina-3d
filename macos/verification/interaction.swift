@@ -13,6 +13,13 @@ func checkSeatedTransitions() {
     check(p.activeClipID == "perch" && p.frameIndex == 24 && p.view.prevImage == nil, "no duplicate frame or blend")
     tick(2)
     check(p.frameIndex == 25, "continue perch phase")
+    for i in 0..<75 {
+        let wait = CompanionTransitions.framesUntilPat(from:i)
+        check((0...6).contains(wait), "pat entry wait bound")
+        p.enterState(.perched,clip:"perch",now:now,firstFrame:i)
+        p.enterState(.perched,clip:"seatpat",now:now)
+        check(p.view.prevImage == nil, "no double image on entry")
+    }
     let before = p.social.contacts
     for i in 0..<23 {
         p.enterState(.perched,clip:"seatpat",now:now)
@@ -23,6 +30,26 @@ func checkSeatedTransitions() {
         tick(3)
         check(p.activeClipID == "swing" && p.view.prevImage == nil && p.perch.nextSwing == swing &&
               p.social.contacts == before, "interrupted pat cannot complete")
+        func startPat() {
+            p.enterState(.perched,clip:"seatpat",now:now)
+            p.clipTime = Double(i)/15
+            tick()
+        }
+        startPat()
+        p.beginRise(then:nil)
+        check(p.state == .rising && p.view.prevImage == nil && p.perch.nextSwing == swing, "pat to rise")
+        startPat()
+        p.applyProtection(true,now:now)
+        check(p.activeClipID == "perch" && p.view.prevImage == nil && p.perch.nextSwing == swing, "pat hidden")
+        p.shielded = false
+        startPat()
+        let h = point(0.35,0.67), end = CGPoint(x:h.x+40,y:h.y+50)
+        p.grab(h)
+        p.drag(end)
+        check(p.dragged && p.seat == nil && p.view.prevImage == nil &&
+              p.perch.nextSwing == swing && p.social.contacts == before, "pat to drag")
+        p.release(clicks:1,at:end)
+        check(p.tryPerch(at:CGPoint(x:ledge.midX,y:ledge.maxY)), "reset ledge")
     }
     resetPose()
     print("PASS seated pat alignment, interruptions and external pack fallback")
@@ -118,3 +145,75 @@ func checkAutonomousInterrupts() {
     resetPose()
 }
 checkAutonomousInterrupts()
+
+func checkGestureArbitration() {
+    var g = CompanionInteraction()
+    func sweep(_ start: Double, pressed: Bool, low: Bool) -> Int {
+        var wins = 0
+        for (i,x) in [0.46,0.5,0.54,0.5,0.46].enumerated() {
+            if g.sample(x:x,y:0.88,seated:false,now:start+Double(i)*0.06,
+                        pressed:pressed,lowPower:low,speed:30) != nil { wins += 1 }
+        }
+        return wins
+    }
+    g.finish(at:0)
+    g.interrupt() // a stray exit resets travel only
+    check(sweep(0,pressed:false,low:false)==0, "suppressed hover")
+    check(sweep(0.31,pressed:false,low:true)==0, "low power hover")
+    g.begin()
+    check(sweep(1,pressed:true,low:true)==1 && sweep(4,pressed:true,low:true)==0, "one response while held")
+    g.finish(at:5)
+    check(sweep(5.31,pressed:false,low:false)==1, "hover resumes")
+    var bodyWins = 0
+    for i in 0...12 {
+        if case .body = g.sample(x:0.42+Double(i)*0.02,y:0.61,seated:false,now:8+Double(i)*0.08,
+                                 pressed:false,lowPower:false,speed:30) { bodyWins += 1 }
+    }
+    check(bodyWins == 1, "body sweep after dwell")
+    let original = PetRuntime.uptime
+    defer { PetRuntime.uptime = original; p.lowPowerMode = false }
+    var now = original()+100
+    for width in [108,144,180,216] {
+        PetRuntime.uptime = original
+        resetPose(width)
+        p.resetBond()
+        p.lowPowerMode = true
+        now += 16
+        PetRuntime.uptime = { now }
+        let start = point(0.46,0.88)
+        p.grab(start, clicks:1)
+        for x in [0.50,0.54,0.50,0.46,0.54,0.46] {
+            now += 0.06
+            p.drag(point(x,0.88))
+        }
+        check(!p.dragged && p.social.contacts==1 && p.activeClipID=="look", "active low-power head pat \(width) \(p.activeClipID) contacts \(p.social.contacts) dragged \(p.dragged)")
+        p.release(clicks:1,at:start)
+        RunLoop.main.run(until:Date(timeIntervalSinceNow:NSEvent.doubleClickInterval+0.04))
+        check(p.queuedAction == nil && p.social.contacts==1, "no tap after pat")
+        p.lowPowerMode = false
+        PetRuntime.uptime = original
+        resetPose(width)
+        let h = point(0.5,0.87)
+        let edge = CompanionInteraction.headLimit(width:CGFloat(width))
+        p.grab(h)
+        p.drag(CGPoint(x:h.x+edge-0.1,y:h.y))
+        check(!p.dragged, "head tolerance")
+        let end = CGPoint(x:h.x+edge+0.1,y:h.y)
+        p.drag(end)
+        check(p.dragged, "unidirectional head drag")
+        p.release(clicks:1,at:end)
+    }
+    resetPose()
+    releaseAt(300)
+    let anchor = point(0.5,0.55)
+    p.grab(anchor)
+    p.drag(CGPoint(x:anchor.x+30,y:anchor.y))
+    check(p.dragged && p.drop == nil && !p.inDescent, "drag clears interrupted landing")
+    p.applicationDidResignActive(Notification(name:NSApplication.didResignActiveNotification))
+    check(p.held == nil && !p.dragged && p.queuedAction == nil, "cancel on focus loss")
+    tick(80)
+    check(p.state == .idle, "cancelled drag returns to floor")
+    resetPose()
+    print("PASS arbitration, power, suppression, body, four head limits, interrupted fall and focus loss")
+}
+checkGestureArbitration()

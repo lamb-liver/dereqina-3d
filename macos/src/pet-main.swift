@@ -47,7 +47,6 @@ final class Companion3D: NSObject, NSApplicationDelegate {
     private var motionResponse=FollowThrough()
     private var approaching: CGPoint?
     var perch = PerchObservation()
-    private var grabbedZone = PetTouch.coat
     private var exploring:Bool { canAutonomous && mode == .free }
     var exploreEnabled = true
     var approachCursor = true
@@ -348,7 +347,7 @@ final class Companion3D: NSObject, NSApplicationDelegate {
     var lowPowerMode = false
     var menuOpen = false {
         didSet {
-            if menuOpen { cancelTap(); strokes.interrupt() }
+            if menuOpen { cancelTap(); interaction.interrupt() }
             else {
                 if sizeSaveTimer != nil { saveSizes() }
                 previousTime = PetRuntime.uptime()
@@ -388,11 +387,10 @@ final class Companion3D: NSObject, NSApplicationDelegate {
     }
     var grabStart = CGPoint.zero
     var lastCursorSpeed = 0.0
-    private var pettingDwell = PointerDwell()
     private var lastPointer = CGPoint.zero
     var dragged = false
 
-    private var strokes = HeadStroke()
+    private var interaction = CompanionInteraction()
 
     // Window-Ledge Perch Tracking
     var seat: (id: CGWindowID, fraction: CGFloat)? {
@@ -427,7 +425,6 @@ final class Companion3D: NSObject, NSApplicationDelegate {
     private var turnGate = TurnGate()
     private var gazeGate = GazeHysteresis()
     private var life = BehaviorScheduler()
-    private var petting = PettingDetector()
     private var inactivity = InactivityWatch()
     private var glance = GlanceWatch()
     private var lastUserCursor: CGPoint?
@@ -476,7 +473,7 @@ final class Companion3D: NSObject, NSApplicationDelegate {
         let now = PetRuntime.uptime()
         clearTravel()
         held = nil; dragged = false; queuedAction = nil
-        strokes = HeadStroke(); facingLeft = false
+        interaction = CompanionInteraction(); facingLeft = false
         view.emote = nil
         view.clearDetail()
         view.dragTiltDeg = 0; view.currentImage = nil; view.sample = nil; view.endBlend()
@@ -794,7 +791,7 @@ final class Companion3D: NSObject, NSApplicationDelegate {
     func startTemporaryPass(until end: Date) {
         guard canStartTemporaryPass, end > PetRuntime.now() else { return }
         cancelTap()
-        strokes = HeadStroke()
+        interaction.interrupt()
         view.emote = nil
         temporaryUntil = end
         refreshPointerControls()
@@ -1442,7 +1439,7 @@ final class Companion3D: NSObject, NSApplicationDelegate {
         mode = choice
         settingsWindow?.updateMode()
         let now = PetRuntime.uptime()
-        strokes = HeadStroke()
+        interaction = CompanionInteraction()
         if mode != .free || ruleQuiet {
             cancelPendingTurn()
             visit = nil
@@ -1488,17 +1485,13 @@ final class Companion3D: NSObject, NSApplicationDelegate {
         if hintPanel?.isVisible == true { hintPanel?.orderFrontRegardless() }
     }
     @objc func toggleLife() { lifeEnabled.toggle(); DesktopFlag.lifeEnabled.save(lifeEnabled, to: PetRuntime.defaults); syncMenu() }
-    @objc func toggleStrokes() { strokes = HeadStroke(); strokesEnabled.toggle(); DesktopFlag.strokesEnabled.save(strokesEnabled, to: PetRuntime.defaults); syncMenu() }
+    @objc func toggleStrokes() { interaction.interrupt(); strokesEnabled.toggle(); DesktopFlag.strokesEnabled.save(strokesEnabled, to: PetRuntime.defaults); syncMenu() }
     @objc func toggleLockClickThrough() {
         if temporaryUntil != nil { endTemporaryPass(); return }
         view.emote = nil
         cancelTap()
-        strokes = HeadStroke()
+        interaction.interrupt()
         lockClickThrough.toggle()
-        if lockClickThrough, held != nil {
-            held = nil
-            if dragged { dragged = false; dropToFloor(now:PetRuntime.uptime()) }
-        }
         DesktopFlag.lockClickThrough.save(lockClickThrough, to: PetRuntime.defaults)
         refreshPointerControls()
         announcePassThroughChange()
@@ -1797,7 +1790,7 @@ final class Companion3D: NSObject, NSApplicationDelegate {
     }
 
     private func updateWidth(_ pt:Int,in display:NSScreen) {
-        strokes.interrupt()
+        interaction.interrupt()
         deferredSize = nil
         guard widthPt != pt else { settingsWindow?.updatePlacement(); return }
         let area = display.visibleFrame
@@ -1895,7 +1888,7 @@ final class Companion3D: NSObject, NSApplicationDelegate {
         ruleName = name
         guard entering != ruleQuiet else { return }
         ruleQuiet = entering
-        strokes = HeadStroke()
+        interaction.interrupt()
         let now = PetRuntime.uptime()
         if entering {
             queuedAction = nil
@@ -1921,7 +1914,7 @@ final class Companion3D: NSObject, NSApplicationDelegate {
     private func refreshPointerControls() {
         guard let panel else { return }
         if passThrough {
-            cancelTap()
+            cancelAllInteraction()
             setHoverBar(visible: false, animated: false)
         }
         updateHit(at: PetRuntime.cursor())
@@ -1978,7 +1971,10 @@ final class Companion3D: NSObject, NSApplicationDelegate {
                   let app = note.userInfo?[NSWorkspace.applicationUserInfoKey] as? NSRunningApplication {
             gameCache.invalidate(app.processIdentifier)
         }
-        if note.name == NSWorkspace.activeSpaceDidChangeNotification { prepareDesktopChange() }
+        if note.name == NSWorkspace.activeSpaceDidChangeNotification {
+            cancelAllInteraction()
+            prepareDesktopChange()
+        }
         // Only the finished scan may bring the panels to the front.
         refreshActivity()
     }
@@ -2162,11 +2158,9 @@ final class Companion3D: NSObject, NSApplicationDelegate {
                 enterState(.perched, clip:"perch", now:now)
                 view.endBlend()
             }
-            strokes = HeadStroke()
+            cancelAllInteraction()
             view.emote = nil
             clearPreview()
-            queuedAction = nil
-            cancelTap()
             cancelPendingTurn()
             panel.orderOut(nil); closePanel.orderOut(nil)
             hideHoverChrome()
@@ -2193,6 +2187,22 @@ final class Companion3D: NSObject, NSApplicationDelegate {
 
     // MARK: - Drag, Drop, Stroke & Click Interaction
 
+    func applicationDidResignActive(_ notification: Notification) {
+        cancelAllInteraction()
+    }
+
+    private func cancelAllInteraction() {
+        cancelTap()
+        queuedAction = nil
+        let now = PetRuntime.uptime()
+        interaction.finish(at:now)
+        if held != nil {
+            held = nil
+            view.dragTiltDeg = 0
+            if dragged { dragged = false; dropToFloor(now:now) }
+        }
+    }
+
     private func cancelTap() {
         patAt = nil
         pendingTap = nil
@@ -2213,7 +2223,7 @@ final class Companion3D: NSObject, NSApplicationDelegate {
         }
     }
 
-    private func tap(_ count: Int) {
+    private func tap(_ count: Int, zone: PetTouch) {
         if count == 2 {
             if pack.stretchEnabled {
                 triggerAction("stretch")
@@ -2221,7 +2231,6 @@ final class Companion3D: NSObject, NSApplicationDelegate {
             }
             return
         }
-        let zone = canRespond && pack.hasPoses ? grabbedZone : PetTouch.coat
         switch zone {
         case .head: respond("♥",.systemPink)
         case .leftShoe,.rightShoe: respond("!",.systemOrange)
@@ -2241,11 +2250,10 @@ final class Companion3D: NSObject, NSApplicationDelegate {
         guard status.interactive, !passThrough else { return }
         cancelPendingTurn()
         let f=panel.frame
-        grabbedZone=PetTouch.zone(x:(point.x-f.minX)/f.width,y:(point.y-f.minY)/f.height,seated:seat != nil)
+        let grabbedZone = PetTouch.zone(x:(point.x-f.minX)/f.width,y:(point.y-f.minY)/f.height,seated:seat != nil)
         let now = PetRuntime.uptime()
-        let matching = pendingTap == (canRespond && pack.hasPoses ? grabbedZone : .coat) &&
-            (clicks == nil || clicks == 2)
-        if state != .rising && !inDescent { queuedAction = nil }
+        let zone: PetTouch = canRespond && pack.hasPoses ? grabbedZone : .coat
+        let matching = pendingTap == zone && (clicks == nil || clicks == 2)
         if !matching { confirmTap() }
         cancelTap()
         curiosity.reset(5)
@@ -2253,18 +2261,17 @@ final class Companion3D: NSObject, NSApplicationDelegate {
         social.rest()
         if canRespond && pack.hasPoses { pack.prefetch("wriggle") }
         view.emote = nil
-        strokes.interrupt()
         clearPreview()
         if hop != nil { dropToFloor(now: PetRuntime.uptime()) }
         // AppKit can round a fractional model origin. Scale the offset from the
         // actual frame under the pointer, or a size change magnifies that error.
-        candidate = ClickCandidate(zone: grabbedZone, pressed: now, matchingSecond: matching)
+        candidate = ClickCandidate(zone: zone, pressed: now, matchingSecond: matching)
         held = CGPoint(x: point.x - f.minX, y: point.y - f.minY)
         hop = nil
-        pettingDwell = PointerDwell()
-        pettingDwell.sample(at: PetRuntime.uptime(), inside: true)
+        interaction.begin()
         dragMotion.begin(point,at:PetRuntime.uptime())
         grabStart = point; lastPointer = point; dragged = false; velocity = .zero
+        _ = handleStroke(at: point, now: now)
     }
 
     func pointerOverHead(_ point: CGPoint) -> Bool {
@@ -2275,25 +2282,33 @@ final class Companion3D: NSObject, NSApplicationDelegate {
         return ny >= 0.74 && ny <= 0.995
     }
 
-    func shouldTreatAsHeadPat(_ point: CGPoint) -> Bool {
-        guard grabbedZone == .head, pointerOverHead(point) else { return false }
-        let dx = point.x - grabStart.x, dy = point.y - grabStart.y
-        let dist = hypot(dx, dy)
-        if dist > 22 { return false }
-        if abs(dy) > abs(dx) + 2 && dist > 6 { return false }
-        return true
-    }
-
     func drag(_ point: CGPoint) {
-        guard var offset = held else { return }
-        if !dragged && strokesEnabled && !quiet && !reduceMotionEnabled && canRespond && shouldTreatAsHeadPat(point) {
-            let now = PetRuntime.uptime()
-            _ = handleStroke(at: point, now: now)
-            _ = handlePetting(at: point, now: now, allowButtons: true)
-            return
-        }
-        guard dragged || Polish.dragExceeded(dx: Double(point.x - grabStart.x), dy: Double(point.y - grabStart.y)) else { return }
+        guard var offset = held, !interaction.wonStroke else { return }
         if !dragged {
+            let head = strokesEnabled && !quiet && !reduceMotionEnabled && canRespond &&
+                candidate?.zone == .head && pointerOverHead(point) && canPatHead()
+            guard interaction.startsDrag(dx:point.x-grabStart.x, dy:point.y-grabStart.y,
+                                         width:panel.frame.width, allowHead:head) else {
+                lastPointer = point
+                _ = handleStroke(at:point, now:PetRuntime.uptime())
+                return
+            }
+            cancelTap()
+            interaction.interrupt()
+            // Abandon support and landing physics without changing the visible grab pose.
+            drop = nil
+            hop = nil
+            releaseBridge = nil
+            squash = LandingSquash()
+            view.squashX = 1
+            view.squashY = 1
+            view.endBlend()
+            if state == .rising || inDescent || state == .perched || state == .sitDown {
+                state = .idle
+                activeClipID = "idle"
+                clipTime = 0
+                phaseOffset = 0
+            }
             pack.prefetch("rise")
             if pack.hasPoses && canRespond && !effectiveLowPower {pack.prefetch("wind")}
             liftTime = PetRuntime.uptime()
@@ -2371,8 +2386,10 @@ final class Companion3D: NSObject, NSApplicationDelegate {
         guard held != nil else { return }
         let shown = perch.preview
         if point != lastPointer { drag(point) }
+        let consumed = interaction.wonStroke || interaction.moved
         held = nil
         let now = PetRuntime.uptime()
+        interaction.finish(at:now)
         previousTime = now
         if dragged, tryPerch(at:sitPoint,shown:shown,pointer:point) {
             respond("♪",.systemTeal)
@@ -2388,10 +2405,10 @@ final class Companion3D: NSObject, NSApplicationDelegate {
             return
         }
         defer { candidate = nil }
-        guard !inDescent, state != .rising,
-              let count = candidate?.count(reported:clicks, released:now, interval:NSEvent.doubleClickInterval)
+        guard !consumed, !inDescent, state != .rising, let candidate,
+              let count = candidate.count(reported:clicks, released:now, interval:NSEvent.doubleClickInterval)
         else { return }
-        tap(count)
+        tap(count,zone:candidate.zone)
     }
 
     private func cancelPendingTurn() {
@@ -2402,7 +2419,7 @@ final class Companion3D: NSObject, NSApplicationDelegate {
     func clearTravel() {
         cancelPendingTurn()
         approaching=nil;curiosity.reset()
-        strokes.interrupt()
+        interaction.begin()
         cancelTap()
         walkGoal = nil
         drop = nil
@@ -2594,7 +2611,7 @@ final class Companion3D: NSObject, NSApplicationDelegate {
         }
         // If interrupted, start from the dominant visible layer, not a barely
         // visible target. Only looping clips can change their entry phase.
-        strokes.interrupt()
+        interaction.interrupt()
         let source = view.blend < 0.5 ? view.previousSample : view.sample
         let flip = !pack.hasPoses && Self.walkFlip(facingLeft: facingLeft, clip: id)
         var targetFrame = DisplaySample(clip:c, index:min(c.spec.frames-1,max(0,firstFrame)), flipped:flip)
@@ -2832,73 +2849,53 @@ final class Companion3D: NSObject, NSApplicationDelegate {
     }
 
     func canPatHead() -> Bool {
-        if queuedAction != nil || menuOpen { return false }
-        if dragged || (held == nil && PetRuntime.buttons() != 0) { return false }
+        guard queuedAction == nil, singleTap == nil, patAt == nil, !menuOpen,
+              !dragged, held != nil || PetRuntime.buttons() == 0 else { return false }
         if (state == .idle || autonomousAction) && seat == nil { return true }
-        if seat != nil && (state == .perched || state == .sitDown) { return true }
-        return false
+        return seat != nil && activeClipID != "seatpat" && (state == .perched || state == .sitDown)
     }
 
     func handleStroke(at cursor: CGPoint, now:Double) -> Bool {
+        let pressed = held != nil
         guard strokesEnabled, !quiet, !reduceMotionEnabled, canRespond, canPatHead(),
-              view.prevImage == nil, panel.frame.contains(cursor) else {
-            strokes.interrupt()
+              pressed || !effectiveLowPower, view.prevImage == nil, panel.frame.contains(cursor) else {
+            interaction.interrupt()
             return false
         }
         let local = view.convert(panel.convertPoint(fromScreen:cursor),from:nil)
         let w=view.bounds.width, h=view.bounds.height
-        let yLo: CGFloat = seat != nil ? 0.56 : 0.74
-        let yHi: CGFloat = seat != nil ? 0.82 : 0.99
-        guard w>0, h>0, local.y >= yLo*h, local.y <= yHi*h,
-              view.visibleAlpha(at:local)*255 > CGFloat(pack.manifest.alphaThreshold) else {
-            strokes.interrupt()
+        guard w > 0, h > 0, view.visibleAlpha(at:local)*255 > CGFloat(pack.manifest.alphaThreshold) else {
+            interaction.interrupt()
             return false
         }
-        guard let response=strokes.sample(x:local.x/w,at:now) else { return false }
-        if canRespond { social.contact(now) }
-        let reply = canRespond && pack.hasPoses && social.contacts >= 3 &&
-            (response == "look" || (social.contacts == 8 && response == "drowsy")) ? "nuzzle" : response
+        guard let result = interaction.sample(x:local.x/w, y:local.y/h, seated:seat != nil, now:now,
+                                              pressed:pressed, lowPower:effectiveLowPower, speed:lastCursorSpeed)
+        else { return false }
+        candidate = nil
+        social.contact(now)
+        let reply: String
+        switch result {
+        case .head(let response):
+            reply = pack.hasPoses && social.contacts >= 3 &&
+                (response == "look" || (social.contacts == 8 && response == "drowsy")) ? "nuzzle" : response
+        case .body(let response):
+            reply = response
+            _ = inactivity.observe(now:now, userMoved:true)
+            life.noteInteraction()
+            life.remember(reply)
+        }
         if seat != nil {
-            if canRespond && pack.hasPoses { seatedReply(.head) }
+            if pack.hasPoses { seatedReply(.head) }
             respond("♥",.systemPink)
             return true
         }
         triggerAction(reply)
         switch reply {
-        case "nuzzle": respond("♥",.systemPink)
-        case "look": respond("♥",.systemPink)
+        case "nuzzle","look": respond("♥",.systemPink)
+        case "greeting": respond("♪",.systemPink)
         case "tuck": respond("✦",.systemOrange)
         default: respond("zZ",.systemIndigo)
         }
-        return true
-    }
-
-    func handlePetting(at cursor: CGPoint, now: Double, allowButtons: Bool = false) -> Bool {
-        let buttonsDown = PetRuntime.buttons() != 0
-        pettingDwell.sample(at: now, inside: panel.frame.contains(cursor) && (!buttonsDown || allowButtons))
-        guard strokesEnabled, !quiet, canRespond, !effectiveLowPower, !reduceMotionEnabled, canPatHead(),
-              (!buttonsDown || allowButtons), panel.frame.contains(cursor),
-              Polish.pettingAllowed(enabled: true, buttonsDown: false, draggingExternal: false,
-                                    cursorSpeed: lastCursorSpeed, dwell: pettingDwell.duration) else {
-            petting.interrupt()
-            return false
-        }
-        let local = view.convert(panel.convertPoint(fromScreen: cursor), from: nil)
-        let w = view.bounds.width, h = view.bounds.height
-        guard w > 0, h > 0 else { petting.interrupt(); return false }
-        let over = view.visibleAlpha(at: local) * 255 > CGFloat(pack.manifest.alphaThreshold)
-        guard let reply = petting.sample(nx: Double(local.x / w), ny: Double(local.y / h), now: now, overBody: over, buttonsDown: false, seated: seat != nil) else { return false }
-        if canRespond { social.contact(now) }
-        _ = inactivity.observe(now: now, userMoved: true)
-        life.noteInteraction()
-        life.remember(reply)
-        if seat != nil {
-            if canRespond && pack.hasPoses { seatedReply(.head) }
-            respond("♥", .systemPink)
-            return true
-        }
-        triggerAction(reply)
-        respond(reply == "nuzzle" ? "♥" : "♪", .systemPink)
         return true
     }
 
@@ -2994,12 +2991,9 @@ final class Companion3D: NSObject, NSApplicationDelegate {
 
         if menuOpen { curiosity.reset(1); setHoverBar(visible: false); return }
         if elapsed > 0.5 { resetSeatObservation(); curiosity.reset(1) }
-        if held != nil {
+        if held != nil && !interaction.wonStroke {
             if dragged { updateHeldPose(now:now) }
-            else {
-                _ = handlePetting(at: PetRuntime.cursor(), now: now, allowButtons: true)
-                _ = handleStroke(at: PetRuntime.cursor(), now: now)
-            }
+            else { _ = handleStroke(at:lastPointer, now:now) }
             setHoverBar(visible: false)
             return
         }
@@ -3021,7 +3015,7 @@ final class Companion3D: NSObject, NSApplicationDelegate {
         }
 
         if refuge != nil { return }
-        if handleCursor(cursor, now: now, dt: dt) { return }
+        if held == nil && handleCursor(cursor, now: now, dt: dt) { return }
         guard let rect = screen?.visibleFrame else { return }
         advanceState(in: rect, now: now, dt: dt, clip: clip, finished: finished)
     }
@@ -3124,7 +3118,7 @@ final class Companion3D: NSObject, NSApplicationDelegate {
                 }
             }
             if curiosity.observe(cursor,frame:panel.frame,area:area,dt:dt,
-                  eligible:allowed && state == .idle && seat == nil && singleTap==nil && social.stage<2 && !strokes.awaitingReturn(at:now)) != nil {
+                  eligible:allowed && state == .idle && seat == nil && singleTap==nil && social.stage<2 && !interaction.awaitingReturn(at:now)) != nil {
                 approaching=cursor
                 let stop = Polish.approachStopX(cursorX: Double(cursor.x), panelMidX: Double(panel.frame.midX),
                                                 panelW: Double(panel.frame.width), areaMin: Double(area.minX), areaMax: Double(area.maxX))
@@ -3137,7 +3131,6 @@ final class Companion3D: NSObject, NSApplicationDelegate {
             }
         }
         if handleWelcome(at: cursor, now: now) { return true }
-        if handlePetting(at: cursor, now: now) { return true }
         if handleStroke(at:cursor,now:now) { return true }
         if canAutonomous {
             social.away += dt
@@ -3146,7 +3139,7 @@ final class Companion3D: NSObject, NSApplicationDelegate {
             if moving && cursorNearby {
                 let returning = social.stage >= 2
                 social.rest()
-                if returning && queuedAction == nil && singleTap == nil && !strokes.awaitingReturn(at:now)
+                if returning && queuedAction == nil && singleTap == nil && !interaction.awaitingReturn(at:now)
                     && (state == .idle || (state == .action && activeClipID == "drowsy")) {
                     let reply = social.contacts >= 8 && pack.hasPoses ? "nuzzle" : (social.contacts >= 3 ? "greeting" : "look")
                     enterState(.action,clip:reply,now:now, autonomous:true)
@@ -3286,7 +3279,7 @@ final class Companion3D: NSObject, NSApplicationDelegate {
 
     private func advanceIdle(in rect: CGRect, now: Double, dt: Double) {
         if deferredWalk != nil || turnWait > 0 { return }
-        if !canAutonomous || singleTap != nil || strokes.awaitingReturn(at:now) { return }
+        if !canAutonomous || singleTap != nil || interaction.awaitingReturn(at:now) { return }
         if social.away >= 120 && social.stage < 2 {
             social.stage=2
             enterState(.action,clip:"drowsy",now:now, autonomous:true)

@@ -135,3 +135,71 @@ struct ClickCandidate {
         return reported == 2 && matchingSecond ? 2 : 1
     }
 }
+
+// One recognizer for mouse-down, drag callbacks and periodic hover samples.
+// A press can be won by a stroke or a drag, never both.
+struct CompanionInteraction {
+    enum Reply { case head(String), body(String) }
+    private var head = HeadStroke()
+    private var body = PettingDetector()
+    private var dwell = PointerDwell()
+    private var hoverAfter = -Double.infinity
+    private(set) var wonStroke = false
+    private(set) var moved = false
+
+    static func headLimit(width: CGFloat) -> CGFloat { min(26, max(16.5, 22 * width / 144)) }
+
+    func awaitingReturn(at now: Double) -> Bool { head.awaitingReturn(at:now) }
+
+    mutating func interrupt() {
+        head.interrupt()
+        body.interrupt()
+        dwell = PointerDwell()
+    }
+
+    mutating func begin() {
+        interrupt()
+        wonStroke = false
+        moved = false
+    }
+
+    mutating func finish(at now: Double) {
+        begin()
+        hoverAfter = now + 0.3
+    }
+
+    mutating func startsDrag(dx: CGFloat, dy: CGFloat, width: CGFloat, allowHead: Bool) -> Bool {
+        guard !wonStroke, Polish.dragExceeded(dx: dx, dy: dy) else { return false }
+        moved = true
+        let distance = hypot(dx, dy)
+        return !allowHead || distance > Self.headLimit(width:width) ||
+            (distance > 6 && abs(dy) > abs(dx) + 2)
+    }
+
+    mutating func sample(x: CGFloat, y: CGFloat, seated: Bool, now: Double,
+                         pressed: Bool, lowPower: Bool, speed: Double) -> Reply? {
+        guard !wonStroke, pressed || (!lowPower && now >= hoverAfter) else {
+            interrupt()
+            return nil
+        }
+        dwell.sample(at:now, inside:true)
+        let onHead = seated ? (0.56...0.82).contains(y) : (0.74...0.99).contains(y)
+        if onHead {
+            // A one-way pass over the head must remain available for dragging.
+            body.interrupt()
+            guard let reply = head.sample(x:x,at:now) else { return nil }
+            wonStroke = pressed
+            return .head(reply)
+        }
+        head.interrupt()
+        guard Polish.pettingAllowed(enabled:true,buttonsDown:false,draggingExternal:false,
+                                    cursorSpeed:speed,dwell:dwell.duration) else {
+            body.interrupt()
+            return nil
+        }
+        guard let reply = body.sample(nx:x,ny:y,now:now,overBody:true,buttonsDown:false,seated:seated)
+            else { return nil }
+        wonStroke = pressed
+        return .body(reply)
+    }
+}

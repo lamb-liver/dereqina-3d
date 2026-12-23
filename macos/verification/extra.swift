@@ -648,16 +648,18 @@ func verifyModeBoundaries() {
     let bar = menuBar()
     for m in [bar,p.contextMenu()] {
         check(m.items.first?.title.contains("滑鼠穿透中") == true &&
-              m.items.first?.title.contains("接著整理頭髮") == true &&
-              m.item(withTitle:"恢復互動") != nil && m.item(withTitle:"取消下一個動作") != nil,
-              "queued gesture leaves pass status and recovery accessible")
+              m.items.first?.title.contains("接著整理頭髮") == false &&
+              m.item(withTitle:"恢復互動") != nil && m.item(withTitle:"取消下一個動作") == nil,
+              "pass cancels queued gesture and retains recovery")
     }
     check(timedPassEnabled(bar) == false, "no duplicate timer")
     let restore = bar.item(withTitle:"恢復互動")!
     check(NSApp.sendAction(restore.action!,to:restore.target,from:restore), "recover through menu")
-    check(!p.passThrough && p.queuedAction == "tuck" && timedPassEnabled(menuBar()) == true,
-          "recover without cancelling next action")
+    check(!p.passThrough && p.queuedAction == nil && timedPassEnabled(menuBar()) == true,
+          "recover without replaying cancelled action")
     p.temporaryPass()
+    p.doTuck()
+    check(p.queuedAction == "tuck", "explicit request during pass")
     p.cancelQueuedAction()
     check(p.passThrough && p.queuedAction == nil && menu("恢復互動"), "cancel without ending timed pass")
     p.endTemporaryPass()
