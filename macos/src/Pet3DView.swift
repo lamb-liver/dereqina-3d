@@ -249,9 +249,17 @@ final class Pet3DView: NSView {
     }
 
     private func configureCanvas() {
-        let eligible = window != nil && bounds.size == CGSize(width: 144, height: 156)
-            && companion?.pack?.hasPoses == true
-        guard eligible != (canvas != nil) else { return }
+        let largeRetina = bounds.width > 144 && window?.backingScaleFactor == 2
+        let eligible = window != nil && companion?.pack?.hasPoses == true
+            && (bounds.size == FrameCanvas.nativeSize || largeRetina)
+        if eligible, let canvas {
+            if canvas.frame != bounds {
+                canvas.frame = bounds
+                canvas.needsDisplay = true
+            }
+            return
+        }
+        guard eligible || canvas != nil else { return }
         clearDetail()
         if eligible {
             let child = FrameCanvas(frame: bounds)
@@ -325,6 +333,7 @@ final class Pet3DView: NSView {
     }
     override func viewDidChangeBackingProperties() {
         super.viewDidChangeBackingProperties()
+        configureCanvas()
         clearDetail()
         invalidateFrame()
     }

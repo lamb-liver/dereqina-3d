@@ -1,3 +1,28 @@
+// With ±2 ms scheduling jitter a 15 fps pose should span two 30 Hz ticks.
+// Model absolute tick times, not a fixed per-tick error that would accumulate.
+for id in ["start", "walk", "stop", "rightstart", "rightwalk", "rightstop", "idle", "sit", "perch", "swing", "greeting"] {
+    let spec = p.pack.clip(id).spec
+    func sample(_ time: Double, alignFrames: Bool = true) -> (Int, Bool) {
+        CompanionSchedule.sample(spec, time: time, phase: 0, stretchLimit: nil, alignFrames: alignFrames)
+    }
+    let ticks = spec.frames * 2 * (spec.loop ? 20 : 1)
+    for tick in 1..<ticks {
+        let time = Double(tick) / 30 + (tick % 4 < 2 ? 0.002 : -0.002)
+        check(sample(time) == ((tick / 2) % spec.frames, false), "even gait timing for \(id)")
+    }
+    check(sample(1/15.0 - 0.004).0 == 0, "do not round distant frames forward")
+    check(sample(1/15.0 - 0.002, alignFrames: false).0 == 0, "ordinary sampling is unchanged")
+    check(!sample(spec.duration - 0.002).1 && sample(spec.duration).1 == !spec.loop,
+          "frame tolerance cannot finish a step early")
+}
+let framePeriod = 1.0 / 15
+for offset in [-0.002, 0, 0.002, framePeriod / 2] {
+    let time = 2 * framePeriod + offset
+    let next = time + CompanionSchedule.firstRestDelay(time: time)
+    check(abs(next - 3 * framePeriod) < 0.00001, "stay in phase after returning to 15 Hz")
+}
+print("PASS gait cadence, loop wrap, timer handoff and original deadlines")
+
 p.setMode(.stay)
 p.timer?.invalidate()
 var sim = CACurrentMediaTime()

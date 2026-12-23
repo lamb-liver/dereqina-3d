@@ -431,19 +431,52 @@ func frameCacheChecks() throws {
     view.companion = p
     window.contentView = view
     view.setFrameSample(replacement)
-    for width in [144, 216, 144, 108, 144] {
+    if let retina = NSScreen.screens.first(where: { $0.backingScaleFactor == 2 }) {
+        window.setFrameOrigin(NSPoint(x: retina.visibleFrame.midX, y: retina.visibleFrame.midY))
+    }
+    func checkComposite(_ layer: CALayer) {
+        let image = layer.contents as! CGImage
+        let reference = CGContext(data: nil, width: image.width, height: image.height, bitsPerComponent: 8,
+                                  bytesPerRow: image.bytesPerRow, space: image.colorSpace!,
+                                  bitmapInfo: image.bitmapInfo.rawValue)!
+        reference.scaleBy(x: 2, y: 2)
+        NSGraphicsContext.saveGraphicsState()
+        NSGraphicsContext.current = NSGraphicsContext(cgContext: reference, flipped: false)
+        // draw(_:) clears the host when the canvas owns screen presentation.
+        view.paintFrame(view.bounds)
+        NSGraphicsContext.restoreGraphicsState()
+        let pixels = image.dataProvider!.data! as Data
+        let matches = pixels.withUnsafeBytes { bytes in
+            (0..<image.height).allSatisfy { y in
+                let offset = y * image.bytesPerRow
+                return memcmp(reference.data! + offset, bytes.baseAddress! + offset, image.width * 4) == 0
+            }
+        }
+        check(matches, "Retina canvas matches the original composite")
+    }
+    for width in [144, 216, 180, 145, 144, 108, 144] {
         window.setContentSize(PetSizes.size(width))
         let children = view.subviews.compactMap { $0 as? FrameCanvas }
-        check(children.count == (width == 144 ? 1 : 0), "single renderer after resize")
+        let enlarged = width > 144 && window.backingScaleFactor == 2
+        check(children.count == (width == 144 || enlarged ? 1 : 0), "single renderer after resize")
         guard let canvas = children.first else { continue }
         check(canvas.hitTest(.zero) == nil && !canvas.isAccessibilityElement(), "parent owns interaction")
         canvas.updateLayer()
         let layers = canvas.layer?.sublayers ?? []
         check(layers.count == 2 && layers.last?.contents != nil, "upright character displayed")
-        view.prevImage = view.currentImage
+        if enlarged {
+            let image = layers.last!.contents as! CGImage
+            let size = PetSizes.size(width)
+            check(canvas.frame == view.bounds && image.width == Int(size.width * 2)
+                && image.height == Int(size.height * 2), "enlarged frame covers the entire Retina panel")
+            check(layers.first?.contents == nil, "enlarged frame already includes its shadow")
+            checkComposite(layers.last!)
+        }
+        view.prevImage = replacement.clip.images[12]
         view.crossfadeAlpha = 0.5
         canvas.updateLayer()
         check(layers.first?.contents == nil && layers.last?.contents != nil, "blend replaces both layers")
+        if enlarged { checkComposite(layers.last!) }
         view.endBlend()
         view.currentImage = nil
         canvas.updateLayer()

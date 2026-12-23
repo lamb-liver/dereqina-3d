@@ -266,8 +266,8 @@ int main(int argc, char** argv) {
     intro.asleep = true;
     if (Product::canConsumeIntro(intro)) return fail("sleep blocks intro");
 
-    if (Product::versionLabel("0.6.0", 18) != "德蕾琪娜 3D · 0.6.0（18）") return fail("dynamic version");
-    if (Product::versionLabel("1.2.3", 9).find("1.2.3") == std::string::npos) return fail("version from inputs");
+    if (Product::bundledVersionLabel() != std::string(DEREQINA_PRODUCT) + " · " + DEREQINA_VERSION)
+        return fail("version without build suffix");
     if (Product::resetConfirmationText().find("永遠置頂") == std::string::npos) return fail("reset lists pin");
     if (Product::missingScreenMessage() != "原螢幕未連接，移至主螢幕") return fail("actionable missing screen");
     if (Product::loginStatusLabel(Product::LoginKind::RequiresApproval) != "待系統批准") return fail("login approval");

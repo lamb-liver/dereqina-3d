@@ -15,14 +15,8 @@ inline constexpr int kHoverButtonWidth = 34;
 inline constexpr int kHoverBarWidth = kHoverButtonWidth * kHoverButtonCount + 8;
 inline constexpr int kHoverBarHeight = 32;
 
-inline std::string versionLabel(const std::string& version, int build) {
-    std::string out = std::string(DEREQINA_PRODUCT) + " · " + version;
-    if (build > 0) out += "（" + std::to_string(build) + "）";
-    return out;
-}
-
 inline std::string bundledVersionLabel() {
-    return versionLabel(DEREQINA_VERSION, DEREQINA_BUILD);
+    return DEREQINA_VERSION_LABEL;
 }
 
 struct PassSources {

@@ -46,7 +46,18 @@ enum CompanionSchedule {
         return restFPS ?? 30
     }
 
-    static func sample(_ clip: PackClipSpec, time: Double, phase: Int, stretchLimit: Int?) -> (index: Int, finished: Bool) {
+    private static let frameTolerance = 0.003
+
+    // When a 30 Hz blend ends halfway through a pose, starting a full 15 Hz
+    // interval here would keep that pose on screen for 100 ms.
+    static func firstRestDelay(time: Double) -> Double {
+        let period = 1.0 / 15
+        let remaining = period - time.truncatingRemainder(dividingBy: period)
+        return remaining <= frameTolerance ? period + remaining : max(frameInterval, remaining)
+    }
+
+    static func sample(_ clip: PackClipSpec, time: Double, phase: Int, stretchLimit: Int?,
+                       alignFrames: Bool = false) -> (index: Int, finished: Bool) {
         // Stretch holds the last usable frame for 320 ms and then runs backwards.
         if let limit = stretchLimit, limit >= 0 {
             let end = Double(limit)
@@ -54,11 +65,15 @@ enum CompanionSchedule {
             let last = 2 * end + 0.32 * clip.fps
             return (Int(max(0, min(end, min(t, last - t))).rounded()), t >= last)
         }
+        // A slightly early 30 Hz tick can hold a 15 fps step for three ticks
+        // and the next for one. Allow 3 ms on frame selection only. Movement
+        // and completion still use the unmodified clock.
+        let presentation = alignFrames ? time + frameTolerance : time
         if clip.loop {
-            let t = time.truncatingRemainder(dividingBy: clip.duration)
+            let t = presentation.truncatingRemainder(dividingBy: clip.duration)
             return ((phase + Int(t * clip.fps)) % clip.frames, false)
         }
-        return (min(clip.frames - 1, Int(time * clip.fps)), time >= clip.duration)
+        return (min(clip.frames - 1, Int(presentation * clip.fps)), time >= clip.duration)
     }
 }
 

@@ -15,7 +15,7 @@ swiftc -O -target arm64-apple-macos13.0 src/*.swift -o "$app/Contents/MacOS/Dere
 codesign --force --sign - "$app"
 codesign --verify --strict "$app"
 if [[ -e "$dest" ]]; then
-  [[ ! -L "$dest" && "$(/usr/libexec/PlistBuddy -c 'Print CFBundleShortVersionString' "$dest/Contents/Info.plist")" == "0.6.0" && "$(/usr/libexec/PlistBuddy -c 'Print CFBundleIdentifier' "$dest/Contents/Info.plist")" == "local.dereqina.pet3d.companion" ]] || { echo "保留既有其他版本，建置停止" >&2; exit 1; }
+  [[ ! -L "$dest" && "$(/usr/libexec/PlistBuddy -c 'Print CFBundleShortVersionString' "$dest/Contents/Info.plist")" == "0.7.0" && "$(/usr/libexec/PlistBuddy -c 'Print CFBundleIdentifier' "$dest/Contents/Info.plist")" == "local.dereqina.pet3d.companion" ]] || { echo "保留既有其他版本，建置停止" >&2; exit 1; }
   mv "$dest" "$stage/previous.app"
 fi
 mv "$app" "$dest"

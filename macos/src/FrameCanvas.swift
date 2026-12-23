@@ -3,6 +3,7 @@ import QuartzCore
 
 // This child only draws. Mouse events and accessibility stay on the pet view.
 final class FrameCanvas: NSView {
+    static let nativeSize = CGSize(width: 144, height: 156)
     private let store = FrameStore()
     private let sprite = makeLayer()
     private let shadeLayer = makeLayer()
@@ -93,7 +94,7 @@ final class FrameCanvas: NSView {
     }
 
     private func directFrame(_ view: Pet3DView, scale: CGFloat) -> CGImage? {
-        guard scale == 1 || scale == 2, let (sample, pack) = view.uprightSample else { return nil }
+        guard bounds.size == Self.nativeSize, scale == 1 || scale == 2, let (sample, pack) = view.uprightSample else { return nil }
         let image = sample.clip.images[sample.index]
         // Other upright poses are already at native resolution on Retina.
         // Present them once without displacing recurring frames.

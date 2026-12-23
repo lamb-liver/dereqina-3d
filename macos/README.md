@@ -1,8 +1,14 @@
-# 德蕾琪娜 3D 0.6.0 · macOS
+# 德蕾琪娜 3D 0.7.0 · macOS
 
-Apple Silicon，macOS 13 以上。版本號 `0.6.0`，Build `42`，Bundle ID `local.dereqina.pet3d.companion`。建置目標為 `arm64-apple-macos13.0`。Intel Mac 不在此版支援範圍。
+Apple Silicon，macOS 13 以上。版本號 `0.7.0`，Bundle ID `local.dereqina.pet3d.companion`。建置目標為 `arm64-apple-macos13.0`。Intel Mac 不在此版支援範圍。
 
 本機產物以 `codesign --sign -` 做臨時簽章，未經公證。若系統無法驗證開發者，先確認來源，參閱[根目錄的開啟說明](../README.md#macos)及 [Apple 安全指引](https://support.apple.com/zh-tw/102445)。
+
+## 0.7.0 行走節奏、桌面偵測與 Retina 顯示
+
+- 內建角色的行走、待機、坐姿及一般動作允許最多 3 毫秒的換格誤差。淡化結束後，從 30 Hz 切回 15 Hz 時，第一次更新對齊下一格，減少步伐忽快忽慢和短暫停頓。保留原始 15 FPS、移動速度與動作時長。省電模式和外部影格包沿用原取樣方式。
+- 將前景程式判斷、視窗掃描與遊戲避讓判定集中到 `DesktopMonitor`。切換純桌面陪伴模式時，已失效的掃描結果會被丟棄。
+- 內建角色在 2× 螢幕放大至 145～216 pt 時，改用現有畫布顯示完整合成影格，降低切換尺寸時的圖形記憶體峰值。沿用原有銳化、陰影和動作淡化，滑鼠命中仍由角色視圖處理。
 
 ## Build 42 純桌面陪伴模式
 
@@ -122,7 +128,7 @@ Apple Silicon，macOS 13 以上。版本號 `0.6.0`，Build `42`，Bundle ID `lo
 
 | 修改範圍 | 程式入口與邊界 | 優先檢查 |
 | --- | --- | --- |
-| 視窗與避讓 | DisplayRouting 處理視窗樣本與避讓判定，CompanionPerch 追蹤窗沿，PetRuntime 提供時鐘、亂數與系統輸入 | 控制器模擬掃描、實際窗沿 |
+| 視窗與避讓 | DesktopMonitor 管理非同步掃描、行程分類與避讓紀錄，DisplayRouting 處理視窗樣本與避讓判定，CompanionPerch 追蹤窗沿，PetRuntime 提供時鐘、亂數與系統輸入 | 控制器模擬掃描、實際窗沿 |
 | 偏好與位置 | DesktopPreferences 管理尺寸、位置、模式與規則。CompanionPlacement 負責螢幕切換、定位與避讓返回 | 隔離偏好、舊值遷移、雙螢幕 |
 | 動作 | CompanionSchedule 決定動作優先序、取幀和計時。DesktopMotion 負責抓放、落地、輕撫與注視。熟悉度接收指定的 UserDefaults。Motion 保留跨平台共用公式 | 四尺寸、低更新率、中斷與落地 |
 | 顯示與命中 | PetPack 載入素材。Pet3DView 以同一影格索引繪製和命中 | 遮罩、缺檔、伸展、五區 |
@@ -182,7 +188,7 @@ open ./德蕾琪娜3D.app
 
 `macos/build.sh` 會把 `macos/pack`、`macos/Extras` 與 `macos/NOTICE.txt` 複製進 App，輸出到專案根目錄的 `德蕾琪娜3D.app`。若根目錄已有其他版本或不同 Bundle ID 的同名 App，建置會停止，避免覆寫。
 
-需要 Swift、以及系統內建的 `codesign`。CI 使用 `macos/build_p0.sh`，會在建置後跑 Safety／Product／Polish／HoYoLAB／連動狀態測試並打包 `macos/build/Dereqina3D-macOS-arm64-0.6.0.zip`。
+需要 Swift、以及系統內建的 `codesign`。CI 使用 `macos/build_p0.sh`，會在建置後跑 Safety／Product／Polish／HoYoLAB／連動狀態測試並打包 `macos/build/Dereqina3D-macOS-arm64-0.7.0.zip`。
 
 完整重測（需圖形環境、Python 3、隨附影格包）：
 

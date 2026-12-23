@@ -9,17 +9,13 @@ enum Product {
     static var hoverBarWidth: Double { hoverButtonWidth * Double(hoverButtonCount) + 8 }
     static let hoverBarHeight = 32.0
 
-    static func versionLabel(version: String?, build: String?) -> String {
-        let ver = (version?.isEmpty == false) ? version! : "0.0.0"
-        var out = "德蕾琪娜 3D · \(ver)"
-        if let build, !build.isEmpty { out += "（\(build)）" }
-        return out
+    static func versionLabel(version: String?) -> String {
+        let ver = version.flatMap { $0.isEmpty ? nil : $0 } ?? "0.0.0"
+        return "德蕾琪娜 3D · \(ver)"
     }
 
     static func bundleVersionLabel(_ bundle: Bundle = .main) -> String {
-        let version = bundle.infoDictionary?["CFBundleShortVersionString"] as? String
-        let build = bundle.infoDictionary?["CFBundleVersion"] as? String
-        return versionLabel(version: version, build: build)
+        versionLabel(version: bundle.infoDictionary?["CFBundleShortVersionString"] as? String)
     }
 
     struct PassSources: Equatable {
