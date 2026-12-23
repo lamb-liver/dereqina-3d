@@ -291,7 +291,7 @@ final class Pet3DView: NSView {
         let point = screenPoint(event)
         guard let companion, companion.acceptsPointer(at: point) else { return }
         if event.modifierFlags.contains(.control) { companion.openPetMenu(event: event) }
-        else { companion.grab(point) }
+        else { companion.grab(point, clicks:event.clickCount) }
     }
     override func mouseDragged(with event: NSEvent) { companion?.drag(screenPoint(event)) }
     override func mouseUp(with event: NSEvent) { companion?.release(clicks: event.clickCount, at: screenPoint(event)) }

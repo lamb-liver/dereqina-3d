@@ -124,3 +124,14 @@ struct PointerDwell {
         previous = now
     }
 }
+
+struct ClickCandidate {
+    let zone: PetTouch
+    let pressed: Double
+    let matchingSecond: Bool
+
+    func count(reported: Int, released: Double, interval: Double) -> Int? {
+        guard (1...2).contains(reported), (0...interval).contains(released - pressed) else { return nil }
+        return reported == 2 && matchingSecond ? 2 : 1
+    }
+}

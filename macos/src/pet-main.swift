@@ -107,7 +107,6 @@ final class Companion3D: NSObject, NSApplicationDelegate {
             cancelPendingTurn()
             approaching = nil
             visit = nil
-            anticipatingTap = false
             sway = DragSway()
             view.dragTiltDeg = 0
             if hop != nil { dropToFloor(now: now) }
@@ -357,7 +356,8 @@ final class Companion3D: NSObject, NSApplicationDelegate {
         }
     }
     private var singleTap: Timer?
-    private var anticipatingTap = false
+    private var pendingTap: PetTouch?
+    private var candidate: ClickCandidate?
     private var deferredSize: Int?
     var crossfadeElapsed: Double = 1.0
     var crossfadeDuration: Double = 0.13
@@ -2194,16 +2194,27 @@ final class Companion3D: NSObject, NSApplicationDelegate {
 
     private func cancelTap() {
         patAt = nil
-        anticipatingTap = false
+        pendingTap = nil
+        candidate = nil
         singleTap?.invalidate()
         singleTap = nil
     }
 
-    private func tap(_ count:Int) {
+    private func confirmTap() {
+        guard let zone = pendingTap else { return }
         cancelTap()
-        if canRespond && count == 1 { social.contact(PetRuntime.uptime()) }
-        if count >= 2 {
-            if count == 2 && pack.stretchEnabled {
+        guard status.interactive, held == nil, !passThrough, !menuOpen else { return }
+        if canRespond { social.contact(PetRuntime.uptime()) }
+        if seat != nil {
+            if state == .perched && canRespond && pack.hasPoses { seatedReply(zone) }
+        } else {
+            triggerAction(zone.reply)
+        }
+    }
+
+    private func tap(_ count: Int) {
+        if count == 2 {
+            if pack.stretchEnabled {
                 triggerAction("stretch")
                 respond("✦",.systemOrange)
             }
@@ -2216,50 +2227,37 @@ final class Companion3D: NSObject, NSApplicationDelegate {
         case .shoulder: respond("✦",.systemTeal)
         case .coat: respond("♪",.systemPink)
         }
-        if seat != nil {
-            standAt = max(standAt,PetRuntime.uptime()+6)
-            if state == .perched && canRespond && pack.hasPoses {
-                if zone == .head { respond("♥", .systemPink) }
-                seatedReply(zone)
-            }
-            return
-        }
-        // Micro-glance only. The full wave waits until the double-click window closes.
-        if state == .idle && canRespond && pack.hasPoses && !reduceMotionEnabled {
-            anticipatingTap = true
-            pack.prefetch("look")
-        }
+        if seat != nil { standAt = max(standAt,PetRuntime.uptime()+6) }
+        pendingTap = zone
         let timer = Timer(timeInterval:NSEvent.doubleClickInterval,repeats:false) { [weak self] _ in
-            guard let self else { return }
-            self.singleTap = nil
-            self.anticipatingTap = false
-            guard self.status.interactive, self.seat == nil, self.held == nil,
-                  !self.passThrough, !self.menuOpen else { return }
-            self.triggerAction(zone.reply)
+            self?.confirmTap()
         }
         singleTap = timer
         RunLoop.main.add(timer,forMode:.common)
     }
 
-    func grab(_ point: CGPoint) {
+    func grab(_ point: CGPoint, clicks: Int? = nil) {
         guard status.interactive, !passThrough else { return }
         cancelPendingTurn()
         let f=panel.frame
         grabbedZone=PetTouch.zone(x:(point.x-f.minX)/f.width,y:(point.y-f.minY)/f.height,seated:seat != nil)
+        let now = PetRuntime.uptime()
+        let matching = pendingTap == (canRespond && pack.hasPoses ? grabbedZone : .coat) &&
+            (clicks == nil || clicks == 2)
+        if state != .rising && !inDescent { queuedAction = nil }
+        if !matching { confirmTap() }
+        cancelTap()
         curiosity.reset(5)
         motionResponse=FollowThrough()
         social.rest()
         if canRespond && pack.hasPoses { pack.prefetch("wriggle") }
         view.emote = nil
         strokes.interrupt()
-        cancelTap()
-        // A press during departure or landing may never become a drag.
-        // Keep the pending action until drag() confirms that movement.
-        if state != .rising && !inDescent { queuedAction = nil }
         clearPreview()
         if hop != nil { dropToFloor(now: PetRuntime.uptime()) }
         // AppKit can round a fractional model origin. Scale the offset from the
         // actual frame under the pointer, or a size change magnifies that error.
+        candidate = ClickCandidate(zone: grabbedZone, pressed: now, matchingSecond: matching)
         held = CGPoint(x: point.x - f.minX, y: point.y - f.minY)
         hop = nil
         pettingDwell = PointerDwell()
@@ -2388,7 +2386,11 @@ final class Companion3D: NSObject, NSApplicationDelegate {
             saveRecent(at:drop.map { $0.horizontal(at:$0.contactTime) })
             return
         }
-        if !inDescent { tap(clicks) }
+        defer { candidate = nil }
+        guard !inDescent, state != .rising,
+              let count = candidate?.count(reported:clicks, released:now, interval:NSEvent.doubleClickInterval)
+        else { return }
+        tap(count)
     }
 
     private func cancelPendingTurn() {
@@ -3061,7 +3063,7 @@ final class Companion3D: NSObject, NSApplicationDelegate {
         if let lastUserCursor {
             lastCursorSpeed = hypot(cursor.x - lastUserCursor.x, cursor.y - lastUserCursor.y) / max(0.008, dt)
         }
-        if state == .idle && !quiet && canRespond && pack.hasPoses && view.prevImage == nil && !effectiveLowPower && !reduceMotionEnabled {
+        if singleTap == nil && state == .idle && !quiet && canRespond && pack.hasPoses && view.prevImage == nil && !effectiveLowPower && !reduceMotionEnabled {
             let box = panel.frame
             let dx = cursor.x-box.midX, dy = cursor.y-(box.minY+box.height*0.87)
             let range = box.width * (social.contacts >= 3 ? 2.2 : 1.65)
@@ -3088,12 +3090,6 @@ final class Companion3D: NSObject, NSApplicationDelegate {
                 }
             } else { gazeReference=nil; social.watching=0 }
             // Keep clipTime so leaving gaze does not restart idle breathing.
-        }
-        if anticipatingTap, state == .idle && canRespond {
-            let c=pack.clip("look")
-            if c.spec.id == "look" {
-                sample=DisplaySample(clip:c,index:min(c.spec.frames-1, 3),flipped:false)
-            }
         }
         view.setFrameSample(sample)
         cursorNearby = panel.frame.insetBy(dx:-24,dy:-24).contains(cursor)
@@ -3176,6 +3172,7 @@ final class Companion3D: NSObject, NSApplicationDelegate {
                 }
                 return
             }
+            if singleTap != nil { return }
             if let patAt {
                 if !canRespond { self.patAt = nil }
                 else if clipTime >= patAt { enterState(.perched,clip:"seatpat",now:now) }

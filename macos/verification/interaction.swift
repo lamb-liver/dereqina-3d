@@ -43,3 +43,47 @@ func checkPointerDwell() {
     check(dwell.duration == 0.1, "wake cannot fill dwell")
 }
 checkPointerDwell()
+
+func checkClickWindow() {
+    let interval = NSEvent.doubleClickInterval
+    let click = ClickCandidate(zone:.coat, pressed:1, matchingSecond:false)
+    check(click.count(reported:0,released:1.01,interval:interval) == nil, "zero count")
+    check(click.count(reported:1,released:1.01+interval,interval:interval) == nil, "long press")
+    func settle() { RunLoop.main.run(until:Date(timeIntervalSinceNow:interval + 0.04)) }
+    resetPose()
+    let body = point(0.5,0.55)
+    let head = point(0.5,0.87)
+    p.grab(body,clicks:1)
+    p.release(clicks:0,at:body)
+    settle()
+    check(p.state == .idle, "zero count cannot start action")
+    p.grab(body,clicks:1)
+    p.release(clicks:1,at:body)
+    mockCursor = body
+    var longest = 0, run = 0, last = -1
+    for _ in 0..<Int(interval * 30) {
+        tick()
+        let shown = p.view.sample!
+        check(shown.clip.spec.id == "idle" && p.view.prevImage == nil, "pending idle fast path")
+        run = shown.index == last ? run+1 : 1
+        last = shown.index
+        longest = max(longest,run)
+    }
+    check(longest <= 6, "no frozen anticipation")
+    p.grab(head,clicks:2)
+    check(p.activeClipID == "greeting", "cross-zone first single on second down")
+    p.release(clicks:2,at:head)
+    settle()
+    check(p.queuedAction == "nuzzle", "cross-zone second single")
+    resetPose()
+    p.grab(head,clicks:1)
+    p.release(clicks:1,at:head)
+    p.grab(head,clicks:2)
+    settle()
+    check(p.state == .idle, "second press cancels single immediately")
+    p.release(clicks:0,at:head)
+    settle()
+    check(p.state == .idle, "invalid second release cannot trigger stretch")
+    print("PASS click boundaries, cross-zone singles, longest unchanged ticks at 30 Hz", longest)
+}
+checkClickWindow()
