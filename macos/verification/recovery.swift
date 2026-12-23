@@ -561,3 +561,45 @@ func verifyDisplayRecovery() {
     print("PASS pending display scan, Space supersession and safe recovery")
 }
 verifyDisplayRecovery()
+
+func verifyPrivacyDuringScan() {
+    let original = PetRuntime.activityWindows, front = PetRuntime.frontApp, windows = PetRuntime.windows
+    defer { PetRuntime.activityWindows = original; PetRuntime.frontApp = front; PetRuntime.windows = windows }
+    let started = DispatchSemaphore(value:0), release = DispatchSemaphore(value:0)
+    var reads = 0
+    PetRuntime.windows = nil
+    PetRuntime.frontApp = { reads += 1; return nil }
+    PetRuntime.activityWindows = {
+        started.signal()
+        _ = release.wait(timeout:.now()+3)
+        return nil // A stale failure must not hide the character.
+    }
+    if p.snoozeUntil != nil { p.toggleSnooze() } else { p.refreshActivity() }
+    check(started.wait(timeout:.now()+1) == .success, "privacy test has a pending scan")
+    p.toggleCompanionOnly()
+    let count = reads
+    release.signal()
+    drain(0.15)
+    check(p.panel.isVisible && reads == count, "late scan cannot read foreground or hide pet")
+    PetRuntime.activityWindows = { [] as NSArray }
+    p.toggleCompanionOnly()
+    drain(0.2)
+    check(p.panel.isVisible && reads > count, "fresh scan after privacy ends")
+    // Restore routing before the old request finishes. The fresh result must be the only one applied.
+    PetRuntime.activityWindows = {
+        started.signal()
+        _ = release.wait(timeout:.now()+3)
+        return nil
+    }
+    p.refreshActivity()
+    check(started.wait(timeout:.now()+1) == .success, "second pending scan")
+    p.toggleCompanionOnly()
+    PetRuntime.activityWindows = { [] as NSArray }
+    p.toggleCompanionOnly()
+    let resumed = reads
+    release.signal()
+    drain(1) { reads >= resumed + 2 }
+    check(reads == resumed + 2 && p.panel.isVisible && p.clearSince == nil, "only the new scan can recheck foreground and route")
+    print("PASS companion-only mode discards in-flight results, including rapid on/off")
+}
+verifyPrivacyDuringScan()

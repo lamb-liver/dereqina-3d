@@ -122,6 +122,7 @@ final class Companion3D: NSObject, NSApplicationDelegate {
     var hideHotkey = HotkeyChord()
     var hotkeyNotice = ""
     var globalHotkeysEnabled: Bool { (passHotkey.assigned && passHotkey.registered) || (hideHotkey.assigned && hideHotkey.registered) }
+    private(set) var companionOnly = false
     var avoidFullscreen = DesktopFlag.avoidFullscreen.read(PetRuntime.defaults)
     var batterySaverEnabled = DesktopFlag.batterySaver.read(PetRuntime.defaults)
     var onBatteryPower = false
@@ -214,7 +215,7 @@ final class Companion3D: NSObject, NSApplicationDelegate {
     // Only the completed display scan can release a held reminder. Never consume
     // one while the previous foreground app is still being replaced.
     private var canPresentReminder: Bool {
-        activityScan == .idle && !screensAsleep && shielded == false && refuge == nil &&
+        pendingScan == nil && !screensAsleep && shielded == false && refuge == nil &&
             status.interactive && panel?.isVisible == true
     }
 
@@ -475,6 +476,7 @@ final class Companion3D: NSObject, NSApplicationDelegate {
         sizing = PetSizes.load(defaults)
         widthPt = sizing.fallback
         mode = CompanionMode.load(defaults)
+        companionOnly = DesktopFlag.companionOnly.read(defaults)
         appRules = AppRule.load(defaults)
         extraGames = Set(appRules.filter { $0.value == .rest }.keys)
         showCloseButton = DesktopFlag.showCloseButton.read(defaults)
@@ -570,10 +572,8 @@ final class Companion3D: NSObject, NSApplicationDelegate {
         )
         let ws = NSWorkspace.shared.notificationCenter
         observeMotionChanges(in: ws)
+        updateAppObservers()
         for name in [
-            NSWorkspace.didLaunchApplicationNotification,
-            NSWorkspace.didActivateApplicationNotification,
-            NSWorkspace.didTerminateApplicationNotification,
             NSWorkspace.activeSpaceDidChangeNotification,
             NSWorkspace.screensDidSleepNotification,
             NSWorkspace.screensDidWakeNotification,
@@ -1644,6 +1644,48 @@ final class Companion3D: NSObject, NSApplicationDelegate {
 
     // MARK: - Multi-Monitor, Screen Bounds & Game Avoidance
 
+    private static let appNotifications = [
+        NSWorkspace.didLaunchApplicationNotification,
+        NSWorkspace.didActivateApplicationNotification,
+        NSWorkspace.didTerminateApplicationNotification
+    ]
+
+    private func updateAppObservers() {
+        let center = NSWorkspace.shared.notificationCenter
+        for name in Self.appNotifications {
+            center.removeObserver(self, name: name, object: nil)
+            if !companionOnly {
+                center.addObserver(self, selector: #selector(applicationsChanged(_:)), name: name, object: nil)
+            }
+        }
+    }
+
+    func toggleCompanionOnly() {
+        companionOnly.toggle()
+        DesktopFlag.companionOnly.save(companionOnly, to: PetRuntime.defaults)
+        updateAppObservers()
+        if companionOnly {
+            // A running WindowServer call can finish. Discard it even after a quick off/on cycle.
+            pendingScan?.cancel()
+            pendingScan = nil
+            rescanNeeded = false
+            gameCache = GameCache()
+            playSession = PlaySession()
+            applyForegroundRule(.automatic, name: nil)
+            clearPreview()
+            perch = PerchObservation()
+            trackedWindow = .zero
+            if seat != nil || hop != nil {
+                dropToFloor(now: PetRuntime.uptime())
+            } else if visit != nil {
+                visit = nil
+                cancelPendingTurn()
+                beginStopWalk(now: PetRuntime.uptime())
+            }
+        }
+        refreshActivity()
+    }
+
     func setRule(_ identifier:String, _ rule:AppRule) {
         let id = identifier.lowercased()
         guard !id.isEmpty, id != Bundle.main.bundleIdentifier?.lowercased() else { return }
@@ -1654,6 +1696,7 @@ final class Companion3D: NSObject, NSApplicationDelegate {
     }
 
     @objc func selectGame() {
+        guard !companionOnly else { return }
         let picker = NSOpenPanel()
         picker.title = "選擇應用程式"
         picker.directoryURL = URL(fileURLWithPath:"/Applications")
@@ -1715,7 +1758,7 @@ final class Companion3D: NSObject, NSApplicationDelegate {
         syncMenu()
     }
 
-    func gamePID(_ pid: pid_t, window: CGWindowID?) -> Bool {
+    private func gamePID(_ pid: pid_t, window: CGWindowID?) -> Bool {
         gameCache.lookup(
             pid, window: window, extra: extraGames,
             resolve: { NSRunningApplication(processIdentifier: pid) },
@@ -1730,13 +1773,14 @@ final class Companion3D: NSObject, NSApplicationDelegate {
         }
     }
 
-    func playCoverPID(_ pid: pid_t) -> Bool {
+    private func playCoverPID(_ pid: pid_t) -> Bool {
         guard let app = NSRunningApplication(processIdentifier: pid) else { return false }
         let path = app.bundleURL?.path ?? app.executableURL?.path ?? ""
         return GameShield.isPlayCoverApp(path: path)
     }
 
     @objc func applicationsChanged(_ note: Notification) {
+        if companionOnly && Self.appNotifications.contains(note.name) { return }
         nextWindowCheck = 0
         if note.name == NSWorkspace.screensDidSleepNotification {
             if held != nil {
@@ -1799,8 +1843,8 @@ final class Companion3D: NSObject, NSApplicationDelegate {
 
     @objc func refreshActivity() { evaluateActivity(endingSnooze: false) }
 
-    private enum ActivityScan { case idle, pending, superseded }
-    private var activityScan = ActivityScan.idle
+    private var pendingScan: DispatchWorkItem?
+    private var rescanNeeded = false
     // A manual reveal must survive the asynchronous window scan. Never replay
     // a previous "show" request against a newer hide while the scan is running.
     private var revealAfterScan = false
@@ -1836,6 +1880,13 @@ final class Companion3D: NSObject, NSApplicationDelegate {
             snoozeUntil = nil
             revealAfterScan = true
         }
+        // Keep sleep and manual hiding above this branch, and all desktop queries below it.
+        if companionOnly {
+            revealAfterScan = false
+            applyProtection(false, now: now, immediate: true)
+            keepPetFrontIfNeeded()
+            return
+        }
         let frontApp = PetRuntime.frontApp()
         if foregroundRule == .hide { revealAfterScan = true }
         let identifier = frontApp?.bundleIdentifier?.lowercased()
@@ -1848,28 +1899,27 @@ final class Companion3D: NSObject, NSApplicationDelegate {
         }
         if !usedPrefetch && PetRuntime.windows == nil && !testing {
             waitingForScan = true
-            if activityScan != .idle {
-                activityScan = .superseded
+            if pendingScan != nil {
+                rescanNeeded = true
                 return
             }
-            activityScan = .pending
             let scannedPID = frontApp?.processIdentifier
             let scan = PetRuntime.activityWindows
-            windowScanQueue.async { [weak self] in
-                let list = scan()
-                DispatchQueue.main.async {
-                    guard let self else { return }
-                    let superseded = self.activityScan == .superseded
-                    self.activityScan = .idle
-                    // Coalesce changes during the scan. Never combine old windows
-                    // with a new foreground app, Space or display layout.
-                    if superseded || scannedPID != PetRuntime.frontApp()?.processIdentifier {
-                        self.refreshActivity()
-                        return
-                    }
-                    self.evaluateActivity(endingSnooze: false, windowList: list, usedPrefetch: true)
+            var list: CFArray?
+            let job = DispatchWorkItem { list = scan() }
+            pendingScan = job
+            job.notify(queue: .main) { [weak self, weak job] in
+                guard let self, let job, self.pendingScan === job else { return }
+                self.pendingScan = nil
+                // Never combine old windows with a new foreground app, Space or display layout.
+                if self.rescanNeeded || scannedPID != PetRuntime.frontApp()?.processIdentifier {
+                    self.rescanNeeded = false
+                    self.refreshActivity()
+                    return
                 }
+                self.evaluateActivity(endingSnooze: false, windowList: list, usedPrefetch: true)
             }
+            windowScanQueue.async(execute: job)
             return
         }
         // Only the explicitly quiet foreground app opts out of automatic
@@ -3096,7 +3146,7 @@ final class Companion3D: NSObject, NSApplicationDelegate {
         if (view.sample?.clip.spec.id == "gaze" || view.sample?.clip.spec.id == "breath") && social.watching < 1.4 { return }
         stateTimeLeft -= dt
         if curiosity.target != nil {return}
-        if exploring && seekSill && visit == nil && now >= nextVisitAt {
+        if exploring && !companionOnly && seekSill && visit == nil && now >= nextVisitAt {
             nextVisitAt = now + PetRuntime.random(18...36)
             if let sillHit = nearbySill(in: rect) {
                 startVisit(sillHit,in:rect,now:now)

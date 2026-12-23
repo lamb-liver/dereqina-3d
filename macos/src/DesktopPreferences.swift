@@ -16,6 +16,7 @@ enum DesktopFlag: String {
     case responses = "pet.responses"
     case hoverChrome = "pet.hoverChrome"
     case reduceMotion = "pet.reduceMotion"
+    case companionOnly = "pet.companionOnly"
     case avoidFullscreen = "pet.avoidFullscreen"
     case batterySaver = "pet.batterySaver"
     case freeRoamDesktop = "pet.freeRoamDesktop"
@@ -29,7 +30,7 @@ enum DesktopFlag: String {
         if let value = stored(in: defaults) { return value }
         switch self {
         case .approachCursor, .seekSill: return DesktopFlag.explore.read(defaults)
-        case .showCloseButton, .lockClickThrough, .reduceMotion: return false
+        case .showCloseButton, .lockClickThrough, .reduceMotion, .companionOnly: return false
         default: return true
         }
     }

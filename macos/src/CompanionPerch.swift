@@ -9,6 +9,7 @@ struct PerchObservation {
 
 extension Companion3D {
     func windowRects(only target: CGWindowID? = nil) -> [(CGWindowID, CGRect)] {
+        guard !companionOnly else { return [] }
         if let windows = PetRuntime.windows { return windows(target) }
         let options: CGWindowListOption = target == nil ? [.optionOnScreenOnly, .excludeDesktopElements] : [.optionIncludingWindow]
         guard let top = PetRuntime.screens().first?.frame.maxY,
@@ -114,7 +115,7 @@ extension Companion3D {
     }
 
     func updatePreview(now: Double, pointer: CGPoint) {
-        guard dragged, held != nil, status.interactive, !passThrough else { clearPreview(); return }
+        guard !companionOnly, dragged, held != nil, status.interactive, !passThrough else { clearPreview(); return }
         if now >= perch.nextPreviewCheck {
             perch.nextPreviewCheck = now + (effectiveLowPower ? 0.064 : 0.032)
             perch.preview = sill(at: sitPoint, pointer: pointer)

@@ -238,7 +238,9 @@ final class SettingsWindowController: NSWindowController, NSWindowDelegate, NSTe
         stack.addArrangedSubview(notice)
         updateLifeNotice()
         stack.addArrangedSubview(checkbox("靠近游標", on: pet.approachCursor, action: #selector(toggleApproach(_:))))
-        stack.addArrangedSubview(checkbox("自己找窗沿", on: pet.seekSill, action: #selector(toggleSeekSill(_:))))
+        let ledge = checkbox("自己找窗沿", on: pet.seekSill && !pet.companionOnly, action: #selector(toggleSeekSill(_:)))
+        ledge.isEnabled = !pet.companionOnly
+        stack.addArrangedSubview(ledge)
         stack.addArrangedSubview(checkbox("滑鼠輕撫頭部", on: pet.strokesEnabled, action: #selector(toggleStrokes(_:))))
         stack.addArrangedSubview(checkbox("眼神注視與互動反應", on: pet.responsive, action: #selector(toggleGaze(_:))))
         let modes = NSPopUpButton()
@@ -253,16 +255,26 @@ final class SettingsWindowController: NSWindowController, NSWindowDelegate, NSTe
         modes.action = #selector(chooseMode(_:))
         stack.addArrangedSubview(NSStackView(views: [NSTextField(labelWithString: "陪伴模式"), modes]))
         stack.addArrangedSubview(checkbox("自由桌面漫步（不強制掉落）", on: pet.freeRoamDesktop, action: #selector(toggleRoam(_:))))
-        stack.addArrangedSubview(note("自由活動時可分別開關靠近游標與自己找窗沿。原地陪伴保留小動作。關閉互動反應後，點擊只保留基本反應。"))
+        stack.addArrangedSubview(note(pet.companionOnly
+            ? "純桌面陪伴模式已暫停窗沿互動。可在「桌面」關閉此模式，恢復原有偏好。"
+            : "自由活動時可分別開關靠近游標與自己找窗沿。原地陪伴保留小動作。關閉互動反應後，點擊只保留基本反應。"))
     }
 
     func reloadDesktop() {
         guard let pet = companion else { return }
         screenButtons.removeAll()
         let stack = stack(in: tabs.tabViewItem(at: 3).view!)
-        stack.addArrangedSubview(checkbox("永遠置頂", on: pet.pinned, action: #selector(togglePin(_:))))
-        stack.addArrangedSubview(checkbox("跟隨所有桌面", on: pet.followAllSpaces, action: #selector(toggleSpaces(_:))))
-        stack.addArrangedSubview(checkbox("全螢幕自動避讓", on: pet.avoidFullscreen, action: #selector(toggleAvoid(_:))))
+        stack.addArrangedSubview(checkbox("純桌面陪伴模式", on: pet.companionOnly, action: #selector(toggleCompanionOnly)))
+        let privacy = note("停止偵測前景 App、行程路徑與視窗，暫停 App 規則、遊戲避讓和窗沿吸附。保留滑鼠互動與提醒。角色可能出現在遊戲或簡報上。")
+        privacy.preferredMaxLayoutWidth = 488
+        stack.addArrangedSubview(privacy)
+        let avoid = checkbox("全螢幕自動避讓", on: pet.avoidFullscreen && !pet.companionOnly, action: #selector(toggleAvoid(_:)))
+        avoid.isEnabled = !pet.companionOnly
+        stack.addArrangedSubview(NSStackView(views: [
+            checkbox("永遠置頂", on: pet.pinned, action: #selector(togglePin(_:))),
+            checkbox("跟隨所有桌面", on: pet.followAllSpaces, action: #selector(toggleSpaces(_:))),
+            avoid
+        ]))
         stack.addArrangedSubview(NSTextField(labelWithString: "螢幕"))
         for (index, display) in PetRuntime.screens().enumerated() {
             let button = NSButton(title: "", target: self, action: #selector(chooseScreen(_:)))
@@ -274,6 +286,11 @@ final class SettingsWindowController: NSWindowController, NSWindowDelegate, NSTe
             stack.addArrangedSubview(button)
         }
         updatePlacement()
+        rulePopup = nil
+        guard !pet.companionOnly else {
+            stack.addArrangedSubview(note("已保留原有規則與窗沿偏好。關閉純桌面陪伴模式後即可恢復。"))
+            return
+        }
         stack.addArrangedSubview(NSTextField(labelWithString: "App 避讓規則"))
         let popup = NSPopUpButton()
         popup.autoenablesItems = false
@@ -445,6 +462,11 @@ final class SettingsWindowController: NSWindowController, NSWindowDelegate, NSTe
     @objc private func toggleRoam(_ sender: NSButton) { companion?.toggleFreeRoamDesktop() }
     @objc private func togglePin(_ sender: NSButton) { companion?.togglePin() }
     @objc private func toggleSpaces(_ sender: NSButton) { companion?.toggleFollowAllSpaces() }
+    @objc private func toggleCompanionOnly() {
+        companion?.toggleCompanionOnly()
+        fillBehavior(tabs.tabViewItem(at: 2).view!)
+        reloadDesktop()
+    }
     @objc private func toggleAvoid(_ sender: NSButton) { companion?.toggleAvoidFullscreen() }
     @objc private func chooseScreen(_ sender: NSButton) {
         guard let key = sender.identifier?.rawValue else { return }

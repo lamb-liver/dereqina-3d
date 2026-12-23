@@ -535,3 +535,27 @@ check(labelsWithSamePrefix.count == 2 && labelsWithSamePrefix.allSatisfy { $0.ti
       "long app names retain distinct targets and full help")
 rules.settingsWindow?.close()
 print("PASS correct app rule after foreground switch")
+
+func verifyPrivacySwitch() {
+    let page = tabs.tabViewItem(at:3)
+    tabs.selectTabViewItem(page)
+    func button(_ title: String, tab: Int = 3) -> NSButton {
+        views(tabs.tabViewItem(at:tab).view!).compactMap { $0 as? NSButton }.first { $0.title == title }!
+    }
+    p.loadPreferences(prefs)
+    settings.reload()
+    let rules = p.appRules
+    check(!rules.isEmpty && button("純桌面陪伴模式").state == .off, "desktop privacy defaults off")
+    button("純桌面陪伴模式").performClick(nil)
+    tabs.layoutSubtreeIfNeeded()
+    let stack = page.view!.subviews.compactMap { $0 as? NSStackView }.first!
+    check(page.view!.bounds.contains(stack.frame) && button("純桌面陪伴模式").state == .on, "privacy controls fit")
+    check(p.companionOnly && !button("全螢幕自動避讓").isEnabled && !button("自己找窗沿",tab:2).isEnabled &&
+          !views(page.view!).contains { $0 is NSPopUpButton }, "privacy suspends rules and related controls")
+    button("純桌面陪伴模式").performClick(nil)
+    check(!p.companionOnly && p.appRules == rules && button("全螢幕自動避讓").isEnabled &&
+          button("自己找窗沿",tab:2).isEnabled && !p.seekSill && !p.avoidFullscreen,
+          "restore saved rules and disabled preferences")
+    print("PASS companion-only AppKit switch, desktop layout and preference preservation")
+}
+verifyPrivacySwitch()

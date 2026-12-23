@@ -453,3 +453,75 @@ func frameCacheChecks() throws {
     print("PASS frame reuse, clip limits, pressure, scale, pack replacement and layer transitions")
 }
 try frameCacheChecks()
+
+func verifyCompanionOnly() {
+    let front = PetRuntime.frontApp, scan = PetRuntime.activityWindows, windows = PetRuntime.windows
+    let c = Companion3D()
+    c.panel = PetChromePanel(size: c.panelSize, hasShadow: false)
+    c.closePanel = PetChromePanel(size: NSSize(width:108,height:32))
+    c.panel.alphaValue = 0
+    c.panel.contentView = c.view
+    c.view.companion = c
+    c.pack = p.pack
+    c.shielded = false
+    c.move(to:display, fraction:0.5)
+    c.panel.orderFrontRegardless()
+    defer {
+        c.timer?.invalidate()
+        c.activityTimer?.invalidate()
+        c.panel.orderOut(nil)
+        NSWorkspace.shared.notificationCenter.removeObserver(c)
+        PetRuntime.frontApp = front
+        PetRuntime.activityWindows = scan
+        PetRuntime.windows = windows
+        prefs.removeObject(forKey: DesktopFlag.companionOnly.rawValue)
+    }
+    let box = CGRect(x: area.midX-210, y: area.midY-260, width: 420, height: 260)
+    let anchor = CGPoint(x: box.midX, y: box.maxY)
+    var apps = 0, lists = 0, ledges = 0
+    PetRuntime.frontApp = { apps += 1; return nil }
+    PetRuntime.activityWindows = { lists += 1; return [] as NSArray }
+    PetRuntime.windows = { _ in ledges += 1; return [(140, box)] }
+    check(!c.companionOnly && c.tryPerch(at: anchor), "default allows seating")
+    c.applyForegroundRule(.quiet, name:"Test", identifier:"test")
+    ledges = 0
+    c.toggleCompanionOnly()
+    check(c.seat == nil && c.trackedWindow == .zero && !c.ruleQuiet && c.foregroundRuleID == nil,
+          "privacy releases seat and active rule")
+    let reopened = Companion3D()
+    reopened.loadPreferences(prefs)
+    check(reopened.companionOnly && c.seekSill && c.avoidFullscreen, "privacy persists without changing original preferences")
+    check(c.windowRects(only:140).isEmpty && !c.tryPerch(at:anchor) && c.nearbySill(in:area) == nil,
+          "no manual, targeted, or autonomous window lookup")
+    c.move(to:display, fraction:0.5)
+    let head = CGPoint(x:c.panel.frame.midX, y:c.panel.frame.minY + c.panel.frame.height * 0.85)
+    c.grab(head)
+    c.drag(anchor)
+    check(c.dragged && c.view.sillGuide == nil, "drag survives without ledge guide")
+    c.release(clicks:1, at:anchor)
+    check(c.held == nil && c.seat == nil, "drop without attaching")
+    c.toggleHideShow()
+    c.activeReminder = LocalReminder(kind:.rest, fireAt:Date(timeIntervalSinceNow:-1))
+    c.refreshActivity()
+    check(!c.panel.isVisible && c.activeReminder != nil, "manual hide still holds reminder")
+    c.toggleSnooze()
+    check(c.panel.isVisible && c.activeReminder == nil && c.reminderInspectLine() == LocalReminder.Kind.rest.banner,
+          "manual reveal delivers local reminder")
+    for name in [NSWorkspace.didActivateApplicationNotification, NSWorkspace.activeSpaceDidChangeNotification,
+                 NSWorkspace.screensDidSleepNotification, NSWorkspace.screensDidWakeNotification] {
+        c.applicationsChanged(Notification(name:name))
+    }
+    check(apps == 0 && lists == 0 && ledges == 0 && c.panel.isVisible, "privacy makes zero desktop queries")
+    c.toggleCompanionOnly()
+    check(apps > 0 && lists > 0 && c.tryPerch(at:anchor) && ledges > 0, "resume foreground, routing and seating")
+    c.restOnDisplay(display, now:PetRuntime.uptime())
+    c.toggleCompanionOnly()
+    check(c.refuge == nil && c.placement.beforeRefuge == nil && c.status.interactive, "leave game refuge immediately")
+    c.toggleCompanionOnly()
+    c.applyForegroundRule(.hide, name:"Test", identifier:"test")
+    c.applyProtection(true, now:PetRuntime.uptime())
+    c.toggleCompanionOnly()
+    check(c.panel.isVisible && c.foregroundRule == .automatic, "release a rule hide without the game cooldown")
+    print("PASS companion-only mode, zero desktop reads, dragging, reminder, sleep, restored seating and refuge exit")
+}
+verifyCompanionOnly()
