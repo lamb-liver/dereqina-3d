@@ -301,9 +301,9 @@ final class SettingsWindowController: NSWindowController, NSWindowDelegate, NSTe
     private weak var energyButton: NSButton?
     func updateEnergyStatus() {
         guard let pet = companion else { return }
-        energyLabel?.stringValue = pet.energy.error ?? pet.hoyolabStatusLine()
+        energyLabel?.stringValue = pet.energy.offline ? pet.hoyolabStatusLine() : (pet.energy.error ?? pet.hoyolabStatusLine())
         energyButton?.title = pet.energy.fetching ? "正在同步…" : pet.energy.retryTitle
-        energyButton?.isEnabled = !pet.energy.fetching
+        energyButton?.isEnabled = !pet.energy.fetching && !pet.energy.offline && !pet.energy.requiresRelink
     }
 
     func reloadReminders() {
@@ -313,24 +313,42 @@ final class SettingsWindowController: NSWindowController, NSWindowDelegate, NSTe
     private func fillReminders(_ view: NSView) {
         guard let pet = companion else { return }
         let stack = stack(in: view)
-        stack.addArrangedSubview(NSButton(title: "25 分鐘後提醒休息", target: self, action: #selector(remindRest)))
-        stack.addArrangedSubview(NSButton(title: "45 分鐘後提醒喝水", target: self, action: #selector(remindWater)))
+        let reminders = NSStackView(views: [
+            NSButton(title:"25 分鐘後提醒休息", target:self, action:#selector(remindRest)),
+            NSButton(title:"45 分鐘後提醒喝水", target:self, action:#selector(remindWater))
+        ])
         if pet.activeReminder != nil {
-            stack.addArrangedSubview(NSButton(title: "取消提醒", target: self, action: #selector(cancelReminder)))
+            reminders.addArrangedSubview(NSButton(title:"取消提醒", target:self, action:#selector(cancelReminder)))
         }
-        stack.addArrangedSubview(NSButton(title: pet.hoyolabLinked ? "管理絕區零電量連動…" : "連動絕區零電量…", target: self, action: #selector(setupEnergy)))
+        stack.addArrangedSubview(reminders)
+        let offline = checkbox("完全離線", on:pet.energy.offline, action:#selector(Companion3D.toggleOffline))
+        offline.target = pet
+        let hidden = checkbox("收起時停止同步", on:pet.energy.pauseWhenHidden, action:#selector(Companion3D.toggleHiddenSync))
+        hidden.target = pet
+        hidden.isEnabled = !pet.energy.offline
+        stack.addArrangedSubview(NSStackView(views:[offline, hidden]))
+        stack.addArrangedSubview(note(pet.energy.offline
+            ? "已停止所有 HoYoLAB 連線。手動估算、提醒與解除帳號仍可使用。"
+            : "完全離線會停用驗證和同步。收起時停止同步只暫停背景更新。"))
+        if pet.hoyolabLinked { stack.addArrangedSubview(NSTextField(labelWithString:pet.energy.accountLabel)) }
         let label = note(pet.hoyolabStatusLine())
+        label.preferredMaxLayoutWidth = 475
         stack.addArrangedSubview(label)
         energyLabel = label
+        let actions = NSStackView()
         if pet.hoyolabLinked {
             let refresh = NSButton(title: pet.energy.retryTitle, target: self, action: #selector(refreshEnergy))
             energyButton = refresh
-            stack.addArrangedSubview(refresh)
+            actions.addArrangedSubview(refresh)
+            actions.addArrangedSubview(NSButton(title:pet.energy.unlinkTitle,target:self,action:#selector(removeEnergy)))
+        } else if pet.energy.needsCleanup {
+            actions.addArrangedSubview(NSButton(title:"重試清除鑰匙圈資料…",target:self,action:#selector(removeEnergy)))
+        } else {
+            let link = NSButton(title:"連動絕區零電量…",target:self,action:#selector(setupEnergy))
+            link.isEnabled = pet.energy.canLink
+            actions.addArrangedSubview(link)
         }
-        if pet.hoyolabLinked || pet.energy.needsCleanup {
-            let title = pet.hoyolabLinked ? pet.energy.unlinkTitle : "重試清除鑰匙圈資料…"
-            stack.addArrangedSubview(NSButton(title: title, target: self, action: #selector(removeEnergy)))
-        }
+        stack.addArrangedSubview(actions)
         updateEnergyStatus()
         if let line = pet.reminderInspectLine() {
             stack.addArrangedSubview(note(line))

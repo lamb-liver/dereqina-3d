@@ -46,13 +46,27 @@ final class EnergySession {
     enum Pause: String { case keychain, expired, legacy, missingCredentials }
     var requiresRelink: Bool { pause == .expired || pause == .missingCredentials }
     private(set) var pause: Pause?
-    private(set) var temporary = false
-    var unlinkTitle: String { temporary ? "結束本次連動" : "解除 HoYoLAB 連動" }
+    enum Account { case none, temporary, permanent }
+    private(set) var accountState: Account = .none
+    var temporary: Bool { accountState == .temporary }
+    var linked: Bool { accountState != .none }
+    var unlinkTitle: String { "解除目前帳號 \(maskedRole)…" }
+    var accountLabel: String { "\(temporary ? "僅本次" : "永久連動") · UID \(maskedRole) · \(ZZZServer.title(for: server))" }
+    private static let offlineKey = "pet.hoyolab.offline"
+    private static let hiddenKey = "pet.hoyolab.pauseWhenHidden"
+    private(set) var offline: Bool
+    private(set) var pauseWhenHidden: Bool
+    private var hidden = false
+    var backgroundAllowed: Bool { !offline && !(hidden && pauseWhenHidden) }
+    var canLink: Bool { !linked && !needsCleanup && !offline }
+    private var manualRefresh = false
+    private var verification: UUID?
+    private var cancelVerification: (() -> Void)?
     private var credentials: Credentials?
     var needsCleanup: Bool { defaults.bool(forKey: Self.cleanupKey) }
     var retryTitle: String {
         switch pause {
-        case .expired, .missingCredentials: return "重新連動 HoYoLAB…"
+        case .expired, .missingCredentials: return "請先解除目前帳號再連動"
         case .legacy: return "授權舊版鑰匙圈並同步…"
         case .keychain: return "授權並繼續同步…"
         case nil: return "立即重新整理"
@@ -69,7 +83,6 @@ final class EnergySession {
     private static let cacheKey = "pet.hoyolab.snapshot.v2"
     private(set) var role: String
     private(set) var server: String
-    private(set) var linked: Bool
     private(set) var snapshot: EnergySnapshot?
     private(set) var vitality: (Int, Int)?
     private(set) var cardSign: Bool?
@@ -85,7 +98,14 @@ final class EnergySession {
         self.fetch = fetch
         role = defaults.string(forKey: "pet.hoyolab.role") ?? ""
         server = defaults.string(forKey: "pet.hoyolab.server") ?? "prod_gf_jp"
-        linked = defaults.bool(forKey: "pet.hoyolab.enabled") && !role.isEmpty
+        offline = defaults.bool(forKey: Self.offlineKey)
+        pauseWhenHidden = defaults.object(forKey: Self.hiddenKey) as? Bool ?? true
+        if !needsCleanup && defaults.bool(forKey: "pet.hoyolab.enabled") && !role.isEmpty {
+            accountState = .permanent
+        } else {
+            role = ""
+            server = "prod_gf_jp"
+        }
         if linked {
             if let value = defaults.string(forKey: Self.pauseKey), let reason = Pause(rawValue: value) {
                 pause = reason
@@ -108,22 +128,59 @@ final class EnergySession {
         }
     }
 
-    private func reset(clearSaved: Bool = true) {
+    private func cancelSync() {
+        generation = UUID()
+        let cancel = cancelRefresh
+        cancelRefresh = nil
+        if fetching { nextPoll = .distantPast }
+        fetching = false
+        manualRefresh = false
+        cancel?()
+    }
+
+    private func stopVerification() {
+        verification = nil
+        let cancel = cancelVerification
+        cancelVerification = nil
+        cancel?()
+    }
+
+    func setOffline(_ enabled: Bool) {
+        guard offline != enabled else { return }
+        offline = enabled
+        defaults.set(enabled, forKey: Self.offlineKey)
+        if enabled {
+            stopVerification()
+            cancelSync()
+        }
+    }
+
+    func setPauseWhenHidden(_ enabled: Bool) {
+        pauseWhenHidden = enabled
+        defaults.set(enabled, forKey: Self.hiddenKey)
+        setHidden(hidden)
+    }
+
+    func setHidden(_ value: Bool) {
+        hidden = value
+        if !backgroundAllowed && fetching && !manualRefresh { cancelSync() }
+    }
+
+    private func reset() {
+        stopVerification()
+        cancelSync()
+        nextPoll = .distantPast
         credentials = nil
         pause = nil
-        temporary = false
-        generation = UUID()
-        cancelRefresh?()
-        cancelRefresh = nil
-        fetching = false
-        nextPoll = .distantPast
+        accountState = .none
+        role = ""
+        server = "prod_gf_jp"
         snapshot = nil
         wasFull = nil
         error = nil
         vitality = nil
         cardSign = nil
         videoStore = nil
-        guard clearSaved else { return }
         defaults.removeObject(forKey: Self.pauseKey)
         defaults.removeObject(forKey: Self.legacyConsent)
         defaults.removeObject(forKey: Self.cacheKey)
@@ -135,11 +192,26 @@ final class EnergySession {
 
     func verify(role: String, server: String, id: String, token: String,
                 completion: @escaping (Result<ZZZNote, Error>) -> Void) -> () -> Void {
-        fetch(role, server, id, token, completion)
+        guard canLink, verification == nil else {
+            completion(.failure(ZZZNoteError.network))
+            return {}
+        }
+        let ticket = UUID()
+        verification = ticket
+        let cancel = fetch(role, server, id, token) { [weak self] result in
+            guard let self, self.verification == ticket, self.canLink else { return }
+            self.verification = nil
+            self.cancelVerification = nil
+            completion(result)
+        }
+        if verification == ticket { cancelVerification = cancel }
+        return { [weak self] in
+            if self?.verification == ticket { self?.stopVerification() }
+        }
     }
 
     var confirmedFull: Bool {
-        guard linked, !fetching, error == nil, pause == nil, let value = snapshot,
+        guard linked, !offline, !fetching, error == nil, pause == nil, let value = snapshot,
               value.current >= value.max else { return false }
         return [.synced, .estimating].contains(freshness())
     }
@@ -147,18 +219,17 @@ final class EnergySession {
     // The form calls this only after a successful verification. One item prevents
     // mixed account/token pairs if Keychain denies the write or the app exits.
     func link(role: String, server: String, id: String, token: String, verified: ZZZNote? = nil, remember: Bool = true) throws {
-        guard !role.isEmpty, !server.isEmpty,
+        guard canLink, verification == nil, !role.isEmpty, !server.isEmpty,
               let (uid, secret) = HoYoLABZZZ.credentials(id: id, token: token) else { throw PetKeychain.Failure.invalid }
         let pair = Credentials(role: role, server: ZZZServer.saved(server), id: uid, token: secret)
         if remember {
             try store.write(Self.account, String(decoding: try JSONEncoder().encode(pair), as: UTF8.self))
         }
-        reset(clearSaved: remember)
-        temporary = !remember
+        reset()
+        accountState = remember ? .permanent : .temporary
         credentials = pair
         self.role = role
         self.server = pair.server
-        linked = true
         if remember {
             defaults.set(role, forKey: "pet.hoyolab.role")
             defaults.set(self.server, forKey: "pet.hoyolab.server")
@@ -174,13 +245,12 @@ final class EnergySession {
 
     @discardableResult
     func unlink() -> Safety.SecretDeleteResult {
-        let sessionOnly = temporary
-        reset(clearSaved: !sessionOnly)
-        linked = false
-        role = ""
-        if sessionOnly { return Safety.SecretDeleteResult() }
+        let clearKeychain = accountState == .permanent || needsCleanup
+        // Persist the barrier before removing any part of the saved account.
+        if clearKeychain { defaults.set(true, forKey: Self.cleanupKey) }
+        reset()
         for key in ["enabled", "role", "server", "combined"] { defaults.removeObject(forKey: "pet.hoyolab." + key) }
-        defaults.set(true, forKey: Self.cleanupKey)
+        guard clearKeychain else { return Safety.SecretDeleteResult() }
         for key in [Self.account, HoYoLABZZZ.ltokenAccount, HoYoLABZZZ.ltuidAccount] {
             let result = store.remove(key)
             if !result.ok {
@@ -237,14 +307,18 @@ final class EnergySession {
 
     // Force bypasses time throttling only. No timer, wake or reminder grants UI access.
     func refresh(force: Bool = false, userInitiated: Bool = false) {
-        guard linked, !fetching, !requiresRelink, (pause == nil || userInitiated),
+        guard linked, !needsCleanup, !offline, userInitiated || backgroundAllowed,
+              !fetching, !requiresRelink, (pause == nil || userInitiated),
               force || userInitiated || Date() >= nextPoll else { return }
+        manualRefresh = userInitiated
         fetching = true
+        let ticket = generation
         nextPoll = Date(timeIntervalSinceNow: 600)
         let pair: Credentials
         do {
             pair = try loadCredentials(interactive: userInitiated)
         } catch {
+            guard generation == ticket else { return }
             fetching = false
             switch error {
             case PetKeychain.Failure.invalid, PetKeychain.Failure.status(errSecItemNotFound):
@@ -255,12 +329,13 @@ final class EnergySession {
             updated?()
             return
         }
+        guard generation == ticket, !offline else { return }
         pause = nil
         if !temporary { defaults.removeObject(forKey: Self.pauseKey) }
         error = nil
-        let ticket = generation
-        cancelRefresh = fetch(role, server, pair.id, pair.token) { [weak self] result in
+        let cancel = fetch(role, server, pair.id, pair.token) { [weak self] result in
             guard let self, !Safety.staleHoYoLABResponse(ticket: ticket, epoch: self.generation, linked: self.linked) else { return }
+            self.generation = UUID()
             self.cancelRefresh = nil
             self.fetching = false
             switch result {
@@ -271,9 +346,11 @@ final class EnergySession {
             }
             self.updated?()
         }
+        if generation == ticket { cancelRefresh = cancel }
     }
 
     func freshness(at now: Date = Date()) -> Polish.EnergyFreshness {
+        if offline { return .offline }
         let auth = pause == .expired
         let offline = error != nil && !auth
         return Polish.classifyFreshness(linked: linked, fetching: fetching, hasSnapshot: snapshot != nil,
@@ -283,7 +360,8 @@ final class EnergySession {
     }
 
     func freshnessLine(at now: Date = Date(), compact: Bool = false) -> String {
-        if pause == .missingCredentials { return "請重新連動 HoYoLAB" }
+        if offline { return compact ? "完全離線" : Polish.freshnessText(.offline, fetchedAt:snapshot?.fetchedAt) }
+        if requiresRelink { return "請先解除目前帳號再連動" }
         if pause == .keychain || pause == .legacy { return "待鑰匙圈授權" }
         let kind = freshness(at: now)
         if compact { return Polish.freshnessLabel(kind) }
@@ -291,7 +369,7 @@ final class EnergySession {
     }
 
     func consumeFullNotice(visible: Bool, at now: Date = Date()) -> Int? {
-        guard linked, !fetching, error == nil, pause == nil, let snap = snapshot else { return nil }
+        guard linked, !offline, !fetching, error == nil, pause == nil, let snap = snapshot else { return nil }
         let live = snap.live(at: now)
         let full = live.current >= live.max
         if !full { wasFull = false; return nil }

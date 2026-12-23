@@ -244,7 +244,7 @@ final class Companion3D: NSObject, NSApplicationDelegate {
         guard policy != .hold else { return }
 
         var text = active.kind.banner
-        if policy == .refreshEnergyFirst && hoyolabLinked {
+        if policy == .refreshEnergyFirst && hoyolabLinked && energy.backgroundAllowed {
             if refreshingReminder != active {
                 refreshingReminder = active
                 energy.refresh(force: true)
@@ -1148,9 +1148,11 @@ final class Companion3D: NSObject, NSApplicationDelegate {
 
     func hoyolabStatusLine(compact: Bool = false) -> String {
         guard hoyolabLinked else {
-            return energy.needsCleanup ? "已停止同步，鑰匙圈待清理。請重試清除。" : "尚未連動 HoYoLAB"
+            if energy.needsCleanup { return "已停止同步，鑰匙圈待清理。請重試清除。" }
+            return energy.offline ? "完全離線 · 尚未連動" : "尚未連動 HoYoLAB"
         }
         guard let live = hoyolabLive() else {
+            if energy.offline { return "完全離線 · 尚未取得電量" }
             return energy.fetching ? "正在讀取 HoYoLAB…" : (energy.error ?? "尚未取得電量")
         }
         let percent = compact ? "" : "（\(100 * live.current / live.max)%）"
@@ -1176,16 +1178,53 @@ final class Companion3D: NSObject, NSApplicationDelegate {
             self?.syncMenu()
             self?.settingsWindow?.updateEnergyStatus()
         }
-        hoyolabTimer?.invalidate()
+        updateEnergySchedule()
+    }
+
+    // Start only after the first display decision. A hidden game refuge and
+    // a manual snooze share the same background policy.
+    func updateEnergySchedule() {
+        guard hoyolabLinked, !testing else { return }
+        let wasFetching = energy.fetching
+        energy.setHidden(shielded != false || refuge != nil || snoozeUntil != nil)
+        if wasFetching && !energy.fetching {
+            refreshingReminder = nil
+            settingsWindow?.updateEnergyStatus()
+        }
+        guard !screensAsleep, energy.backgroundAllowed, energy.updated != nil else {
+            hoyolabTimer?.invalidate()
+            hoyolabTimer = nil
+            return
+        }
+        guard hoyolabTimer == nil else { return }
         let t = Timer(timeInterval: 30, target: self, selector: #selector(hoyolabTick), userInfo: nil, repeats: true)
         t.tolerance = 5
         RunLoop.main.add(t, forMode: .common)
         hoyolabTimer = t
-        if !screensAsleep { energy.refresh() }
+        energy.refresh()
+        settingsWindow?.updateEnergyStatus()
+    }
+
+    @objc func toggleOffline() {
+        energy.setOffline(!energy.offline)
+        refreshingReminder = nil
+        clearEnergyHint()
+        updateEnergySchedule()
+        checkReminders(now:PetRuntime.uptime())
+        settingsWindow?.reloadReminders()
+        syncMenu()
+    }
+
+    @objc func toggleHiddenSync() {
+        energy.setPauseWhenHidden(!energy.pauseWhenHidden)
+        if !energy.fetching { refreshingReminder = nil }
+        updateEnergySchedule()
+        settingsWindow?.reloadReminders()
+        syncMenu()
     }
 
     @objc func hoyolabTick() {
-        guard hoyolabLinked, !screensAsleep else { return }
+        guard hoyolabLinked, !screensAsleep, energy.backgroundAllowed else { return }
         energy.refresh()
         checkHoYoLABFull()
         if statusItem?.button != nil { syncMenu() }
@@ -1207,8 +1246,7 @@ final class Companion3D: NSObject, NSApplicationDelegate {
     }
 
     @objc func refreshHoYoLABFromMenu() {
-        guard !screensAsleep else { return }
-        if energy.requiresRelink { setupHoYoLAB(); return }
+        guard !screensAsleep, !energy.offline, hoyolabLinked, !energy.requiresRelink else { return }
         if energy.pause != nil {
             let alert = NSAlert()
             alert.messageText = "允許桌寵讀取已儲存的連動資料？"
@@ -1218,6 +1256,7 @@ final class Companion3D: NSObject, NSApplicationDelegate {
             guard alert.runModal() == .alertFirstButtonReturn else { return }
         }
         energy.refresh(force: true, userInitiated: true)
+        settingsWindow?.updateEnergyStatus()
     }
 
     private func clearEnergyHint() {
@@ -1230,13 +1269,26 @@ final class Companion3D: NSObject, NSApplicationDelegate {
     }
 
     @objc func unlinkHoYoLAB() {
+        guard hoyolabLinked || energy.needsCleanup else { return }
+        if hoyolabLinked {
+            let alert = NSAlert()
+            alert.messageText = "解除目前帳號 \(energy.maskedRole)？"
+            alert.informativeText = energy.temporary
+                ? "將清除本次連動資料和電量快照。更換帳號需重新連動。"
+                : "將停止同步，清除此裝置上的連動憑證與電量快照。更換帳號或改用僅本次連動，請在清除後重新連動。"
+            alert.addButton(withTitle:"取消")
+            alert.addButton(withTitle:"解除並清除").hasDestructiveAction = true
+            guard alert.runModal() == .alertSecondButtonReturn else { return }
+        }
+        refreshingReminder = nil
         hoyolabTimer?.invalidate()
         hoyolabTimer = nil
         let result = energy.unlink()
-        settingsWindow?.reload()
+        energy.updated = nil
         clearEnergyHint()
         reminderBanner = nil
         view.emote = nil
+        settingsWindow?.reloadReminders()
         if !result.ok {
             showHint(result.error, glyph: .info, seconds: 5)
         }
@@ -1264,20 +1316,21 @@ final class Companion3D: NSObject, NSApplicationDelegate {
     }
 
     @objc func setupHoYoLAB() {
+        guard energy.canLink else { return }
         NSApp.activate(ignoringOtherApps: true)
         let alert = NSAlert()
-        alert.messageText = hoyolabLinked ? "HoYoLAB 絕區零帳號連動" : "連動 HoYoLAB 即時電量"
+        alert.messageText = "連動 HoYoLAB 即時電量"
         alert.informativeText = """
         這是非官方工具，連動可能涉及服務條款與帳號風險。也可改用手動電量估算。請勿輸入密碼。
 
         「測試連線」和「驗證並連動」都會將 UID、伺服器及 Cookie 憑證 ltuid_v2、ltoken_v2 傳給 HoYoLAB（sg-act-public-api.hoyolab.com）。取消無法撤回已送出的資料。
 
-        測試不儲存。連動成功後，憑證存入鑰匙圈，角色資料與電量存入本機偏好。勾選「僅本次連動」可保留原設定。
+        測試不儲存。連動成功後，憑證存入鑰匙圈，角色資料與電量存入本機偏好。勾選「僅本次連動」只在記憶體保留資料，退出後即解除。
         """
         let grid = NSGridView(numberOfColumns: 2, rows: 0)
         grid.rowSpacing = 8
         grid.columnSpacing = 8
-        let uid = NSTextField(string: energy.role)
+        let uid = NSTextField(string: "")
         uid.placeholderString = "遊戲內 UID，例如 13xxxxxxxx"
         let server = NSPopUpButton(frame: .zero, pullsDown: false)
         for s in ZZZServer.all { server.addItem(withTitle: s.title); server.lastItem?.representedObject = s.code }
@@ -1294,8 +1347,7 @@ final class Companion3D: NSObject, NSApplicationDelegate {
         let statusLabel = NSTextField(wrappingLabelWithString: " ")
         statusLabel.textColor = .secondaryLabelColor
         statusLabel.widthAnchor.constraint(equalToConstant: 360).isActive = true
-        let sessionOnly = NSButton(checkboxWithTitle: "僅本次連動（不存鑰匙圈，重開後恢復原設定）", target: nil, action: nil)
-        sessionOnly.state = energy.temporary ? .on : .off
+        let sessionOnly = NSButton(checkboxWithTitle: "僅本次連動（不存鑰匙圈，退出後即解除）", target: nil, action: nil)
         let stack = NSStackView(views: [grid, sessionOnly, statusLabel])
         stack.orientation = .vertical
         stack.alignment = .leading
@@ -1307,12 +1359,12 @@ final class Companion3D: NSObject, NSApplicationDelegate {
         alert.addButton(withTitle: "取消")
         alert.window.initialFirstResponder = uid
 
-        let binder = HoYoLABServerBinder(uid: uid, server: server, userPicked: hoyolabLinked)
+        let binder = HoYoLABServerBinder(uid: uid, server: server, userPicked: false)
         defer { withExtendedLifetime(binder) {} }
         uid.delegate = binder
         server.target = binder
         server.action = #selector(HoYoLABServerBinder.serverChanged(_:))
-        if !hoyolabLinked { binder.applyGuess() }
+        binder.applyGuess()
 
         func inputs() -> (String, String, String, String)? {
             let role = uid.stringValue.trimmingCharacters(in: .whitespacesAndNewlines)
@@ -1387,6 +1439,11 @@ final class Companion3D: NSObject, NSApplicationDelegate {
 
     func addZZZBatteryMenu(_ m: NSMenu, add: (NSMenu, String, String, Selector?) -> NSMenuItem, group: (NSMenu, String, String) -> NSMenu) {
         let sub = group(m, "絕區零電量", "bolt.fill")
+        add(sub, "完全離線", "", #selector(toggleOffline)).state = energy.offline ? .on : .off
+        let pause = add(sub, "收起時停止同步", "", #selector(toggleHiddenSync))
+        pause.state = energy.pauseWhenHidden ? .on : .off
+        pause.isEnabled = !energy.offline
+        sub.addItem(.separator())
         if hoyolabLinked {
             let line = add(sub, hoyolabStatusLine(), "", nil)
             line.isEnabled = false
@@ -1395,7 +1452,7 @@ final class Companion3D: NSObject, NSApplicationDelegate {
             } else {
                 line.image = PetIcons.zzzBattery(current: nil)
             }
-            if let error = energy.error, energy.snapshot != nil {
+            if !energy.offline, let error = energy.error, energy.snapshot != nil {
                 let e = add(sub, "⚠︎ " + error, "", nil)
                 e.isEnabled = false
             }
@@ -1404,17 +1461,17 @@ final class Companion3D: NSObject, NSApplicationDelegate {
             if let c = energy.cardSign { extras.append(c ? "刮刮卡已完成" : "刮刮卡未完成") }
             if let s = energy.videoStore { extras.append("錄影帶店 " + s) }
             if !extras.isEmpty { add(sub, extras.joined(separator: " · "), "", nil).isEnabled = false }
-            add(sub, "UID \(energy.maskedRole) · \(ZZZServer.title(for: energy.server))", "", nil).isEnabled = false
+            add(sub, energy.accountLabel, "", nil).isEnabled = false
             sub.addItem(.separator())
-            add(sub, energy.fetching ? "重新整理中…" : energy.retryTitle, "refresh", #selector(refreshHoYoLABFromMenu)).isEnabled = !energy.fetching
+            add(sub, energy.fetching ? "重新整理中…" : energy.retryTitle, "refresh", #selector(refreshHoYoLABFromMenu)).isEnabled = !energy.fetching && !energy.offline && !energy.requiresRelink
             add(sub, "懸停時顯示電量膠囊", "", #selector(toggleBatteryPill)).state = batteryPillEnabled ? .on : .off
-            if !energy.requiresRelink { _ = add(sub, "更改 HoYoLAB 連動…", "", #selector(setupHoYoLAB)) }
             _ = add(sub, energy.unlinkTitle, "", #selector(unlinkHoYoLAB))
         } else {
             if energy.needsCleanup {
                 _ = add(sub, "重試清除鑰匙圈資料…", "", #selector(unlinkHoYoLAB))
+            } else {
+                add(sub, "連動 HoYoLAB 即時電量…", "", #selector(setupHoYoLAB)).isEnabled = energy.canLink
             }
-            _ = add(sub, "連動 HoYoLAB 即時電量…", "", #selector(setupHoYoLAB))
         }
         sub.addItem(.separator())
         _ = add(sub, "手動輸入目前電量…", "timer", #selector(promptZZZBatteryReminder))
@@ -1966,7 +2023,6 @@ final class Companion3D: NSObject, NSApplicationDelegate {
             if note.name == NSWorkspace.screensDidWakeNotification { screensAsleep = false }
             previousTime = PetRuntime.uptime()
             gameCache = GameCache()
-            if hoyolabLinked { energy.refresh() }
         } else if (note.name == NSWorkspace.didTerminateApplicationNotification || note.name == NSWorkspace.didLaunchApplicationNotification),
                   let app = note.userInfo?[NSWorkspace.applicationUserInfoKey] as? NSRunningApplication {
             gameCache.invalidate(app.processIdentifier)
@@ -2137,6 +2193,7 @@ final class Companion3D: NSObject, NSApplicationDelegate {
     }
 
     func applyProtection(_ hide: Bool, now: Double, immediate: Bool = false) {
+        defer { updateEnergySchedule() }
         if !hide && !immediate && (shielded == true || refuge != nil) {
             if clearSince == nil { clearSince = now }
             guard now - (clearSince ?? now) >= 2.0 else { return }

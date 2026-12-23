@@ -235,6 +235,7 @@ extension Companion3D {
         hideHoverChrome()
         panel.ignoresMouseEvents = true
         refuge = area; screen = display; shielded = false
+        updateEnergySchedule()
         view.emote = nil
         clearForRelocation()
         adoptWidth(rememberedWidth(display))

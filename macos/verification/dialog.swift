@@ -51,12 +51,13 @@ var writes = 0
 var requests = 0
 var cancellations = 0
 var denySave = false
+var denyDelete = false
 var pendingReply: ((Result<ZZZNote, Error>) -> Void)?
 let mockStore = EnergySession.Store(read: { _,_ in fatalError("form read Keychain") },
                                     write: { _,_ in
                                         if denySave { throw PetKeychain.Failure.status(errSecAuthFailed) }
                                         writes += 1
-                                    }, remove: { _ in .init() })
+                                    }, remove: { _ in PetKeychain.deletionResult(denyDelete ? errSecAuthFailed : errSecSuccess) })
 let demo = EnergySession(defaults:prefs, store:mockStore, fetch:{ _,_,_,_,reply in
     check(pendingReply == nil,"one request at a time")
     requests += 1
@@ -145,6 +146,65 @@ for scenario in ["close", "test", "cancel", "save"] {
     }
 }
 print("PASS live AppKit mock-account form, cancellation, rejected request, denied keychain write, verified save")
+
+
+func verifyAccountControls() {
+    let ui = SettingsWindowController(companion:form)
+    form.settingsWindow = ui
+    let tabs = ui.window!.contentView as! NSTabView
+    tabs.selectTabViewItem(at:4)
+    let page = tabs.tabViewItem(at:4).view!
+    func controls() -> [NSButton] { views(page).compactMap { $0 as? NSButton } }
+    func checkFit() {
+        tabs.layoutSubtreeIfNeeded()
+        let stack = page.subviews.compactMap { $0 as? NSStackView }.first!
+        check(page.bounds.contains(stack.frame), "account and sync controls fit")
+    }
+    func choose(_ title: String) {
+        let answer = Timer(timeInterval:0.08,repeats:true) { timer in
+            guard let content = NSApp.modalWindow?.contentView else { return }
+            timer.invalidate()
+            let all = views(content)
+            let labels = all.compactMap { ($0 as? NSTextField)?.stringValue }.joined()
+            check(labels.contains(demo.maskedRole) && !labels.contains(demo.role),"masked confirmation")
+            let button = all.compactMap { $0 as? NSButton }.first { $0.title == title }!
+            button.performClick(nil)
+        }
+        RunLoop.main.add(answer,forMode:.modalPanel)
+        controls().first { $0.title == demo.unlinkTitle }!.performClick(nil)
+        answer.invalidate()
+    }
+    let count = requests
+    checkFit()
+    check(!controls().contains { $0.title == "連動絕區零電量…" }, "no form when linked")
+    let statusMenu = NSMenu()
+    form.populate(statusMenu,context:false)
+    let menu = statusMenu.item(withTitle:"絕區零電量")!.submenu!
+    check(menu.item(withTitle:"更改 HoYoLAB 連動…") == nil && menu.item(withTitle:demo.unlinkTitle) != nil,
+          "menu permits unlink only")
+    choose("取消")
+    check(demo.linked && demo.snapshot?.current == 93 && requests == count,"cancel keeps account")
+    controls().first { $0.title == "完全離線" }!.performClick(nil)
+    checkFit()
+    check(demo.offline && form.hoyolabTimer == nil && !controls().first { $0.title == demo.retryTitle }!.isEnabled,
+          "offline disables manual refresh and timer")
+    form.refreshHoYoLABFromMenu()
+    form.hoyolabTick()
+    check(requests == count && form.hoyolabStatusLine().contains("上次同步"),"offline retains snapshot")
+    denyDelete = true
+    choose("解除並清除")
+    check(!demo.linked && demo.needsCleanup && demo.snapshot == nil && !controls().contains { $0.title == "連動絕區零電量…" },
+          "partial removal prevents linking")
+    denyDelete = false
+    controls().first { $0.title == "重試清除鑰匙圈資料…" }!.performClick(nil)
+    check(!demo.needsCleanup && !controls().first { $0.title == "連動絕區零電量…" }!.isEnabled,
+          "cleanup succeeds offline, form still disabled")
+    controls().first { $0.title == "完全離線" }!.performClick(nil)
+    check(demo.canLink && requests == count && writes == 1,"fresh link available after explicit removal")
+    checkFit()
+    print("PASS single-account menu, masked confirmation, cancel, offline and retry controls")
+}
+verifyAccountControls()
 
 // Build the real settings controls without activating or registering login items.
 p.loginKind = .failed

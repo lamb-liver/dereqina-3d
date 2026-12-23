@@ -32,6 +32,7 @@ func energyTests() throws {
     let cache = "pet.hoyolab.snapshot.v2"
     let now = Date()
     func change(_ id:String,server:String="JP") {
+        if e.linked { check(e.unlink().ok,"explicit account change") }
         try! e.link(role:id,server:server,id:"123",token:"mock")
         e.refresh()
     }
@@ -50,9 +51,14 @@ func energyTests() throws {
     controller.snoozeUntil = .distantFuture
     controller.shielded = true
     controller.applicationsChanged(Notification(name:NSWorkspace.screensDidWakeNotification))
+    controller.hoyolabTick()
+    check(responses.isEmpty,"no background fetch after hidden wake")
     controller.refreshHoYoLABFromMenu()
-    check(responses.count==1,"refresh after wake")
+    check(responses.count==1,"manual refresh after hidden wake")
     respond(71,60840)
+    controller.snoozeUntil = nil
+    controller.shielded = false
+    controller.updateEnergySchedule()
     let saved = prefs.data(forKey:cache)!
     check(EnergySession(defaults:prefs,store:store,fetch:fetch).snapshot?.current == 71,"same role cache")
     prefs.set("US",forKey:"pet.hoyolab.server")
@@ -90,8 +96,12 @@ func energyTests() throws {
     do {
         try e.link(role:"3",server:"US",id:"456",token:"other")
         check(false,"save failure")
-    } catch { check(e.role == "1" && credentials == original,"rollback") }
+    } catch { check(e.role == "1" && credentials == original,"overlay blocked") }
     e.unlink()
+    do {
+        try e.link(role:"3",server:"US",id:"456",token:"other")
+        check(false,"save failure")
+    } catch { check(!e.linked && credentials.isEmpty,"failed save cannot revive old account") }
     for restore in [nil,0,-1,1,999999] as [Int?] {
         let extra = restore.map { ",\"restore\":\($0)" } ?? ""
         let payload = Data("{\"retcode\":0,\"data\":{\"energy\":{\"progress\":{\"current\":80,\"max\":240}\(extra)}}}".utf8)
@@ -178,9 +188,74 @@ func dueBatteryTest() throws {
           "manual and confirmed reminders coalesced")
     c.checkReminders(now:73)
     check(c.reminderInspectLine() == nil && replies.isEmpty,"no duplicate reminder")
+    c.activeReminder = due
+    c.checkReminders(now:74)
+    check(session.fetching && replies.count == 1, "due reminder awaits server")
+    c.toggleOffline()
+    check(!session.fetching && c.activeReminder == nil && c.reminderInspectLine() == due.kind.banner,
+          "offline cancels pending sync and delivers local estimate")
+    replies.removeFirst()(.success(ZZZNote(current:10,max:240)))
+    c.activeReminder = due
+    c.checkReminders(now:75)
+    check(replies.isEmpty && session.snapshot?.current == 240 && !session.confirmedFull, "offline reminder never queries")
+    session.setOffline(false)
     print("PASS blocked, refreshing, spent, offline and confirmed energy reminders")
 }
 try dueBatteryTest()
+
+func energyScheduleTest() throws {
+    var replies = [(Result<ZZZNote,Error>) -> Void]()
+    var cancelled = 0
+    let session = EnergySession(defaults:prefs, store:.init(read:{ _,_ in fatalError("unexpected read") },
+        write:{ _,_ in fatalError("unexpected write") },remove:{ _ in .init() }),
+        fetch:{ _,_,_,_,reply in replies.append(reply); return { cancelled += 1 } })
+    try session.link(role:"9",server:"prod_gf_jp",id:"123",token:"mock",remember:false)
+    let c = Companion3D(energy:session)
+    defer { c.hoyolabTimer?.invalidate(); session.unlink() }
+    c.startHoYoLABIfLinked()
+    check(replies.isEmpty && c.hoyolabTimer == nil,"wait for first display decision")
+    c.shielded = false
+    c.updateEnergySchedule()
+    check(replies.count == 1 && c.hoyolabTimer?.isValid == true,"one initial sync")
+    c.snoozeUntil = .distantFuture
+    c.updateEnergySchedule()
+    c.hoyolabTick()
+    check(replies.count == 1 && cancelled == 1 && c.hoyolabTimer == nil,"snooze cancels background sync")
+    c.snoozeUntil = nil
+    c.refuge = area
+    c.updateEnergySchedule()
+    check(replies.count == 1 && !session.fetching,"secondary display refuge remains paused")
+    c.refuge = nil
+    c.shielded = true
+    c.updateEnergySchedule()
+    c.refreshHoYoLABFromMenu()
+    check(replies.count == 2 && session.fetching,"manual refresh allowed when hidden")
+    c.toggleOffline()
+    check(cancelled == 2 && !session.fetching && c.hoyolabTimer == nil,"offline cancels manual refresh")
+    c.shielded = false
+    c.updateEnergySchedule()
+    c.hoyolabTick()
+    c.refreshHoYoLABFromMenu()
+    check(replies.count == 2,"no timer or manual request offline")
+    c.toggleOffline()
+    for _ in 0..<5 { c.updateEnergySchedule(); c.hoyolabTick() }
+    check(replies.count == 3 && session.fetching,"resume once")
+    for reply in replies.dropLast() { reply(.failure(ZZZNoteError.notLoggedIn)) }
+    check(session.fetching && session.pause == nil,"late reply ignored")
+    replies.last?(.success(ZZZNote(current:90,max:240)))
+    c.toggleOffline()
+    c.toggleOffline()
+    check(replies.count == 3, "rapid toggles respect a fresh snapshot")
+    c.shielded = true
+    c.updateEnergySchedule()
+    c.toggleHiddenSync()
+    check(c.hoyolabTimer != nil && replies.count == 3, "opt in while hidden respects ten-minute throttle")
+    c.toggleHiddenSync()
+    check(c.hoyolabTimer == nil, "disable background timer again")
+    print("PASS startup, hide, game refuge, hidden refresh, offline cancellation and throttled resume")
+}
+try energyScheduleTest()
+
 check(CompanionStatus.snoozed(.distantFuture).shortTitle == "已收起","manual hide")
 check(CompanionStatus.snoozed(Date(timeIntervalSinceNow:599)).shortTitle == "收起 10 分","timed hide")
 check(p.pack.specCount == 26 && p.pack.stretchLimit == nil && p.pack.clip("stretch").images.count == 69,"full stretch")

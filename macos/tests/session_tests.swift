@@ -37,6 +37,19 @@ enum SessionTests {
                 return { cancelled += 1 }
             })
         }
+        func blockedLink(_ value: EnergySession) {
+            let before = (writes, replies.count)
+            for save in [true, false] {
+                do {
+                    try value.link(role:"1300000001",server:"prod_gf_jp",id:"321",token:"mock",remember:save)
+                    preconditionFailure("must explicitly clear the previous account")
+                } catch {}
+            }
+            _ = value.verify(role:"1300000001",server:"prod_gf_jp",id:"321",token:"mock") { result in
+                if case .success = result { preconditionFailure("verification must be blocked") }
+            }
+            precondition(before == (writes, replies.count))
+        }
         let clean = session()
         clean.refresh()
         clean.refresh(force:true)
@@ -63,6 +76,7 @@ enum SessionTests {
         precondition(old.error == ZZZNoteError.network.localizedDescription)
         precondition(old.pause == nil && old.freshness() == .offline && reads.count == 3)
         precondition(old.freshnessLine().contains("上次同步") && old.freshnessLine(compact:true) == "離線")
+        precondition(old.unlink().ok)
         try old.link(role:"1300000000",server:"prod_gf_jp",id:"123",token:"fake",verified:note)
         old.refresh()
         precondition(writes == 1 && replies.isEmpty && old.snapshot?.current == 239)
@@ -75,12 +89,15 @@ enum SessionTests {
         replies.removeFirst()(.failure(ZZZNoteError.notLoggedIn))
         for _ in 0..<10 { combined.refresh(force:true); session().refresh(force:true) }
         precondition(replies.isEmpty && reads.count == 4 && combined.pause == .expired && !combined.confirmedFull)
+        blockedLink(combined)
+        precondition(combined.unlink().ok)
         try combined.link(role:"1300000000",server:"prod_gf_jp",id:"123",token:"fake",verified:note)
         denied = errSecInteractionNotAllowed
         let blocked = session()
         for _ in 0..<3 { blocked.refresh(force:true) }
         precondition(reads.count == 5 && !reads.last! && blocked.pause == .keychain && blocked.freshness() != .authExpired)
-        precondition(!blocked.unlink().ok && removals == 1 && blocked.needsCleanup && !blocked.linked)
+        let priorRemovals = removals
+        precondition(!blocked.unlink().ok && removals == priorRemovals + 1 && blocked.needsCleanup && !blocked.linked)
         denied = nil
         precondition(session().unlink().ok && items.isEmpty && !blocked.needsCleanup)
         let memory = session()
@@ -91,6 +108,7 @@ enum SessionTests {
         replies.removeFirst()(.success(note))
         precondition(memory.temporary && memory.linked && !session().linked)
         precondition(prefs.data(forKey:"pet.hoyolab.snapshot.v2") == nil && prefs.string(forKey:"pet.hoyolab.role") == nil)
+        blockedLink(memory)
         precondition(memory.unlink().ok && !memory.temporary && !memory.linked)
         precondition(before == (reads.count, writes, removals))
         denied = nil
@@ -98,10 +116,14 @@ enum SessionTests {
         try active.link(role:"1300000000",server:"prod_gf_jp",id:"123",token:"fake",verified:note)
         let original = items
         active.refresh(force:true)
+        blockedLink(active)
+        precondition(active.accountState == .permanent && items == original && cancelled == 0)
+        precondition(active.unlink().ok && items.isEmpty && cancelled == 1)
         try active.link(role:"1300000001",server:"prod_gf_jp",id:"321",token:"mock",verified:note,remember:false)
-        precondition(cancelled == 1 && active.temporary)
         replies.removeFirst()(.failure(ZZZNoteError.notLoggedIn))
-        precondition(active.error == nil && active.pause == nil && active.unlink().ok && items == original)
+        precondition(active.temporary && active.error == nil && active.pause == nil && !session().linked)
+        precondition(active.unlink().ok && items.isEmpty && !session().linked)
+        try active.link(role:"1300000000",server:"prod_gf_jp",id:"123",token:"mock",verified:note)
         let restored = session()
         precondition(restored.linked && restored.role == "1300000000" && restored.snapshot?.current == 239)
         restored.refresh(force:true)
@@ -118,6 +140,7 @@ enum SessionTests {
             let retry = session()
             retry.refresh(force:true)
             precondition(!retry.linked && retry.needsCleanup && replies.isEmpty)
+            blockedLink(retry)
             precondition(!retry.unlink().ok && retry.needsCleanup && items.count == 2)
         }
         denied = nil
@@ -134,17 +157,66 @@ enum SessionTests {
             let initialReads = reads.count
             let broken = session()
             broken.refresh()
-            precondition(broken.retryTitle == "重新連動 HoYoLAB…", "broken records require relinking")
+            precondition(broken.requiresRelink && !broken.canLink, "broken records require relinking")
             for _ in 0..<20 {
                 let restarted = session()
                 restarted.refresh(force:true)
                 restarted.refresh(userInitiated:true)
-                precondition(restarted.retryTitle == "重新連動 HoYoLAB…")
+                precondition(restarted.requiresRelink && !restarted.canLink)
             }
             precondition(reads.count == initialReads + 1 && replies.isEmpty)
+            precondition(broken.unlink().ok)
             try broken.link(role:"1300000000",server:"prod_gf_jp",id:"123",token:"fake",verified:note)
-            precondition(session().pause == nil)
+            precondition(session().pause == nil && broken.unlink().ok)
         }
+        let policy = session()
+        precondition(!policy.offline && policy.pauseWhenHidden)
+        let initialCancels = cancelled
+        var completed = false
+        let cancel = policy.verify(role:"1300000000",server:"prod_gf_jp",id:"123",token:"mock") { _ in completed = true }
+        policy.setOffline(true)
+        cancel()
+        blockedLink(policy)
+        policy.setOffline(false)
+        replies.removeFirst()(.success(note))
+        precondition(!completed && cancelled == initialCancels+1)
+        try policy.link(role:"1300000000",server:"prod_gf_jp",id:"123",token:"mock",verified:note)
+        policy.refresh(force:true)
+        policy.setHidden(true)
+        policy.refresh(force:true)
+        precondition(cancelled == initialCancels+2 && !policy.fetching && replies.count == 1)
+        policy.refresh(userInitiated:true)
+        policy.setHidden(true)
+        precondition(policy.fetching && replies.count == 2)
+        replies.removeFirst()(.success(ZZZNote(current:1,max:240)))
+        precondition(policy.fetching && policy.snapshot?.current == 239)
+        policy.setOffline(true)
+        precondition(!policy.fetching && cancelled == initialCancels+3 && policy.linked)
+        let loaded = session()
+        let readCount = reads.count
+        for _ in 0..<5 {
+            loaded.refresh()
+            loaded.refresh(force:true)
+            loaded.refresh(userInitiated:true)
+        }
+        precondition(loaded.offline && reads.count == readCount && replies.count == 1)
+        precondition(loaded.freshness() == .offline && !loaded.confirmedFull && loaded.snapshot?.current == 239)
+        policy.setOffline(false)
+        policy.setHidden(false)
+        policy.refresh()
+        policy.refresh()
+        precondition(replies.count == 2)
+        replies.removeFirst()(.failure(ZZZNoteError.notLoggedIn))
+        precondition(policy.fetching && policy.pause == nil)
+        replies.removeFirst()(.success(note))
+        policy.setPauseWhenHidden(false)
+        policy.setHidden(true)
+        policy.refresh(force:true)
+        precondition(policy.fetching && !session().pauseWhenHidden)
+        replies.removeFirst()(.success(note))
+        policy.setOffline(true)
+        precondition(policy.unlink().ok && items.isEmpty && session().offline && !session().linked)
+        print("PASS one account, hidden sync, offline persistence, cancelled verification, late replies and offline unlink")
         print("PASS missing and malformed credentials, restart, relink without repeated reads")
         print("PASS session-only link, refresh and logout, zero keychain access")
         print("PASS old account, 100 blocked retries, restart, silent access, session reuse, failure classification, unlink retry")
