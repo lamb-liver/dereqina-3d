@@ -21,7 +21,7 @@ PetRuntime.systemReduceMotion = { false }
 """
 if not real and '--recovery' not in sys.argv:
     setup += 'PetRuntime.windows = { _ in mockWindows }\n'
-suite = read('helpers') + (read('real') if real else read('regression') + read('routing') + read('cases') + read('extra') + read('timing'))
+suite = read('helpers') + (read('real') if real else read('regression') + read('routing') + read('cases') + read('extra') + read('timing') + read('interaction'))
 if '--recovery' in sys.argv:
     suite = read('helpers') + read('recovery')
 elif '--startup' in sys.argv:

@@ -261,6 +261,7 @@ final class PetPack {
     private var pinnedIDs: Set<String> = ["idle"]
     private var failed = Set<String>()
     private(set) var hasPoses=false
+    private(set) var builtInPoses = false
     var specCount: Int { snapshots.count }
     var croppedFrames: [Int] { snapshots["stretch"]?.cropped ?? [] }
     // Only the existing clip is played. Keep one frame of clearance before contact.
@@ -312,6 +313,8 @@ final class PetPack {
             let reader = PackReader(root:resources.appendingPathComponent("Extras").resolvingSymlinksInPath().standardizedFileURL)
             let extra = try JSONDecoder().decode(PackManifest.self,from:reader.read("manifest.json", as: .extras))
             hasPoses = true
+            builtInPoses = rootURL.resolvingSymlinksInPath().standardizedFileURL.path ==
+                resources.appendingPathComponent("pack").resolvingSymlinksInPath().standardizedFileURL.path
             let counts = ["gaze":90,"wriggle":24,"nuzzle":32,"breath":90,
                           "start":24,"stop":18,"rightstart":24,"rightwalk":18,
                           "rightstop":18,"settle":9,"flight":18,

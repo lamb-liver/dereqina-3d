@@ -18,3 +18,10 @@ enum PetState: String {
         return .play
     }
 }
+
+enum CompanionTransitions {
+    // The last pat pose matches perch[23]. Continue on the next native frame.
+    static func perchPhase(completedPat: Bool, builtIn: Bool, frames: Int) -> Int {
+        completedPat && builtIn && frames > 24 ? 24 : 0
+    }
+}

@@ -2148,6 +2148,10 @@ final class Companion3D: NSObject, NSApplicationDelegate {
         let wasResting = refuge != nil
         refuge = nil; shielded = hide
         if hide {
+            if activeClipID == "seatpat" {
+                enterState(.perched, clip:"perch", now:now)
+                view.endBlend()
+            }
             strokes = HeadStroke()
             view.emote = nil
             clearPreview()
@@ -2594,10 +2598,14 @@ final class Companion3D: NSObject, NSApplicationDelegate {
                 if score + 0.008 < change { targetFrame=best; change=score }
             }
             let gait = next == .walk || next == .stopWalk || next == .startWalk
-            let blend = Polish.allowCrossfade(prevFlip: source.flipped, nextFlip: targetFrame.flipped,
+            let alignedPat = id == "perch" && firstFrame == 24 && source.clip.spec.id == "seatpat"
+            let blend = !alignedPat && Polish.allowCrossfade(prevFlip: source.flipped, nextFlip: targetFrame.flipped,
                                               prevClip: source.clip.spec.id, nextClip: c.spec.id,
                                               instantImpact: next == .landing, reduceMotion: reduceMotionEnabled)
             crossfadeDuration = (!blend || next == .landing || reduceMotionEnabled) ? 0.001 : (gait ? 0.11 : min(0.16, max(0.10, change >= 0.32 ? 0.12 : 0.14)))
+            if id == "seatpat" || source.clip.spec.id == "seatpat" {
+                crossfadeDuration = min(crossfadeDuration, 1.0 / 15)
+            }
             if blend {
                 view.previousSample = source
                 view.prevImage = source.clip.images[source.index]
@@ -3150,8 +3158,12 @@ final class Companion3D: NSObject, NSApplicationDelegate {
             guard invalidSeatSince == nil else {return}
             if activeClipID=="swing" || activeClipID=="seatpat" {
                 if finished || clipTime >= clip.spec.duration || !canRespond {
-                    perch.nextSwing=PetRuntime.random(5.5...11)
-                    enterState(.perched,clip:"perch",now:now)
+                    let complete = canRespond && (finished || clipTime >= clip.spec.duration)
+                    if complete { perch.nextSwing = PetRuntime.random(5.5...11) }
+                    let phase = CompanionTransitions.perchPhase(
+                        completedPat: complete && activeClipID == "seatpat",
+                        builtIn: pack.builtInPoses, frames: pack.clip("perch").spec.frames)
+                    enterState(.perched, clip:"perch", now:now, firstFrame:phase)
                 }
                 return
             }
