@@ -25,3 +25,13 @@ enum CompanionTransitions {
         completedPat && builtIn && frames > 24 ? 24 : 0
     }
 }
+
+extension CompanionTransitions {
+    // Local minima of the rendered difference to seatpat[0]. Wait at most
+    // six native frames, including when entered late in the seated cycle.
+    static func framesUntilPat(from index: Int) -> Int {
+        guard (0..<75).contains(index) else { return 0 }
+        let next = [0, 12, 25, 37, 50, 63, 75].first { $0 >= index } ?? index
+        return next - index <= 6 ? next - index : 0
+    }
+}

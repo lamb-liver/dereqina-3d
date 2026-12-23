@@ -301,9 +301,18 @@ final class Companion3D: NSObject, NSApplicationDelegate {
         guard state == .perched,seat != nil,canRespond,pack.hasPoses else {return}
         seatedReply(.leftShoe)
     }
+    private var patAt: Double?
     private func seatedReply(_ zone:PetTouch) {
         let id=(zone == .leftShoe || zone == .rightShoe) ? "swing":"seatpat"
-        if activeClipID != id {enterState(.perched,clip:id,now:PetRuntime.uptime())}
+        guard activeClipID != id else { return }
+        if id == "seatpat", activeClipID == "perch", pack.builtInPoses, !reduceMotionEnabled {
+            let frames = CompanionTransitions.framesUntilPat(from: frameIndex)
+            if frames > 0 {
+                patAt = patAt ?? (clipTime + Double(frames) / 15)
+                return
+            }
+        }
+        enterState(.perched,clip:id,now:PetRuntime.uptime())
     }
     var social = SocialState(defaults: PetRuntime.defaults)
     var responsive = true
@@ -2184,6 +2193,7 @@ final class Companion3D: NSObject, NSApplicationDelegate {
     // MARK: - Drag, Drop, Stroke & Click Interaction
 
     private func cancelTap() {
+        patAt = nil
         anticipatingTap = false
         singleTap?.invalidate()
         singleTap = nil
@@ -2558,6 +2568,7 @@ final class Companion3D: NSObject, NSApplicationDelegate {
     // MARK: - 3D Behavior State Machine & Tick
 
     func enterState(_ next: PetState, clip id: String, now: Double, firstFrame: Int = 0) {
+        patAt = nil
         if next != .startWalk && next != .walk && next != .stopWalk { approaching=nil }
         if next != .falling && next != .landing { drop = nil }
         if next != .walk && next != .startWalk && next != .stopWalk { walkGoal = nil }
@@ -2600,14 +2611,11 @@ final class Companion3D: NSObject, NSApplicationDelegate {
                 if score + 0.008 < change { targetFrame=best; change=score }
             }
             let gait = next == .walk || next == .stopWalk || next == .startWalk
-            let alignedPat = id == "perch" && firstFrame == 24 && source.clip.spec.id == "seatpat"
-            let blend = !alignedPat && Polish.allowCrossfade(prevFlip: source.flipped, nextFlip: targetFrame.flipped,
+            let patCut = pack.builtInPoses && (id == "seatpat" || source.clip.spec.id == "seatpat")
+            let blend = !patCut && Polish.allowCrossfade(prevFlip: source.flipped, nextFlip: targetFrame.flipped,
                                               prevClip: source.clip.spec.id, nextClip: c.spec.id,
                                               instantImpact: next == .landing, reduceMotion: reduceMotionEnabled)
             crossfadeDuration = (!blend || next == .landing || reduceMotionEnabled) ? 0.001 : (gait ? 0.11 : min(0.16, max(0.10, change >= 0.32 ? 0.12 : 0.14)))
-            if id == "seatpat" || source.clip.spec.id == "seatpat" {
-                crossfadeDuration = min(crossfadeDuration, 1.0 / 15)
-            }
             if blend {
                 view.previousSample = source
                 view.prevImage = source.clip.images[source.index]
@@ -3166,6 +3174,11 @@ final class Companion3D: NSObject, NSApplicationDelegate {
                         builtIn: pack.builtInPoses, frames: pack.clip("perch").spec.frames)
                     enterState(.perched, clip:"perch", now:now, firstFrame:phase)
                 }
+                return
+            }
+            if let patAt {
+                if !canRespond { self.patAt = nil }
+                else if clipTime >= patAt { enterState(.perched,clip:"seatpat",now:now) }
                 return
             }
             if exploring && !stayOnSill && now >= standAt { beginRise(then: nil) }
