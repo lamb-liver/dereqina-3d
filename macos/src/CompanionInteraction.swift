@@ -1,0 +1,112 @@
+import Foundation
+
+// Measure travel in panel coordinates. Small movements accumulate until
+// there is one clear pass and a return over the opaque hat or hair.
+struct HeadStroke {
+    private var start: CGFloat?
+    private var extreme: CGFloat = 0
+    private var last: CGFloat = 0
+    private var sign: CGFloat = 0
+    private var began = 0.0
+    private var lastMotion = 0.0
+    private var lastReaction = -Double.infinity
+    private var stage = 0
+
+    mutating func interrupt() {
+        start = nil
+        sign = 0
+    }
+
+    func awaitingReturn(at now:Double) -> Bool {
+        sign != 0 && now-lastMotion <= 0.48 && now-began <= 1.35
+    }
+
+    mutating func sample(x:CGFloat, at now:Double) -> String? {
+        let distance: CGFloat = 0.028
+        guard now-lastReaction >= 1.2 else { interrupt(); return nil }
+        guard let origin=start, now-lastMotion <= 0.48, now-began <= 1.35 else {
+            start=x; last=x; extreme=x; sign=0
+            began=now; lastMotion=now
+            return nil
+        }
+        if abs(x-last) < 0.003 { return nil }
+        last=x; lastMotion=now
+        if sign == 0 {
+            guard abs(x-origin) >= distance else { return nil }
+            sign=x > origin ? 1 : -1
+            extreme=x
+            return nil
+        }
+        if (x-extreme)*sign > 0 { extreme=x; return nil }
+        guard (extreme-x)*sign >= distance else { return nil }
+        interrupt()
+        guard now-began >= 0.10 else { return nil }
+        if now-lastReaction > 14 { stage=0 }
+        let sequence = ["look","tuck","drowsy"]
+        let reaction=sequence[stage]
+        stage=(stage+1)%sequence.count
+        lastReaction=now
+        return reaction
+    }
+}
+
+struct PettingDetector {
+    var active = false
+    var travel = 0.0, began = 0.0, lastX = 0.0, lastY = 0.0, lastReaction = -Double.infinity
+    var turns = 0
+    var lastSign = 0.0
+    mutating func interrupt() { active = false; travel = 0; turns = 0; lastSign = 0 }
+    mutating func sample(nx: Double, ny: Double, now: Double, overBody: Bool, buttonsDown: Bool, seated: Bool = false) -> String? {
+        let minY = seated ? 0.50 : 0.52
+        if buttonsDown || !overBody || ny < minY || ny > 0.995 || nx < 0.08 || nx > 0.92 {
+            interrupt()
+            return nil
+        }
+        if now - lastReaction < 2.4 { return nil }
+        if !active {
+            active = true
+            began = now
+            lastX = nx
+            lastY = ny
+            travel = 0
+            turns = 0
+            lastSign = 0
+            return nil
+        }
+        let dx = nx - lastX, dy = ny - lastY
+        let step = hypot(dx, dy)
+        if step < 0.004 { return nil }
+        travel += step
+        let sign = dx == 0 ? lastSign : (dx > 0 ? 1.0 : -1.0)
+        if lastSign != 0 && sign != 0 && sign != lastSign { turns += 1 }
+        if sign != 0 { lastSign = sign }
+        lastX = nx
+        lastY = ny
+        if now - began > 2.8 { interrupt(); return nil }
+        // Head width is ~0.19 of the panel; a short hover sweep should count.
+        if travel < 0.12 || (turns < 1 && travel < 0.14) { return nil }
+        interrupt()
+        lastReaction = now
+        let nuzzleY = seated ? 0.56 : 0.74
+        return ny >= nuzzleY ? "nuzzle" : "greeting"
+    }
+}
+
+enum PetTouch {
+    case head, shoulder, coat, leftShoe, rightShoe
+    static func zone(x:CGFloat,y:CGFloat,seated:Bool) -> Self {
+        if y >= (seated ? 0.57:0.765) { return .head }
+        if y < (seated ? 0.30:0.28) { return x<0.5 ? .leftShoe:.rightShoe }
+        if !seated && y>0.42 && abs(x-0.5)>0.089 { return .shoulder }
+        return .coat
+    }
+    var reply:String {
+        switch self {
+        case .head: return "nuzzle"
+        case .coat: return "greeting"
+        case .shoulder: return "tuck"
+        case .leftShoe: return "boot"
+        case .rightShoe: return "leftboot"
+        }
+    }
+}

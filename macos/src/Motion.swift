@@ -239,48 +239,6 @@ struct BehaviorScheduler {
     }
 }
 
-struct PettingDetector {
-    var active = false
-    var travel = 0.0, began = 0.0, lastX = 0.0, lastY = 0.0, lastReaction = -Double.infinity
-    var turns = 0
-    var lastSign = 0.0
-    mutating func interrupt() { active = false; travel = 0; turns = 0; lastSign = 0 }
-    mutating func sample(nx: Double, ny: Double, now: Double, overBody: Bool, buttonsDown: Bool, seated: Bool = false) -> String? {
-        let minY = seated ? 0.50 : 0.52
-        if buttonsDown || !overBody || ny < minY || ny > 0.995 || nx < 0.08 || nx > 0.92 {
-            interrupt()
-            return nil
-        }
-        if now - lastReaction < 2.4 { return nil }
-        if !active {
-            active = true
-            began = now
-            lastX = nx
-            lastY = ny
-            travel = 0
-            turns = 0
-            lastSign = 0
-            return nil
-        }
-        let dx = nx - lastX, dy = ny - lastY
-        let step = hypot(dx, dy)
-        if step < 0.004 { return nil }
-        travel += step
-        let sign = dx == 0 ? lastSign : (dx > 0 ? 1.0 : -1.0)
-        if lastSign != 0 && sign != 0 && sign != lastSign { turns += 1 }
-        if sign != 0 { lastSign = sign }
-        lastX = nx
-        lastY = ny
-        if now - began > 2.8 { interrupt(); return nil }
-        // Head width is ~0.19 of the panel; a short hover sweep should count.
-        if travel < 0.12 || (turns < 1 && travel < 0.14) { return nil }
-        interrupt()
-        lastReaction = now
-        let nuzzleY = seated ? 0.56 : 0.74
-        return ny >= nuzzleY ? "nuzzle" : "greeting"
-    }
-}
-
 struct InactivityWatch {
     var lastActive = 0.0
     var primed = false
