@@ -1,8 +1,8 @@
 TRACE autonomous 33 4 action stretch stretch:0 0 0 144 - 110000 立即收起
-TRACE replace-queue 33 4 action stretch stretch:0 0 0 144 look 110000 取消下一個動作
-TRACE during-action 3300 4 action stretch stretch:49 0 0 144 look 110000 取消下一個動作
-TRACE next-action 6767 4 action look look:32 0 0 144 - 110000 立即收起
-TRACE settled 12767 5 idle idle idle:58 0 0 144 - 110000 立即收起
+TRACE replace-queue 33 4 action greeting greeting:0 0 0 144 look 110000 取消下一個動作
+TRACE during-action 3300 4 action greeting greeting:49 0 0 144 look 110000 取消下一個動作
+TRACE next-action 6767 4 action look look:41 0 0 144 - 110000 立即收起
+TRACE settled 12767 5 idle idle idle:67 0 0 144 - 110000 立即收起
 TRACE start-walk 13633 10 startWalk start rightstart:12 759 0 144 - 110000 立即收起
 TRACE walk 14733 10 walk walk rightwalk:4 6072 0 144 - 110000 立即收起
 TRACE brake 14733 10 stopWalk stop rightstop:5 6072 0 144 tuck 110000 取消下一個動作

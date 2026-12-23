@@ -87,3 +87,34 @@ func checkClickWindow() {
     print("PASS click boundaries, cross-zone singles, longest unchanged ticks at 30 Hz", longest)
 }
 checkClickWindow()
+
+func checkAutonomousInterrupts() {
+    resetPose()
+    let original = PetRuntime.uptime
+    var clock = original()
+    PetRuntime.uptime = { clock }
+    defer { PetRuntime.uptime = original }
+    for id in ["nuzzle", "tuck", "greeting", "look", "stretch", "drowsy"] {
+        let spec = p.pack.clip(id).spec
+        var worst = 0.0
+        for i in 0..<spec.frames {
+            p.enterState(.action,clip:id,now:clock,firstFrame:i,autonomous:true)
+            p.view.endBlend()
+            p.triggerAction(id)
+            check(p.frameIndex == i && p.queuedAction == nil, "same action never rewinds")
+            let start = clock
+            p.previousTime = clock
+            p.triggerAction("boot")
+            while p.activeClipID != "boot" && clock-start < 1 {
+                clock += 0.125
+                p.tick()
+            }
+            check(p.activeClipID == "boot" && p.queuedAction == nil, "player takes priority")
+            worst = max(worst,clock-start)
+        }
+        check(worst <= 0.5, "reserve half a second for click confirmation")
+        print("PASS interruption",id,spec.frames,"frames, max post-confirmation simulated seconds at 8 Hz",worst)
+    }
+    resetPose()
+}
+checkAutonomousInterrupts()

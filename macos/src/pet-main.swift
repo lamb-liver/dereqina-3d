@@ -222,7 +222,7 @@ final class Companion3D: NSObject, NSApplicationDelegate {
         if state == .idle && seat == nil && !quiet && !passThrough && status.interactive && !reduceMotionEnabled {
             let clip = reminder.kind == .zzzBattery ? "greeting" : "look"
             facingLeft = false
-            enterState(.action, clip: clip, now: now)
+            enterState(.action, clip: clip, now: now, autonomous:true)
         }
         syncMenu()
     }
@@ -366,6 +366,7 @@ final class Companion3D: NSObject, NSApplicationDelegate {
     // Motion & State Machine
     var state: PetState = .idle
     var activeClipID = "idle"
+    private var autonomousAction = false
     var clipTime: Double = 0
     var frameIndex = 0
     var facingLeft = false
@@ -1203,7 +1204,7 @@ final class Companion3D: NSObject, NSApplicationDelegate {
         showHint("絕區零電量已回滿（\(maximum)/\(maximum)）", glyph: .battery, seconds: 6, batteryFraction: 1)
         if state == .idle && seat == nil && !quiet && !passThrough && !reduceMotionEnabled {
             facingLeft = false
-            enterState(.action, clip: "greeting", now: PetRuntime.uptime())
+            enterState(.action, clip: "greeting", now: PetRuntime.uptime(), autonomous:true)
         }
         return true
     }
@@ -2492,8 +2493,17 @@ final class Companion3D: NSObject, NSApplicationDelegate {
         social.rest()
         switch state.route(repeating: activeClipID == clipID, seated: seat != nil, hopping: hop != nil) {
         case .ignore:
+            if view.emote == nil { respond("✦", .systemOrange) }
             return
         case .queue:
+            if autonomousAction {
+                let exit = CompanionTransitions.exit(activeClipID, frame:frameIndex, builtIn:pack.builtInPoses)
+                if exit != .finish {
+                    queuedAction = nil
+                    enterState(.action, clip:clipID, now:now, firstFrame:startAt, interruption:exit)
+                    return
+                }
+            }
             queuedAction = clipID
             syncMenu()
         case .brake:
@@ -2569,7 +2579,7 @@ final class Companion3D: NSObject, NSApplicationDelegate {
 
     // MARK: - 3D Behavior State Machine & Tick
 
-    func enterState(_ next: PetState, clip id: String, now: Double, firstFrame: Int = 0) {
+    func enterState(_ next: PetState, clip id: String, now: Double, firstFrame: Int = 0, autonomous: Bool = false, interruption: CompanionTransitions.Exit? = nil) {
         patAt = nil
         if next != .startWalk && next != .walk && next != .stopWalk { approaching=nil }
         if next != .falling && next != .landing { drop = nil }
@@ -2614,10 +2624,11 @@ final class Companion3D: NSObject, NSApplicationDelegate {
             }
             let gait = next == .walk || next == .stopWalk || next == .startWalk
             let patCut = pack.builtInPoses && (id == "seatpat" || source.clip.spec.id == "seatpat")
-            let blend = !patCut && Polish.allowCrossfade(prevFlip: source.flipped, nextFlip: targetFrame.flipped,
+            let blend = !patCut && interruption != .direct && Polish.allowCrossfade(prevFlip: source.flipped, nextFlip: targetFrame.flipped,
                                               prevClip: source.clip.spec.id, nextClip: c.spec.id,
                                               instantImpact: next == .landing, reduceMotion: reduceMotionEnabled)
             crossfadeDuration = (!blend || next == .landing || reduceMotionEnabled) ? 0.001 : (gait ? 0.11 : min(0.16, max(0.10, change >= 0.32 ? 0.12 : 0.14)))
+            if interruption == .briefBlend { crossfadeDuration = min(0.06, crossfadeDuration) }
             if blend {
                 view.previousSample = source
                 view.prevImage = source.clip.images[source.index]
@@ -2644,6 +2655,7 @@ final class Companion3D: NSObject, NSApplicationDelegate {
             view.endBlend()
         }
         state = next
+        autonomousAction = next == .action && autonomous
         activeClipID = id
         clipTime = (next == .stopWalk || next == .action) ? Double(targetFrame.index)/c.spec.fps : 0
         gaitClipTime = clipTime*30
@@ -2822,7 +2834,7 @@ final class Companion3D: NSObject, NSApplicationDelegate {
     func canPatHead() -> Bool {
         if queuedAction != nil || menuOpen { return false }
         if dragged || (held == nil && PetRuntime.buttons() != 0) { return false }
-        if state == .idle && seat == nil { return true }
+        if (state == .idle || autonomousAction) && seat == nil { return true }
         if seat != nil && (state == .perched || state == .sitDown) { return true }
         return false
     }
@@ -2899,7 +2911,7 @@ final class Companion3D: NSObject, NSApplicationDelegate {
         let reply = social.contacts >= 3 && pack.hasPoses ? "greeting" : "look"
         life.remember(reply)
         life.noteInteraction()
-        enterState(.action, clip: reply, now: now)
+        enterState(.action, clip: reply, now: now, autonomous:true)
         respond(social.contacts >= 3 ? "♥" : "♪", .systemPink)
         return true
     }
@@ -3137,7 +3149,7 @@ final class Companion3D: NSObject, NSApplicationDelegate {
                 if returning && queuedAction == nil && singleTap == nil && !strokes.awaitingReturn(at:now)
                     && (state == .idle || (state == .action && activeClipID == "drowsy")) {
                     let reply = social.contacts >= 8 && pack.hasPoses ? "nuzzle" : (social.contacts >= 3 ? "greeting" : "look")
-                    enterState(.action,clip:reply,now:now)
+                    enterState(.action,clip:reply,now:now, autonomous:true)
                     respond(social.contacts >= 3 ? "♥" : "♪",.systemPink)
                     return true
                 }
@@ -3225,7 +3237,7 @@ final class Companion3D: NSObject, NSApplicationDelegate {
                     midWalkPaused = false
                     rest(now)
                     if canAutonomous {
-                        enterState(.action, clip: PetRuntime.random(0...1) < 0.55 ? "look" : "tuck", now: now)
+                        enterState(.action, clip: PetRuntime.random(0...1) < 0.55 ? "look" : "tuck", now: now, autonomous:true)
                         respond("?", .systemTeal)
                     }
                 }
@@ -3277,13 +3289,13 @@ final class Companion3D: NSObject, NSApplicationDelegate {
         if !canAutonomous || singleTap != nil || strokes.awaitingReturn(at:now) { return }
         if social.away >= 120 && social.stage < 2 {
             social.stage=2
-            enterState(.action,clip:"drowsy",now:now)
+            enterState(.action,clip:"drowsy",now:now, autonomous:true)
             respond("zZ",.systemIndigo)
             return
         }
         if social.away >= 45 && social.stage == 0 {
             social.stage=1
-            enterState(.action,clip:"look",now:now)
+            enterState(.action,clip:"look",now:now, autonomous:true)
             respond("?",.systemTeal)
             return
         }
@@ -3309,7 +3321,7 @@ final class Companion3D: NSObject, NSApplicationDelegate {
             nextLifeAt = now + PetRuntime.random(18...38)
             let pick = nextLifeAction()
             facingLeft = false
-            enterState(.action, clip: pick, now: now)
+            enterState(.action, clip: pick, now: now, autonomous:true)
             return
         }
         if mode == .free && stateTimeLeft <= 0 {

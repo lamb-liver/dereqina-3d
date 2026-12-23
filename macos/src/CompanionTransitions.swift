@@ -35,3 +35,25 @@ extension CompanionTransitions {
         return next - index <= 6 ? next - index : 0
     }
 }
+
+extension CompanionTransitions {
+    enum Exit { case direct, briefBlend, finish }
+
+    // Built-in ranges are zero-based. Reserve the final three or four frames
+    // for the return pose. Outside the neutral ranges use a bounded transition.
+    static func exit(_ clip: String, frame: Int, builtIn: Bool) -> Exit {
+        guard builtIn else { return .briefBlend }
+        let neutralEnd: Int, tail: Int
+        switch clip {
+        case "nuzzle":   (neutralEnd, tail) = (3, 29)
+        case "tuck":     (neutralEnd, tail) = (5, 53)
+        case "greeting": (neutralEnd, tail) = (3, 56)
+        case "look":     (neutralEnd, tail) = (7, 60)
+        case "stretch":  (neutralEnd, tail) = (2, 65)
+        case "drowsy":   (neutralEnd, tail) = (6, 86)
+        default: return .briefBlend
+        }
+        if frame >= tail { return .finish }
+        return frame <= neutralEnd ? .direct : .briefBlend
+    }
+}

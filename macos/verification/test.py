@@ -52,5 +52,5 @@ with tempfile.TemporaryDirectory() as d:
         actual = [line for line in result.stdout.splitlines(keepends=True) if line.startswith('TRACE ')]
         if not actual or actual != expected:
             print(result.stdout)
-            sys.exit("FAIL replay\n" + ''.join(difflib.unified_diff(expected, actual, 'Build 34', 'current')))
+            sys.exit("FAIL replay\n" + ''.join(difflib.unified_diff(expected, actual, 'Build 40', 'current')))
         print(f'PASS replay ({len(actual)} checkpoints)')
