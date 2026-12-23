@@ -42,7 +42,7 @@ func energyTests() throws {
     change("1")
     respond(71,60840)
     check(e.snapshot?.current == 71,"initial data")
-    let detail = controller.hoyolabStatusLine()
+    let detail = e.statusLine()
     check(detail.contains("29%") && detail.contains("後滿（") && detail.contains("已同步"), "percentage and recovery time beside estimate")
     controller.applicationsChanged(Notification(name:NSWorkspace.screensDidSleepNotification))
     controller.refreshHoYoLABFromMenu()
@@ -71,7 +71,7 @@ func energyTests() throws {
     check(e.fetching && e.snapshot == nil && prefs.data(forKey:cache) == nil,"ignore late A")
     respond(80)
     check(e.snapshot?.current == 80 && e.snapshot?.live(at:now).secondsToFull == nil,"missing time")
-    check(controller.hoyolabStatusLine().contains("80/240") && controller.hoyolabStatusLine(compact:true).contains("回滿時間未知"),"full and compact labels")
+    check(e.statusLine().contains("80/240") && e.statusLine(compact:true).contains("回滿時間未知"),"full and compact labels")
     e.refresh(force:true)
     e.unlink()
     respond(33)
@@ -165,6 +165,9 @@ func dueBatteryTest() throws {
     c.setMode(.quiet)
     c.emotesEnabled = false
     let due = LocalReminder(kind:.zzzBattery, fireAt:Date(timeIntervalSinceNow:-5))
+    check(due.statusLine(at: due.fireAt.addingTimeInterval(-3600)).hasSuffix("剩 1 時 0 分") &&
+          due.statusLine(at: due.fireAt.addingTimeInterval(-60.1)).hasSuffix("剩 2 分") &&
+          due.statusLine(at: due.fireAt).hasSuffix("提醒已到"), "reminder clock rounds up until due")
     c.activeReminder = due
     c.shielded = true
     c.checkReminders(now:1)
@@ -212,6 +215,13 @@ func energyScheduleTest() throws {
     try session.link(role:"9",server:"prod_gf_jp",id:"123",token:"mock",remember:false)
     let c = Companion3D(energy:session)
     defer { c.hoyolabTimer?.invalidate(); session.unlink() }
+    c.setupDiscoverabilityChrome()
+    check(session.updated == nil && replies.isEmpty && c.hoyolabTimer == nil, "toolbar construction never starts sync")
+    for window in [c.hoverPanel!, c.hintPanel!] {
+        check(!window.canBecomeKey && !window.canBecomeMain && window.ignoresMouseEvents &&
+              window.hasShadow && window.alphaValue == 0 && !window.hidesOnDeactivate, "passive overlay")
+    }
+    check(!p.panel.hasShadow && p.closePanel.hasShadow && !p.closePanel.ignoresMouseEvents, "separate pet and close button policies")
     c.startHoYoLABIfLinked()
     check(replies.isEmpty && c.hoyolabTimer == nil,"wait for first display decision")
     c.shielded = false
@@ -416,7 +426,7 @@ func frameCacheChecks() throws {
     pack.trimCache()
     store.clear()
     check(pack.cachedClipCount == 2 && store.bytes == 0, "pressure retains only idle and active clips")
-    let window = petPanel(NSSize(width: 144, height: 156))
+    let window = PetChromePanel(size: NSSize(width: 144, height: 156))
     let view = Pet3DView(frame: .zero)
     view.companion = p
     window.contentView = view

@@ -5,16 +5,8 @@ p.pack = try PetPack(rootURL:URL(fileURLWithPath:CommandLine.arguments[1]))
 func panel(_ size:NSSize) -> NSPanel {
     NSPanel(contentRect:NSRect(origin:.zero,size:size),styleMask:[.borderless,.nonactivatingPanel],backing:.buffered,defer:false)
 }
-func petPanel(_ size:NSSize) -> PetChromePanel {
-    let window = PetChromePanel(contentRect:NSRect(origin:.zero,size:size), styleMask:[.borderless,.nonactivatingPanel],
-                                backing:.buffered, defer:false)
-    window.hidesOnDeactivate = false
-    window.backgroundColor = .clear
-    window.isOpaque = false
-    return window
-}
-p.panel=petPanel(p.panelSize)
-p.closePanel=petPanel(NSSize(width:108,height:32))
+p.panel = PetChromePanel(size: p.panelSize, hasShadow: false)
+p.closePanel = PetChromePanel(size: NSSize(width: 108, height: 32))
 p.view.companion=p
 p.panel.contentView=p.view
 p.shielded=false

@@ -300,10 +300,10 @@ final class SettingsWindowController: NSWindowController, NSWindowDelegate, NSTe
     private weak var energyLabel: NSTextField?
     private weak var energyButton: NSButton?
     func updateEnergyStatus() {
-        guard let pet = companion else { return }
-        energyLabel?.stringValue = pet.energy.offline ? pet.hoyolabStatusLine() : (pet.energy.error ?? pet.hoyolabStatusLine())
-        energyButton?.title = pet.energy.fetching ? "正在同步…" : pet.energy.retryTitle
-        energyButton?.isEnabled = !pet.energy.fetching && !pet.energy.offline && !pet.energy.requiresRelink
+        guard let energy = companion?.energy else { return }
+        energyLabel?.stringValue = energy.offline ? energy.statusLine() : (energy.error ?? energy.statusLine())
+        energyButton?.title = energy.fetching ? "正在同步…" : energy.retryTitle
+        energyButton?.isEnabled = energy.canRefresh
     }
 
     func reloadReminders() {
@@ -330,13 +330,13 @@ final class SettingsWindowController: NSWindowController, NSWindowDelegate, NSTe
         stack.addArrangedSubview(note(pet.energy.offline
             ? "已停止所有 HoYoLAB 連線。手動估算、提醒與解除帳號仍可使用。"
             : "完全離線會停用驗證和同步。收起時停止同步只暫停背景更新。"))
-        if pet.hoyolabLinked { stack.addArrangedSubview(NSTextField(labelWithString:pet.energy.accountLabel)) }
-        let label = note(pet.hoyolabStatusLine())
+        if pet.energy.linked { stack.addArrangedSubview(NSTextField(labelWithString:pet.energy.accountLabel)) }
+        let label = note("")
         label.preferredMaxLayoutWidth = 475
         stack.addArrangedSubview(label)
         energyLabel = label
         let actions = NSStackView()
-        if pet.hoyolabLinked {
+        if pet.energy.linked {
             let refresh = NSButton(title: pet.energy.retryTitle, target: self, action: #selector(refreshEnergy))
             energyButton = refresh
             actions.addArrangedSubview(refresh)

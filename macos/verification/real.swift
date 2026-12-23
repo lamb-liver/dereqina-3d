@@ -160,7 +160,7 @@ func verifyFullscreenBounds() {
     let displays = screens.map { CGRect(x:$0.frame.minX,y:screens[0].frame.maxY-$0.frame.maxY,
                                         width:$0.frame.width,height:$0.frame.height) }
     for (index, screen) in screens.enumerated() {
-        let window = petPanel(screen.frame.size)
+        let window = PetChromePanel(size: screen.frame.size)
         window.ignoresMouseEvents = true
         window.hasShadow = false
         window.level = .normal

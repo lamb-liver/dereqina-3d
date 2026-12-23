@@ -32,6 +32,15 @@ struct LocalReminder: Equatable {
         DateFormatter.localizedString(from: fireAt,
             dateStyle: Calendar.current.isDateInToday(fireAt) ? .none : .short, timeStyle: .short)
     }
+
+    func statusLine(at now: Date = Date()) -> String {
+        guard now < fireAt else { return kind.title + "提醒已到" }
+        let minutes = max(1, Int(ceil(fireAt.timeIntervalSince(now) / 60)))
+        let h = minutes / 60, m = minutes % 60
+        let remaining = h > 0 ? "剩 \(h) 時 \(m) 分" : "剩 \(m) 分"
+        return kind.title + " · " + targetClock + " · " + remaining
+    }
+
     static let kindKey = "pet.reminder.kind"
     static let fireKey = "pet.reminder.fireAt"
 
@@ -58,6 +67,23 @@ struct LocalReminder: Equatable {
 }
 
 final class ManualEnergyInput: NSView, NSTextFieldDelegate {
+    static func prompt() -> LocalReminder? {
+        NSApp.activate(ignoringOtherApps: true)
+        let alert = NSAlert()
+        alert.messageText = "絕區零電量回滿提醒"
+        alert.informativeText = "輸入目前電量。上限 240、每 6 分鐘 +1。"
+        let input = ManualEnergyInput()
+        alert.accessoryView = input
+        alert.addButton(withTitle: "開始倒數")
+        alert.addButton(withTitle: "取消")
+        alert.window.initialFirstResponder = input.field
+        while alert.runModal() == .alertFirstButtonReturn {
+            if let reminder = input.reminder { return reminder }
+            input.validate()
+        }
+        return nil
+    }
+
     let field = NSTextField()
     private let status = NSTextField(wrappingLabelWithString: "")
     private(set) var reminder: LocalReminder?

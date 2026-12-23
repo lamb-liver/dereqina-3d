@@ -58,6 +58,38 @@ extension Companion3D: NSMenuDelegate {
         func note(_ parent: NSMenu, _ text: String) {
             add(parent, text, "", nil).isEnabled = false
         }
+        func batteryMenu() {
+            let sub = group(m, "絕區零電量", "bolt.fill")
+            add(sub, "完全離線", "", #selector(toggleOffline), checked: energy.offline)
+            add(sub, "收起時停止同步", "", #selector(toggleHiddenSync), checked: energy.pauseWhenHidden).isEnabled = !energy.offline
+            sub.addItem(.separator())
+            if energy.linked {
+                let now = Date()
+                let live = energy.snapshot?.live(at: now)
+                let line = add(sub, energy.statusLine(at: now), "", nil)
+                line.isEnabled = false
+                line.image = PetIcons.zzzBattery(current: live?.current, max: live?.max ?? 240)
+                if !energy.offline, let error = energy.error, energy.snapshot != nil {
+                    note(sub, "⚠︎ " + error)
+                }
+                var extras: [String] = []
+                if let v = energy.vitality { extras.append("每日活躍 \(v.0)/\(v.1)") }
+                if let c = energy.cardSign { extras.append(c ? "刮刮卡已完成" : "刮刮卡未完成") }
+                if let s = energy.videoStore { extras.append("錄影帶店 " + s) }
+                if !extras.isEmpty { note(sub, extras.joined(separator: " · ")) }
+                note(sub, energy.accountLabel)
+                sub.addItem(.separator())
+                add(sub, energy.fetching ? "重新整理中…" : energy.retryTitle, "refresh", #selector(refreshHoYoLABFromMenu)).isEnabled = energy.canRefresh
+                add(sub, "懸停時顯示電量膠囊", "", #selector(toggleBatteryPill), checked: batteryPillEnabled)
+                add(sub, energy.unlinkTitle, "", #selector(unlinkHoYoLAB))
+            } else if energy.needsCleanup {
+                add(sub, "重試清除鑰匙圈資料…", "", #selector(unlinkHoYoLAB))
+            } else {
+                add(sub, "連動 HoYoLAB 即時電量…", "", #selector(setupHoYoLAB)).isEnabled = energy.canLink
+            }
+            sub.addItem(.separator())
+            add(sub, "手動輸入目前電量…", "timer", #selector(promptZZZBatteryReminder))
+        }
         func modeChoices() {
             let modes = group(m, "陪伴模式", "person")
             for option in CompanionMode.allCases {
@@ -197,8 +229,7 @@ extension Companion3D: NSMenuDelegate {
         }
         add(rem, "25 分鐘後提醒休息", "cup.and.saucer", #selector(remindRest25))
         add(rem, "45 分鐘後提醒喝水", "drop", #selector(remindWater45))
-        addZZZBatteryMenu(m, add: { parent, title, icon, action in add(parent, title, icon, action) },
-                          group: { parent, title, icon in group(parent, title, icon) })
+        batteryMenu()
         add(m, "設定…", "slider.horizontal.3", #selector(openSettings)).keyEquivalent = ","
         add(m, "操作說明", "info", #selector(showUsageHelp))
         add(m, "結束德蕾琪娜 3D", "power", #selector(quitApp)).keyEquivalent = "q"

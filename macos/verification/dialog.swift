@@ -132,6 +132,7 @@ for scenario in ["close", "test", "cancel", "save"] {
     RunLoop.main.add(timer, forMode:.modalPanel)
     form.setupHoYoLAB()
     timer.invalidate()
+    check((demo.updated != nil) == (scenario == "save"), "only a saved account activates synchronization")
     if scenario == "close" || scenario == "test" {
         check(requests == before + (scenario == "test" ? 1 : 0) && cancellations == 0, "exact request count")
     } else if scenario == "cancel" {
@@ -188,9 +189,13 @@ func verifyAccountControls() {
     checkFit()
     check(demo.offline && form.hoyolabTimer == nil && !controls().first { $0.title == demo.retryTitle }!.isEnabled,
           "offline disables manual refresh and timer")
+    let offlineMenu = NSMenu()
+    form.populate(offlineMenu, context: false)
+    check(offlineMenu.item(withTitle: "絕區零電量")?.submenu?.item(withTitle: demo.retryTitle)?.isEnabled == false,
+          "offline disables refresh in both settings and menu")
     form.refreshHoYoLABFromMenu()
     form.hoyolabTick()
-    check(requests == count && form.hoyolabStatusLine().contains("上次同步"),"offline retains snapshot")
+    check(requests == count && demo.statusLine().contains("上次同步"),"offline retains snapshot")
     denyDelete = true
     choose("解除並清除")
     check(!demo.linked && demo.needsCleanup && demo.snapshot == nil && !controls().contains { $0.title == "連動絕區零電量…" },

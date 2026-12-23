@@ -58,6 +58,7 @@ final class EnergySession {
     private(set) var pauseWhenHidden: Bool
     private var hidden = false
     var backgroundAllowed: Bool { !offline && !(hidden && pauseWhenHidden) }
+    var canRefresh: Bool { linked && !offline && !fetching && !requiresRelink && !needsCleanup }
     var canLink: Bool { !linked && !needsCleanup && !offline }
     private var manualRefresh = false
     private var verification: UUID?
@@ -210,10 +211,12 @@ final class EnergySession {
         }
     }
 
-    var confirmedFull: Bool {
+    var confirmedFull: Bool { confirmedFull(at: Date()) }
+
+    private func confirmedFull(at now: Date) -> Bool {
         guard linked, !offline, !fetching, error == nil, pause == nil, let value = snapshot,
               value.current >= value.max else { return false }
-        return [.synced, .estimating].contains(freshness())
+        return [.synced, .estimating].contains(freshness(at: now))
     }
 
     // The form calls this only after a successful verification. One item prevents
@@ -307,8 +310,7 @@ final class EnergySession {
 
     // Force bypasses time throttling only. No timer, wake or reminder grants UI access.
     func refresh(force: Bool = false, userInitiated: Bool = false) {
-        guard linked, !needsCleanup, !offline, userInitiated || backgroundAllowed,
-              !fetching, !requiresRelink, (pause == nil || userInitiated),
+        guard canRefresh, userInitiated || (backgroundAllowed && pause == nil),
               force || userInitiated || Date() >= nextPoll else { return }
         manualRefresh = userInitiated
         fetching = true
@@ -366,6 +368,38 @@ final class EnergySession {
         let kind = freshness(at: now)
         if compact { return Polish.freshnessLabel(kind) }
         return Polish.freshnessText(kind, fetchedAt: snapshot?.fetchedAt)
+    }
+
+    private static func durationText(_ seconds: Int) -> String {
+        let mins = max(1, (seconds + 59) / 60)
+        let h = mins / 60, m = mins % 60
+        if h > 0 { return m > 0 ? "\(h) 小時 \(m) 分" : "\(h) 小時" }
+        return "\(m) 分"
+    }
+
+    func statusLine(at now: Date = Date(), compact: Bool = false) -> String {
+        guard linked else {
+            if needsCleanup { return "已停止同步，鑰匙圈待清理。請重試清除。" }
+            return offline ? "完全離線 · 尚未連動" : "尚未連動 HoYoLAB"
+        }
+        guard let live = snapshot?.live(at: now) else {
+            if offline { return "完全離線 · 尚未取得電量" }
+            return fetching ? "正在讀取 HoYoLAB…" : (error ?? "尚未取得電量")
+        }
+        let percent = compact ? "" : "（\(100 * live.current / live.max)%）"
+        let value = (temporary ? "本次 · " : "") + "電量 \(live.current)/\(live.max)\(percent) · "
+        let fresh = freshnessLine(at: now, compact: compact)
+        if confirmedFull(at: now) {
+            return value + "已回滿 · " + fresh
+        }
+        if live.current >= live.max { return value + "推算已滿，待同步確認 · " + fresh }
+        guard let left = live.secondsToFull else { return value + "回滿時間未知 · " + fresh }
+        let estimate = value + "約 \(Self.durationText(left))後滿"
+        if compact { return estimate + " · " + fresh }
+        let fullAt = now.addingTimeInterval(Double(left))
+        let style: DateFormatter.Style = Calendar.current.isDateInToday(fullAt) ? .none : .short
+        let clock = DateFormatter.localizedString(from: fullAt, dateStyle: style, timeStyle: .short)
+        return estimate + "（\(clock)） · " + fresh
     }
 
     func consumeFullNotice(visible: Bool, at now: Date = Date()) -> Int? {

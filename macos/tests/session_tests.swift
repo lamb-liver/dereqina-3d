@@ -53,12 +53,12 @@ enum SessionTests {
         let clean = session()
         clean.refresh()
         clean.refresh(force:true)
-        precondition(!clean.linked && reads.isEmpty && replies.isEmpty)
+        precondition(!clean.linked && !clean.canRefresh && reads.isEmpty && replies.isEmpty)
         prefs.set(true, forKey: "pet.hoyolab.enabled")
         prefs.set("1300000000", forKey: "pet.hoyolab.role")
         let old = session()
         for _ in 0..<3 { old.refresh(force:true) }
-        precondition(reads.isEmpty && old.pause == .legacy)
+        precondition(reads.isEmpty && old.pause == .legacy && old.canRefresh)
         old.refresh(userInitiated:true)
         for _ in 0..<100 { old.refresh(force:true) }
         precondition(old.error?.contains("取消") == true && reads == [true] && replies.isEmpty)
@@ -66,9 +66,12 @@ enum SessionTests {
         precondition(reads.count == 1)
         denied = nil
         old.refresh(userInitiated:true)
-        precondition(reads == [true,true,true] && replies.count == 1)
+        precondition(reads == [true,true,true] && replies.count == 1 && !old.canRefresh)
         let note = ZZZNote(current:239,max:240,restore:30)
         replies.removeFirst()(.success(note))
+        let fetched = old.snapshot!.fetchedAt
+        precondition(old.canRefresh && old.statusLine(at: fetched, compact: true).contains("約 1 分後滿"))
+        precondition(old.statusLine(at: fetched.addingTimeInterval(30)).contains("推算已滿，待同步確認"))
         old.refresh(force:true)
         let timeout = NSError(domain:NSURLErrorDomain, code:NSURLErrorTimedOut,
                               userInfo:[NSLocalizedDescriptionKey:"private-test-value"])
@@ -88,7 +91,7 @@ enum SessionTests {
         precondition(reads.count == 4)
         replies.removeFirst()(.failure(ZZZNoteError.notLoggedIn))
         for _ in 0..<10 { combined.refresh(force:true); session().refresh(force:true) }
-        precondition(replies.isEmpty && reads.count == 4 && combined.pause == .expired && !combined.confirmedFull)
+        precondition(replies.isEmpty && reads.count == 4 && combined.pause == .expired && !combined.canRefresh && !combined.confirmedFull)
         blockedLink(combined)
         precondition(combined.unlink().ok)
         try combined.link(role:"1300000000",server:"prod_gf_jp",id:"123",token:"fake",verified:note)
@@ -200,7 +203,7 @@ enum SessionTests {
             loaded.refresh(userInitiated:true)
         }
         precondition(loaded.offline && reads.count == readCount && replies.count == 1)
-        precondition(loaded.freshness() == .offline && !loaded.confirmedFull && loaded.snapshot?.current == 239)
+        precondition(loaded.freshness() == .offline && !loaded.canRefresh && !loaded.confirmedFull && loaded.snapshot?.current == 239)
         policy.setOffline(false)
         policy.setHidden(false)
         policy.refresh()
