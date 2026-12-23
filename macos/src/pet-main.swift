@@ -378,7 +378,7 @@ final class Companion3D: NSObject, NSApplicationDelegate {
     }
     var grabStart = CGPoint.zero
     var lastCursorSpeed = 0.0
-    var pettingDwell = 0.0
+    private var pettingDwell = PointerDwell()
     private var lastPointer = CGPoint.zero
     var dragged = false
 
@@ -2252,6 +2252,8 @@ final class Companion3D: NSObject, NSApplicationDelegate {
         // actual frame under the pointer, or a size change magnifies that error.
         held = CGPoint(x: point.x - f.minX, y: point.y - f.minY)
         hop = nil
+        pettingDwell = PointerDwell()
+        pettingDwell.sample(at: PetRuntime.uptime(), inside: true)
         dragMotion.begin(point,at:PetRuntime.uptime())
         grabStart = point; lastPointer = point; dragged = false; velocity = .zero
     }
@@ -2278,7 +2280,7 @@ final class Companion3D: NSObject, NSApplicationDelegate {
         if !dragged && strokesEnabled && !quiet && !reduceMotionEnabled && canRespond && shouldTreatAsHeadPat(point) {
             let now = PetRuntime.uptime()
             _ = handleStroke(at: point, now: now)
-            _ = handlePetting(at: point, now: now, dt: 0.03, allowButtons: true)
+            _ = handlePetting(at: point, now: now, allowButtons: true)
             return
         }
         guard dragged || Polish.dragExceeded(dx: Double(point.x - grabStart.x), dy: Double(point.y - grabStart.y)) else { return }
@@ -2849,14 +2851,13 @@ final class Companion3D: NSObject, NSApplicationDelegate {
         return true
     }
 
-    func handlePetting(at cursor: CGPoint, now: Double, dt: Double = 0.03, allowButtons: Bool = false) -> Bool {
+    func handlePetting(at cursor: CGPoint, now: Double, allowButtons: Bool = false) -> Bool {
         let buttonsDown = PetRuntime.buttons() != 0
-        if panel.frame.contains(cursor) && (!buttonsDown || allowButtons) { pettingDwell += max(0, dt) }
-        else { pettingDwell = 0 }
+        pettingDwell.sample(at: now, inside: panel.frame.contains(cursor) && (!buttonsDown || allowButtons))
         guard strokesEnabled, !quiet, canRespond, !effectiveLowPower, !reduceMotionEnabled, canPatHead(),
               (!buttonsDown || allowButtons), panel.frame.contains(cursor),
               Polish.pettingAllowed(enabled: true, buttonsDown: false, draggingExternal: false,
-                                    cursorSpeed: lastCursorSpeed, dwell: pettingDwell) else {
+                                    cursorSpeed: lastCursorSpeed, dwell: pettingDwell.duration) else {
             petting.interrupt()
             return false
         }
@@ -2974,7 +2975,7 @@ final class Companion3D: NSObject, NSApplicationDelegate {
         if held != nil {
             if dragged { updateHeldPose(now:now) }
             else {
-                _ = handlePetting(at: PetRuntime.cursor(), now: now, dt: dt, allowButtons: true)
+                _ = handlePetting(at: PetRuntime.cursor(), now: now, allowButtons: true)
                 _ = handleStroke(at: PetRuntime.cursor(), now: now)
             }
             setHoverBar(visible: false)
@@ -3120,7 +3121,7 @@ final class Companion3D: NSObject, NSApplicationDelegate {
             }
         }
         if handleWelcome(at: cursor, now: now) { return true }
-        if handlePetting(at: cursor, now: now, dt: dt) { return true }
+        if handlePetting(at: cursor, now: now) { return true }
         if handleStroke(at:cursor,now:now) { return true }
         if canAutonomous {
             social.away += dt

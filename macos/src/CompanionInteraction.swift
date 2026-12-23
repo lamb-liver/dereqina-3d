@@ -110,3 +110,17 @@ enum PetTouch {
         }
     }
 }
+
+// Drag callbacks and scheduled samples share one monotonic timeline.
+struct PointerDwell {
+    private var previous: Double?
+    private(set) var duration = 0.0
+
+    mutating func sample(at now: Double, inside: Bool) {
+        guard inside else { self = PointerDwell(); return }
+        if let previous {
+            duration += min(0.1, max(0, now - previous))
+        }
+        previous = now
+    }
+}

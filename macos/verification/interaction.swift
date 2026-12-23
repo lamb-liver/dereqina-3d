@@ -28,3 +28,18 @@ func checkSeatedTransitions() {
     print("PASS seated pat alignment, interruptions and external pack fallback")
 }
 checkSeatedTransitions()
+
+func checkPointerDwell() {
+    var dwell = PointerDwell()
+    for i in 0...12 {
+        let t = Double(i)/120
+        dwell.sample(at:t, inside:true)
+        if i % 4 == 0 { dwell.sample(at:t, inside:true) }
+    }
+    check(abs(dwell.duration - 0.1) < 1e-8, "120 Hz drag and simultaneous timer")
+    dwell.sample(at:1, inside:false)
+    dwell.sample(at:2, inside:true)
+    dwell.sample(at:300, inside:true)
+    check(dwell.duration == 0.1, "wake cannot fill dwell")
+}
+checkPointerDwell()
