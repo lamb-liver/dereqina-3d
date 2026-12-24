@@ -172,7 +172,11 @@ extension Companion3D: NSMenuDelegate {
             let annotation = Product.passAnnotation(passSources)
             if !annotation.isEmpty { note(m, annotation) }
         }
-        note(m, Product.statusSummary(input))
+        let summary = Product.statusSummary(input)
+        note(m, summary)
+        if !input.queuedAction.isEmpty && input.queuedAction != summary {
+            note(m, input.queuedAction)
+        }
         for command in controls.shortcuts {
             let title = command.rawValue
             switch command {

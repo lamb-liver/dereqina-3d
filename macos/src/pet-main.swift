@@ -790,7 +790,13 @@ final class Companion3D: NSObject, NSApplicationDelegate {
         input.hiddenByApp = snoozeUntil == nil && foregroundRule == .hide
         input.hiddenByAvoidance = snoozeUntil == nil && (shielded == true || refuge != nil) && foregroundRule != .hide
         input.passManual = lockClickThrough
-        input.passTimed = temporaryUntil != nil
+        if let end = temporaryUntil {
+            input.passTimed = true
+            input.passMinutesLeft = max(1, Int(ceil(end.timeIntervalSince(PetRuntime.now()) / 60)))
+        }
+        input.powerPaused = effectiveLowPower && lifeEnabled
+        input.quiet = mode == .quiet
+        input.companionOnly = companionOnly
         input.passRule = ruleQuiet
         input.originalScreenMissing = originalScreenMissing
         input.onMainAfterFallback = originalScreenMissing

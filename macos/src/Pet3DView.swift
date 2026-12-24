@@ -228,8 +228,7 @@ final class Pet3DView: NSView {
     }
     override func accessibilityPerformPress() -> Bool { accessibilityPerformShowMenu() }
 
-    // Only the canonical bundled size has a layer renderer. Keep AppKit's
-    // original draw path and backing store for other sizes and custom packs.
+    // Keep custom packs on the AppKit path. The bundled canvas owns its pixel cache.
     private var canvas: FrameCanvas?
 
     var uprightSample: (DisplaySample, PetPack)? {
@@ -249,9 +248,7 @@ final class Pet3DView: NSView {
     }
 
     private func configureCanvas() {
-        let largeRetina = bounds.width > 144 && window?.backingScaleFactor == 2
         let eligible = window != nil && companion?.pack?.hasPoses == true
-            && (bounds.size == FrameCanvas.nativeSize || largeRetina)
         if eligible, let canvas {
             if canvas.frame != bounds {
                 canvas.frame = bounds
@@ -316,17 +313,13 @@ final class Pet3DView: NSView {
         c.totalCostLimit = 36 * 1024 * 1024
         return c
     }()
-    private enum DetailMode: Equatable {
-        case scaled(Int, Int)
-        case sharpened(Int32)
-    }
-    private var detailMode: DetailMode?
+    private var detailMode: Int32?
     func clearDetail() {
         detail.removeAllObjects()
         detailMode = nil
         canvas?.clearFrames()
     }
-    private func prepareDetail(_ mode: DetailMode) {
+    private func prepareDetail(_ mode: Int32) {
         guard detailMode != mode else { return }
         detail.removeAllObjects()
         detailMode = mode
@@ -338,47 +331,55 @@ final class Pet3DView: NSView {
         invalidateFrame()
     }
 
-    private func imageForDisplay(_ input: NSImage) -> NSImage {
-        // On 1x displays the bundled idle animation was being downsampled
-        // every cycle. Reuse the existing bounded cache, never the hit mask.
+    private func sourceImage(_ input: NSImage) -> CGImage? {
+        if canvas != nil, let pack = companion?.pack,
+           let frame = input === currentImage ? sample : previousSample,
+           frame.clip.images[frame.index] === input,
+           let source = FrameStore.sourceImage(frame, pack: pack) { return source }
+        return input.cgImage(forProposedRect: nil, context: nil, hints: nil)
+    }
+
+    private func imageForDisplay(_ input: NSImage) -> FrameStore.FilteredImage {
+        // Preserve the original 1× idle downsampling before cropping.
         if bounds.width <= 144, companion?.pack?.hasPoses == true,
            let spec = sample?.clip.spec, spec.id == "idle",
            spec.frames <= 96, spec.width == 288, spec.height == 312,
            window?.backingScaleFactor == 1, prevImage == nil {
             let w = Int(bounds.width), h = Int(bounds.height)
-            guard w > 0, h > 0 else { return input }
-            prepareDetail(.scaled(w, h))
-            if let ready = detail.object(forKey: input) { return ready }
-            guard let source = input.cgImage(forProposedRect: nil, context: nil, hints: nil),
+            guard w > 0, h > 0 else { return (input, 0) }
+            guard let source = sourceImage(input),
                   let surface = CGContext(data: nil, width: w, height: h, bitsPerComponent: 8,
                                           bytesPerRow: 4*w, space: Self.sRGBSpace,
-                                          bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue) else { return input }
+                                          bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue) else { return (input, 0) }
             surface.interpolationQuality = .high
             surface.draw(source, in: CGRect(x: 0, y: 0, width: w, height: h))
-            guard let scaled = surface.makeImage() else { return input }
+            guard let scaled = surface.makeImage() else { return (input, 0) }
             let output = NSImage(cgImage: scaled, size: bounds.size)
-            detail.setObject(output, forKey: input, cost: 4*w*h)
-            return output
+            return (output, 0)
         }
         guard bounds.width > 144, let spec = sample?.clip.spec,
-              spec.width < 432, spec.width >= 144 else { return input }
+              spec.width < 432, spec.width >= 144 else { return (input, 0) }
         let divisor:Int32 = bounds.width < 168 ? 14 : (bounds.width < 204 ? 9 : 7)
-        prepareDetail(.sharpened(divisor))
-        if let ready = detail.object(forKey: input) { return ready }
-        guard let source = input.cgImage(forProposedRect: nil, context: nil, hints: nil) else { return input }
+        let blendStore = prevImage != nil && !hasPoseTransform ? canvas?.store : nil
+        if let ready = blendStore?.filtered(input) { return ready }
+        if canvas == nil {
+            prepareDetail(divisor)
+            if let ready = detail.object(forKey: input) { return (ready, 0) }
+        }
+        guard let source = sourceImage(input) else { return (input, 0) }
         let w = source.width, h = source.height, row = 4*w
-        guard w == spec.width, h == spec.height else { return input }
+        guard w == spec.width, h == spec.height else { return (input, 0) }
         let flags = CGBitmapInfo.byteOrder32Big.rawValue | CGImageAlphaInfo.premultipliedFirst.rawValue
         func context() -> CGContext? {
             CGContext(data:nil,width:w,height:h,bitsPerComponent:8,bytesPerRow:row,
                       space:Self.sRGBSpace,bitmapInfo:flags)
         }
-        guard let a = context(), let b = context(), let src = a.data, let dst = b.data else { return input }
+        guard let a = context(), let b = context(), let src = a.data, let dst = b.data else { return (input, 0) }
         a.draw(source,in:CGRect(x:0,y:0,width:w,height:h))
         var from = vImage_Buffer(data:src,height:UInt(h),width:UInt(w),rowBytes:row)
         var to = vImage_Buffer(data:dst,height:UInt(h),width:UInt(w),rowBytes:row)
         let kernel: [Int16] = [0,-1,0,-1,Int16(divisor+4),-1,0,-1,0]
-        guard vImageConvolve_ARGB8888(&from,&to,nil,0,0,kernel,3,3,divisor,nil,vImage_Flags(kvImageEdgeExtend)) == kvImageNoError else { return input }
+        guard vImageConvolve_ARGB8888(&from,&to,nil,0,0,kernel,3,3,divisor,nil,vImage_Flags(kvImageEdgeExtend)) == kvImageNoError else { return (input, 0) }
         // A/R/G/B bytes. Never convolve colour against transparent pixels.
         // Limit edge contrast to avoid bright fringes on hair, hands and trim.
         let before = src.assumingMemoryBound(to:UInt8.self)
@@ -408,13 +409,24 @@ final class Pet3DView: NSView {
                 }
             }
         }
-        guard let filtered = b.makeImage() else { return input }
-        let output = NSImage(cgImage: filtered, size: input.size)
-        detail.setObject(output,forKey:input,cost:row*h)
+        // At 1.25× and 1.5×, eight native columns map to whole pixels
+        // on Retina. Keep the full source for high-quality downsampling.
+        let output: FrameStore.FilteredImage
+        if canvas != nil, w == 288, h == 312, window?.backingScaleFactor == 2, !hasPoseTransform,
+           bounds.width == 180 || bounds.width == 216,
+           let cropped = FrameStore.insetImage(b) {
+            let inset = CGFloat(w - cropped.width) * bounds.width / CGFloat(2 * w)
+            output = (NSImage(cgImage: cropped, size: .zero), inset)
+        } else {
+            guard let filtered = b.makeImage() else { return (input, 0) }
+            output = (NSImage(cgImage: filtered, size: input.size), 0)
+        }
+        blendStore?.remember(input, filtered: output, cost: row * h)
+        if canvas == nil { detail.setObject(output.image, forKey: input, cost: row*h) }
         return output
     }
 
-    private func drawFramed(_ img: NSImage, flipped: Bool, alpha: CGFloat, operation: NSCompositingOperation = .sourceOver) {
+    func drawFramed(_ img: NSImage, flipped: Bool, alpha: CGFloat, operation: NSCompositingOperation = .sourceOver) {
         NSGraphicsContext.saveGraphicsState()
         if flipped {
             let t = NSAffineTransform()
@@ -422,7 +434,9 @@ final class Pet3DView: NSView {
             t.scaleX(by: -1, yBy: 1)
             t.concat()
         }
-        imageForDisplay(img).draw(in: bounds, from: .zero, operation: operation, fraction: alpha)
+        let prepared = imageForDisplay(img)
+        let target = bounds.insetBy(dx: prepared.inset, dy: 0)
+        prepared.image.draw(in: target, from: .zero, operation: operation, fraction: alpha)
         NSGraphicsContext.restoreGraphicsState()
     }
 

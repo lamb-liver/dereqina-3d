@@ -41,6 +41,20 @@ enum ProductTests {
             check(Product.effectiveLife(input) == (bits == 0), "pause combination \(bits)")
             check(Product.lifeAnnotation(input).isEmpty == (bits == 0 || flag(0)), "explain paused preference")
         }
+        var layered = Product.StatusInput(passTimed: true, passMinutesLeft: 5, powerPaused: true,
+                                          quiet: true, companionOnly: true, originalScreenMissing: true)
+        check(Product.statusSummary(layered) == "滑鼠穿透中 · 剩餘 5 分鐘", "explain blocked interaction first")
+        layered.hiddenByAvoidance = true
+        check(Product.statusSummary(layered) == "遊戲或全螢幕避讓中", "avoidance before pass")
+        layered.hiddenByAvoidance = false
+        layered.passTimed = false
+        check(Product.statusSummary(layered).contains("原位置已保留"), "display recovery before power")
+        layered.originalScreenMissing = false
+        check(Product.statusSummary(layered).contains("省電"), "power before quiet")
+        layered.powerPaused = false
+        check(Product.statusSummary(layered) == "安靜陪伴中", "quiet before desktop privacy")
+        layered.quiet = false
+        check(Product.statusSummary(layered) == "已停止視窗與程式偵測", "scope of desktop privacy")
         let pending = Product.StatusInput(queuedAction:"接著整理頭髮", passTimed:true)
         let controls = Product.MenuControls(pending)
         check((controls.shortcuts + [controls.visibility]).map(\.rawValue) == ["恢復互動","取消下一個動作","立即收起"], "independent actions")
@@ -100,7 +114,7 @@ enum ProductTests {
         gate.asleep = true
         check(!Product.canConsumeIntro(gate), "sleep blocks intro")
 
-        check(Product.versionLabel(version: "0.7.0") == "德蕾琪娜 3D · 0.7.0", "dynamic version")
+        check(Product.versionLabel(version: "0.7.1") == "德蕾琪娜 3D · 0.7.1", "dynamic version")
         check(Product.versionLabel(version: "1.2.3") == "德蕾琪娜 3D · 1.2.3", "version comes from inputs")
         check(!Product.resetConfirmationText().isEmpty && Product.resetConfirmationText().contains("永遠置頂"), "reset lists pin")
         check(Product.missingScreenMessage() == "原螢幕未連接，移至主螢幕", "actionable missing screen")

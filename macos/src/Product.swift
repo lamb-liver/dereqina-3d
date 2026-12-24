@@ -89,7 +89,11 @@ enum Product {
         var hiddenByAvoidance = false
         var passManual = false
         var passTimed = false
+        var passMinutesLeft = 0
         var passRule = false
+        var powerPaused = false
+        var quiet = false
+        var companionOnly = false
         var originalScreenMissing = false
         var onMainAfterFallback = false
         var perched = false
@@ -108,12 +112,16 @@ enum Product {
         }
         if input.hiddenByApp { return "因 \(input.appName.isEmpty ? "App" : clipScreenName(input.appName)) 暫停顯示" }
         if input.hiddenByAvoidance { return "遊戲或全螢幕避讓中" }
-        if input.passRule || input.passManual || input.passTimed {
-            let pass = input.passRule ? "滑鼠穿透中 · 依 App 規則" : "滑鼠穿透中"
-            return input.queuedAction.isEmpty ? pass : pass + " · " + input.queuedAction
+        if input.passRule { return "滑鼠穿透中 · 依 App 規則" }
+        if input.passManual { return "滑鼠穿透中 · 手動開啟" }
+        if input.passTimed {
+            return input.passMinutesLeft > 0 ? "滑鼠穿透中 · 剩餘 \(input.passMinutesLeft) 分鐘" : "滑鼠穿透中"
         }
-        if !input.queuedAction.isEmpty { return input.queuedAction }
         if input.onMainAfterFallback || input.originalScreenMissing { return "目前位於主螢幕 · 原位置已保留" }
+        if input.powerPaused { return "省電中 · 暫停自主活動" }
+        if input.quiet { return "安靜陪伴中" }
+        if input.companionOnly { return "已停止視窗與程式偵測" }
+        if !input.queuedAction.isEmpty { return input.queuedAction }
         if input.stayOnSill && input.perched { return "留在這個窗沿 · \(clipScreenName(input.screenName))" }
         return "\(input.modeTitle) · \(clipScreenName(input.screenName))"
     }

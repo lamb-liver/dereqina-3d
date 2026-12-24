@@ -380,7 +380,15 @@ func frameCacheChecks() throws {
     let store = FrameStore()
     let idle = pack.clip("idle")
     let first = DisplaySample(clip: idle, index: 0, flipped: false)
-    let original = store.frame(first, pack: pack, scale: 2) { nil }
+    let nativePixels = CGSize(width: 288, height: 312)
+    func native(_ sample: DisplaySample) -> CGImage? {
+        store.frame(sample, pack: pack, pixels: nativePixels) {
+            FrameStore.nativeFrame(sample, pack: pack, compact: true).map {
+                FrameStore.Frame(image: $0, x: (288 - $0.width) / 2, y: 0)
+            }
+        }?.image
+    }
+    let original = native(first)
     guard let original else { check(false, "decode native frame"); return }
     check(original.width < 288 && original.height == 312, "transparent columns removed")
     check(store.bytes == original.bytesPerRow * original.height, "stride-based cost")
@@ -397,7 +405,7 @@ func frameCacheChecks() throws {
         clips[id] = clip
         for index in clip.images.indices {
             let sample = DisplaySample(clip: clip, index: index, flipped: false)
-            let cached = store.frame(sample, pack: pack, scale: 2) { nil }
+            let cached = native(sample)
             guard let cached else { check(false, "native cache admission"); return }
             guard let full = FrameStore.nativeFrame(sample, pack: pack) else {
                 check(false, "decode reference frame"); return
@@ -408,80 +416,129 @@ func frameCacheChecks() throws {
     }
     check(pack.cachedClipCount == 7 && clips.allSatisfy { pack.clip($0.key) === $0.value },
           "return trip retains both directions")
-    check(store.frame(first, pack: pack, scale: 2) { nil } === original, "all 210 frames fit without evicting idle")
+    check(native(first) === original, "all 210 frames fit without evicting idle")
     var renders = 0
-    func thumbnail() -> CGImage? {
-        renders += 1
-        return FrameStore.nativeFrame(first, pack: pack)?.cropping(to: CGRect(x: 0, y: 0, width: 144, height: 156))
+    func reduced(_ sample: DisplaySample, _ owner: PetPack) -> CGImage? {
+        store.frame(sample, pack: owner, pixels: FrameCanvas.nativeSize) {
+            renders += 1
+            let image = original.cropping(to: CGRect(x: 0, y: 0, width: 16, height: 16))!
+            return FrameStore.Frame(image: image, x: 0, y: 0)
+        }?.image
     }
-    let reduced = store.frame(first, pack: pack, scale: 1, thumbnail: thumbnail)
-    check(reduced?.width == 144 && store.frame(first, pack: pack, scale: 1, thumbnail: thumbnail) === reduced
-          && renders == 1, "scale change invalidates native pixels and reuses thumbnail")
+    let thumbnail = reduced(first, pack)
+    check(thumbnail?.width == 16 && reduced(first, pack) === thumbnail
+          && renders == 1, "size change invalidates native pixels and reuses thumbnail")
     let replacement = DisplaySample(clip: p.pack.clip("idle"), index: 0, flipped: false)
-    _ = store.frame(replacement, pack: p.pack, scale: 1, thumbnail: thumbnail)
+    _ = reduced(replacement, p.pack)
     check(renders == 2, "pack change invalidates matching frame IDs")
+    // Charge the full native stride for each key to exercise overflow without
+    // allocating a large synthetic pack. Loop frames must displace transitions.
+    store.clear()
+    let full = FrameStore.nativeFrame(first, pack: pack)!
+    let entry = FrameStore.Frame(image: full, x: 0, y: 0)
+    let capacity = FrameStore.limit / entry.cost
+    for id in ["start", "rightstart", "idle"] {
+        let clip = clips[id]!
+        for index in clip.images.indices {
+            let sample = DisplaySample(clip: clip, index: index, flipped: false)
+            _ = store.frame(sample, pack: pack, pixels: nativePixels) { entry }
+            check(store.bytes <= FrameStore.limit, "fixed byte budget during overflow")
+        }
+    }
+    check(store.bytes == capacity * entry.cost, "overflow exercised at native stride")
+    for index in idle.images.indices {
+        let sample = DisplaySample(clip: idle, index: index, flipped: false)
+        let hit = store.frame(sample, pack: pack, pixels: nativePixels) { nil }
+        check(hit?.image === full, "transitions cannot displace an idle loop")
+    }
+    let idleImages = idle.images
+    store.remember(idleImages[0], filtered: (idleImages[0], 0), cost: entry.cost)
+    check(store.bytes <= FrameStore.limit && store.filtered(idleImages[0]) == nil,
+          "blend endpoints share the byte bound with the sprite cache")
+    store.clear()
+    for i in 0...2 {
+        store.remember(idleImages[i], filtered: (idleImages[i], CGFloat(i)), cost: entry.cost)
+    }
+    check(store.bytes == 2 * entry.cost && store.filtered(idleImages[0]) == nil &&
+          store.filtered(idleImages[2])?.inset == 2, "only the two latest blend endpoints survive")
     _ = pack.clip("perch")
     check(pack.cachedClipCount == 6, "unrelated clips restore normal limit")
     pack.setActiveClip("perch")
     pack.trimCache()
     store.clear()
-    check(pack.cachedClipCount == 2 && store.bytes == 0, "pressure retains only idle and active clips")
+    check(pack.cachedClipCount == 2 && store.bytes == 0 && store.filtered(idleImages[2]) == nil,
+          "pressure retains only idle and active clips and clears all filtered pixels")
     let window = PetChromePanel(size: NSSize(width: 144, height: 156))
     let view = Pet3DView(frame: .zero)
     view.companion = p
     window.contentView = view
     view.setFrameSample(replacement)
-    if let retina = NSScreen.screens.first(where: { $0.backingScaleFactor == 2 }) {
-        window.setFrameOrigin(NSPoint(x: retina.visibleFrame.midX, y: retina.visibleFrame.midY))
-    }
-    func checkComposite(_ layer: CALayer) {
+    func checkPixels(_ layer: CALayer, composite: Bool, mirrored: Bool = false) {
         let image = layer.contents as! CGImage
-        let reference = CGContext(data: nil, width: image.width, height: image.height, bitsPerComponent: 8,
-                                  bytesPerRow: image.bytesPerRow, space: image.colorSpace!,
-                                  bitmapInfo: image.bitmapInfo.rawValue)!
-        reference.scaleBy(x: 2, y: 2)
+        let scale = window.backingScaleFactor
+        let w = Int(view.bounds.width * scale), h = Int(view.bounds.height * scale)
+        let frame = layer.frame
+        let x = Int(frame.minX * scale), y = Int(frame.minY * scale)
+        check(CGFloat(x) == frame.minX * scale && CGFloat(y) == frame.minY * scale &&
+              frame.width * scale == CGFloat(image.width) && frame.height * scale == CGFloat(image.height)
+              && layer.contentsScale == scale && layer.transform.m11 == (mirrored ? -1 : 1),
+              "sprite uses integer device pixels")
+        func surface() -> CGContext {
+            CGContext(data: nil, width: w, height: h, bitsPerComponent: 8, bytesPerRow: w * 4,
+                      space: image.colorSpace!, bitmapInfo: image.bitmapInfo.rawValue)!
+        }
+        let reference = surface(), restored = surface()
+        reference.scaleBy(x: scale, y: scale)
         NSGraphicsContext.saveGraphicsState()
         NSGraphicsContext.current = NSGraphicsContext(cgContext: reference, flipped: false)
-        // draw(_:) clears the host when the canvas owns screen presentation.
-        view.paintFrame(view.bounds)
+        NSGraphicsContext.current?.imageInterpolation = .high
+        if composite { view.paintFrame(view.bounds) }
+        else { view.drawFramed(view.currentImage!, flipped: false, alpha: 1) }
         NSGraphicsContext.restoreGraphicsState()
-        let pixels = image.dataProvider!.data! as Data
-        let matches = pixels.withUnsafeBytes { bytes in
-            (0..<image.height).allSatisfy { y in
-                let offset = y * image.bytesPerRow
-                return memcmp(reference.data! + offset, bytes.baseAddress! + offset, image.width * 4) == 0
-            }
-        }
-        check(matches, "Retina canvas matches the original composite")
+        // Undo the layer's mirror before comparing every pixel, including the margins.
+        let left = mirrored ? w - x - image.width : x
+        restored.setBlendMode(.copy)
+        restored.draw(image, in: CGRect(x: left, y: y, width: image.width, height: image.height))
+        check(memcmp(reference.data!, restored.data!, w * h * 4) == 0,
+              "bitmap matches full draw at \(w)×\(h), composite=\(composite), mirror=\(mirrored)")
     }
-    for width in [144, 216, 180, 145, 144, 108, 144] {
-        window.setContentSize(PetSizes.size(width))
-        let children = view.subviews.compactMap { $0 as? FrameCanvas }
-        let enlarged = width > 144 && window.backingScaleFactor == 2
-        check(children.count == (width == 144 || enlarged ? 1 : 0), "single renderer after resize")
-        guard let canvas = children.first else { continue }
-        check(canvas.hitTest(.zero) == nil && !canvas.isAccessibilityElement(), "parent owns interaction")
-        canvas.updateLayer()
-        let layers = canvas.layer?.sublayers ?? []
-        check(layers.count == 2 && layers.last?.contents != nil, "upright character displayed")
-        if enlarged {
-            let image = layers.last!.contents as! CGImage
-            let size = PetSizes.size(width)
-            check(canvas.frame == view.bounds && image.width == Int(size.width * 2)
-                && image.height == Int(size.height * 2), "enlarged frame covers the entire Retina panel")
-            check(layers.first?.contents == nil, "enlarged frame already includes its shadow")
-            checkComposite(layers.last!)
+    for screen in NSScreen.screens {
+        window.setFrameOrigin(NSPoint(x: screen.visibleFrame.midX, y: screen.visibleFrame.midY))
+        for width in [144, 216, 180, 145, 144, 108, 144] {
+            window.setContentSize(PetSizes.size(width))
+            let children = view.subviews.compactMap { $0 as? FrameCanvas }
+            check(children.count == 1, "single renderer after resize")
+            guard let canvas = children.first else { continue }
+            check(canvas.frame == view.bounds && canvas.hitTest(.zero) == nil &&
+                  !canvas.isAccessibilityElement(), "parent owns interaction")
+            canvas.updateLayer()
+            let layers = canvas.layer?.sublayers ?? []
+            check(layers.count == 2 && layers.last?.contents != nil, "upright character displayed")
+            if width != 144 {
+                let sprite = layers.last!
+                check(layers.first?.contents != nil && sprite.bounds.width < view.bounds.width,
+                      "separate shadow and compact sprite")
+                checkPixels(sprite, composite: false)
+                let firstImage = sprite.contents as! CGImage
+                view.flipX = true
+                canvas.updateLayer()
+                let mirrored = sprite.contents as! CGImage
+                check(mirrored === firstImage || (mirrored.dataProvider!.data! as Data) ==
+                      (firstImage.dataProvider!.data! as Data), "mirror reuses identical pixels")
+                checkPixels(sprite, composite: false, mirrored: true)
+            }
+            view.previousSample = DisplaySample(clip: replacement.clip, index: 12, flipped: false)
+            view.prevImage = replacement.clip.images[12]
+            view.crossfadeAlpha = 0.5
+            canvas.updateLayer()
+            check(layers.first?.contents == nil && layers.last?.contents != nil, "blend replaces both layers")
+            checkPixels(layers.last!, composite: true)
+            view.endBlend()
+            view.currentImage = nil
+            canvas.updateLayer()
+            check(layers.allSatisfy { $0.contents == nil }, "no old image after clear")
+            view.setFrameSample(replacement)
         }
-        view.prevImage = replacement.clip.images[12]
-        view.crossfadeAlpha = 0.5
-        canvas.updateLayer()
-        check(layers.first?.contents == nil && layers.last?.contents != nil, "blend replaces both layers")
-        if enlarged { checkComposite(layers.last!) }
-        view.endBlend()
-        view.currentImage = nil
-        canvas.updateLayer()
-        check(layers.allSatisfy { $0.contents == nil }, "no old image after clear")
-        view.setFrameSample(replacement)
     }
     print("PASS frame reuse, clip limits, pressure, scale, pack replacement and layer transitions")
 }
