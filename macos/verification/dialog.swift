@@ -221,6 +221,12 @@ let settings = SettingsWindowController(companion: p)
 p.settingsWindow = settings
 let tabs = settings.window!.contentView as! NSTabView
 check(tabs.tabViewItems.map { $0.label } == ["一般", "外觀", "行為", "桌面", "提醒", "支援"], "settings sections")
+let support = tabs.tabViewItem(at: 5).view!
+let versionLine = views(support).compactMap { $0 as? NSTextField }.first {
+    $0.stringValue == Product.bundleVersionLabel()
+}
+check(versionLine?.isSelectable == true && versionLine?.isEditable == false,
+      "support version can be copied without editing")
 for item in tabs.tabViewItems {
     tabs.selectTabViewItem(item)
     tabs.layoutSubtreeIfNeeded()

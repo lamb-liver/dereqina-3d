@@ -116,6 +116,15 @@ enum ProductTests {
 
         check(Product.versionLabel(version: "0.7.1") == "德蕾琪娜 3D · 0.7.1", "dynamic version")
         check(Product.versionLabel(version: "1.2.3") == "德蕾琪娜 3D · 1.2.3", "version comes from inputs")
+        var info: [String: Any] = ["CFBundleShortVersionString": "0.7.1"]
+        let label = Product.versionLabel(version: "0.7.1")
+        check(Product.supportVersion(info) == label, "source archive without git")
+        info["DereqinaSourceRevision"] = String(repeating: "01234567", count: 5)
+        check(Product.supportVersion(info) == label + " · 012345670123", "support identifies exact revision")
+        info["DereqinaSourceModified"] = true
+        check(Product.supportVersion(info).hasSuffix("012345670123（本機修改）"), "local change is explicit")
+        info["DereqinaSourceRevision"] = String(repeating: "/", count: 40)
+        check(Product.supportVersion(info) == label, "never display invalid source metadata")
         check(!Product.resetConfirmationText().isEmpty && Product.resetConfirmationText().contains("永遠置頂"), "reset lists pin")
         check(Product.missingScreenMessage() == "原螢幕未連接，移至主螢幕", "actionable missing screen")
         check(Product.loginStatusLabel(.requiresApproval) == "待系統批准", "login approval label")

@@ -7,10 +7,24 @@ stage="$(mktemp -d ../.build-XXXXXX)"
 trap 'if [[ -d "$stage/previous.app" && ! -e "$dest" ]]; then mv "$stage/previous.app" "$dest"; fi; if [[ ! -d "$stage/previous.app" ]]; then rm -rf "$stage"; fi' EXIT
 app="$stage/德蕾琪娜3D.app"
 mkdir -p "$app/Contents/MacOS" "$app/Contents/Resources"
-cp src/Info-pet.plist "$app/Contents/Info.plist"
+plist="$app/Contents/Info.plist"
+cp src/Info-pet.plist "$plist"
+# Keep the public version stable. Only record a revision when this source
+# belongs to the checkout, never a parent repository, path or author.
+if git ls-files --error-unmatch -- src/Info-pet.plist >/dev/null 2>&1 &&
+   revision=$(git rev-parse --verify HEAD 2>/dev/null); then
+  plutil -insert DereqinaSourceRevision -string "$revision" "$plist"
+  inputs=(build.sh src NOTICE.txt Extras pack)
+  if ! git diff --quiet HEAD -- "${inputs[@]}" ||
+     [[ -n "$(git ls-files --others --exclude-standard -- "${inputs[@]}")" ]]; then
+    plutil -insert DereqinaSourceModified -bool YES "$plist"
+  fi
+fi
 cp NOTICE.txt "$app/Contents/Resources/"
 ditto Extras "$app/Contents/Resources/Extras"
 ditto pack "$app/Contents/Resources/pack"
+# Only remove Finder metadata in staging, before signing.
+find "$app/Contents/Resources" -type f -name .DS_Store -delete
 swiftc -O -target arm64-apple-macos13.0 src/*.swift -o "$app/Contents/MacOS/Dereqina3D"
 codesign --force --sign - "$app"
 codesign --verify --strict "$app"

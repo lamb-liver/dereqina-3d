@@ -376,7 +376,9 @@ final class SettingsWindowController: NSWindowController, NSWindowDelegate, NSTe
     private func fillSupport(_ view: NSView) {
         guard companion != nil else { return }
         let stack = stack(in: view)
-        stack.addArrangedSubview(NSTextField(labelWithString: Product.bundleVersionLabel()))
+        let version = NSTextField(labelWithString: Product.bundleVersionLabel())
+        version.isSelectable = true
+        stack.addArrangedSubview(version)
         stack.addArrangedSubview(note("Apple Silicon · macOS 13 以上"))
         stack.addArrangedSubview(note("移除前，先在「提醒」解除帳號連動，再到「一般」關閉登入時啟動。"))
         stack.addArrangedSubview(NSButton(title: "選擇影格包…", target: self, action: #selector(choosePack)))
