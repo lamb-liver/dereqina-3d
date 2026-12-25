@@ -44,6 +44,9 @@ enum PolishTests {
                                      instantImpact: false, reduceMotion: false), "native right to left blocked")
         check(Polish.clampFrameDt(2.5) == Polish.maxFrameDt, "sleep dt is clamped")
         check(Polish.clampFrameDt(0.04) == 0.04, "normal dt passes")
+        check(Polish.largePoseChange(prevClip: "idle", nextClip: "tuck"), "tuck is a head turn")
+        check(!Polish.largePoseChange(prevClip: "idle", nextClip: "look"), "look start stays a small pose")
+        check(Polish.dissimilarPose(0.017) && !Polish.dissimilarPose(0.0006), "pose diff shortens blend")
 
         var vis = Polish.VisibilitySources(asleep: false, manualHide: true, appHide: true, avoidance: false)
         var pass = Polish.PassLayer(manual: true, timed: true, rule: true)

@@ -281,7 +281,7 @@ void Companion::enterState(PetState next, const std::string& clip, double now, i
     // Returning to a loop should resume near the pose we left, not snap to frame 0.
     if ((next == PetState::Idle || next == PetState::Perched) && firstFrame == 0 && shown && c.spec.loop &&
         shown->spec.id != c.spec.id && !shown->mask.empty() && !c.mask.empty()) {
-        target = closestFrame(0, c.spec.frames - 1, std::max(1, c.spec.frames / 30));
+        target = closestFrame(0, c.spec.frames - 1, 1);
     }
     if (next == PetState::StopWalk && firstFrame == 0 && shown && !shown->mask.empty() && !c.mask.empty()) {
         bool early = state == PetState::StartWalk && shownIndex < 8;
@@ -297,7 +297,22 @@ void Companion::enterState(PetState next, const std::string& clip, double now, i
         crossfade = 0;
         crossfadeElapsed = 0;
         bool gait = next == PetState::Walk || next == PetState::StopWalk || next == PetState::StartWalk;
-        bool large = Polish::largePoseChange(prevClip, asset);
+        double poseDiff = 0;
+        if (shown && !shown->mask.empty() && !c.mask.empty()) {
+            int samples = 0;
+            for (int y = 0; y < c.spec.maskHeight; y += 4) {
+                for (int x = 0; x < c.spec.maskWidth; x += 4) {
+                    double nx = (x + 0.5) / c.spec.maskWidth;
+                    double ny = 1.0 - (y + 0.5) / c.spec.maskHeight;
+                    bool a = shown->alpha(shownIndex, nx, ny, shownFlip) > 0.1;
+                    bool b = c.alpha(target, nx, ny, flip) > 0.1;
+                    if (a != b) poseDiff += 1;
+                    samples++;
+                }
+            }
+            poseDiff = samples ? poseDiff / samples : 1;
+        }
+        bool large = Polish::largePoseChange(prevClip, asset) || Polish::dissimilarPose(poseDiff);
         crossfadeDuration = motionReduced() ? 0 : crossfadeSeconds(false, gait, large);
     } else {
         prevShown = nullptr;
