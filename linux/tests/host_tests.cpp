@@ -6,6 +6,8 @@
 #include "../../shared/polish.hpp"
 #include "../../shared/rules.hpp"
 #include "../../shared/dialogue_file.hpp"
+#include "../../shared/pack_catalog.hpp"
+#include "../../shared/crypto.hpp"
 #include <chrono>
 #include <filesystem>
 #include "../../shared/product.hpp"
@@ -14,6 +16,7 @@
 #include <cmath>
 #include <cstdio>
 #include <fstream>
+#include <iterator>
 #include <functional>
 #include <map>
 #include <string>
@@ -611,7 +614,9 @@ int main(int argc, char** argv) {
         }
         void announcePass(bool) override {}
         void syncChrome() override {}
+        std::string packsRoot = "/tmp/dereqina-test-packs";
         std::string configDir() override { return "/tmp"; }
+        std::string packsDir() override { return packsRoot; }
         bool secretRead(const std::string& account, std::string& value) override {
             auto it = secrets.find(account);
             if (it == secrets.end()) return false;
@@ -1257,6 +1262,206 @@ int main(int argc, char** argv) {
             return fail("legacy custom falls back for return");
         std::filesystem::remove(path);
         std::filesystem::remove(dir);
+    }
+
+    {
+        auto crc32 = [](const std::vector<uint8_t>& data) {
+            uint32_t crc = 0xffffffffu;
+            for (uint8_t b : data) {
+                crc ^= b;
+                for (int i = 0; i < 8; i++) crc = (crc >> 1) ^ (0xedb88320u & (~(crc & 1) + 1));
+            }
+            return crc ^ 0xffffffffu;
+        };
+        auto adler32 = [](const std::vector<uint8_t>& data) {
+            uint32_t a = 1, b = 0;
+            for (uint8_t v : data) { a = (a + v) % 65521; b = (b + a) % 65521; }
+            return (b << 16) | a;
+        };
+        auto rawDeflate = [](const std::vector<uint8_t>& data) {
+            std::vector<uint8_t> out;
+            size_t offset = 0;
+            while (offset < data.size() || data.empty()) {
+                size_t chunk = std::min<size_t>(65535, data.size() - offset);
+                bool last = offset + chunk >= data.size();
+                out.push_back(last ? 1 : 0);
+                out.push_back(uint8_t(chunk & 255));
+                out.push_back(uint8_t(chunk >> 8));
+                out.push_back(uint8_t((~chunk) & 255));
+                out.push_back(uint8_t((~chunk) >> 8));
+                out.insert(out.end(), data.begin() + offset, data.begin() + offset + chunk);
+                offset += chunk;
+                if (data.empty()) break;
+            }
+            return out;
+        };
+        auto writeAll = [](const std::filesystem::path& path, const std::vector<uint8_t>& bytes) {
+            std::filesystem::create_directories(path.parent_path());
+            std::ofstream file(path, std::ios::binary);
+            file.write(reinterpret_cast<const char*>(bytes.data()), std::streamsize(bytes.size()));
+        };
+        auto writePng = [&](const std::filesystem::path& path, int w, int h) {
+            std::vector<uint8_t> raw;
+            for (int y = 0; y < h; y++) {
+                raw.push_back(0);
+                for (int x = 0; x < w; x++) {
+                    bool body = x > w / 4 && x < 3 * w / 4 && y > h / 8 && y < 7 * h / 8;
+                    raw.push_back(body ? 200 : 0);
+                    raw.push_back(body ? 80 : 0);
+                    raw.push_back(body ? 90 : 0);
+                    raw.push_back(body ? 255 : 0);
+                }
+            }
+            auto deflated = rawDeflate(raw);
+            uint32_t sum = adler32(raw);
+            std::vector<uint8_t> zlib = {0x78, 0x01};
+            zlib.insert(zlib.end(), deflated.begin(), deflated.end());
+            zlib.push_back(uint8_t(sum >> 24)); zlib.push_back(uint8_t(sum >> 16));
+            zlib.push_back(uint8_t(sum >> 8)); zlib.push_back(uint8_t(sum));
+            auto chunk = [&](const char* type, const std::vector<uint8_t>& data) {
+                std::vector<uint8_t> out(4);
+                uint32_t n = uint32_t(data.size());
+                out[0] = uint8_t(n >> 24); out[1] = uint8_t(n >> 16); out[2] = uint8_t(n >> 8); out[3] = uint8_t(n);
+                std::vector<uint8_t> body(type, type + 4);
+                body.insert(body.end(), data.begin(), data.end());
+                out.insert(out.end(), body.begin(), body.end());
+                uint32_t crc = crc32(body);
+                out.push_back(uint8_t(crc >> 24)); out.push_back(uint8_t(crc >> 16));
+                out.push_back(uint8_t(crc >> 8)); out.push_back(uint8_t(crc));
+                return out;
+            };
+            std::vector<uint8_t> ihdr(13);
+            ihdr[0] = uint8_t(w >> 24); ihdr[1] = uint8_t(w >> 16); ihdr[2] = uint8_t(w >> 8); ihdr[3] = uint8_t(w);
+            ihdr[4] = uint8_t(h >> 24); ihdr[5] = uint8_t(h >> 16); ihdr[6] = uint8_t(h >> 8); ihdr[7] = uint8_t(h);
+            ihdr[8] = 8; ihdr[9] = 6;
+            std::vector<uint8_t> png = {137, 80, 78, 71, 13, 10, 26, 10};
+            auto a = chunk("IHDR", ihdr), b = chunk("IDAT", zlib), c = chunk("IEND", {});
+            png.insert(png.end(), a.begin(), a.end());
+            png.insert(png.end(), b.begin(), b.end());
+            png.insert(png.end(), c.begin(), c.end());
+            writeAll(path, png);
+        };
+        auto writePack = [&](const std::filesystem::path& dir, int w, int h, const std::string& character, const std::string& dialogue) {
+            const char* clips[] = {"idle", "walk", "start", "stop", "sit", "perch", "rise", "greeting", "tuck", "drowsy", "look", "stretch"};
+            int mw = std::max(1, w / 2), mh = std::max(1, h / 2);
+            std::ostringstream man;
+            man << "{\n  \"schema\": \"dereqina-3d-pack-v1\",\n  \"label\": \"測試包\",\n  \"physicsMode\": \"both\",\n"
+                << "  \"fps\": 15,\n  \"canonicalPt\": 144,\n  \"sizesPt\": [108,144,216],\n"
+                << "  \"frameWidth\": " << w << ",\n  \"frameHeight\": " << h << ",\n"
+                << "  \"maskWidth\": " << mw << ",\n  \"maskHeight\": " << mh << ",\n"
+                << "  \"alphaThreshold\": 24,\n  \"footYFrac\": 0.03,\n  \"seatYFrac\": 0.32,\n  \"sitXFrac\": 0.48,\n  \"clips\": [\n";
+            for (int i = 0; i < 12; i++) {
+                std::string id = clips[i];
+                bool loop = id == "idle" || id == "walk" || id == "perch" || id == "drowsy";
+                bool seated = id == "sit" || id == "perch" || id == "rise";
+                man << "    {\"id\":\"" << id << "\",\"file\":\"" << id << ".vmd\",\"frames\":1,\"fps\":15,\"loop\":"
+                    << (loop ? "true" : "false") << ",\"seated\":" << (seated ? "true" : "false")
+                    << ",\"angle\":0,\"width\":" << w << ",\"height\":" << h
+                    << ",\"maskWidth\":" << mw << ",\"maskHeight\":" << mh
+                    << ",\"maskFile\":\"masks/" << id << ".deflate\",\"frameFiles\":[\"frames/" << id << "/000.png\"]}";
+                man << (i == 11 ? "\n" : ",\n");
+                writePng(dir / "frames" / id / "000.png", w, h);
+                std::vector<uint8_t> mask(size_t(mw * mh), 0);
+                for (int y = mh / 8; y < 7 * mh / 8; y++)
+                    for (int x = mw / 4; x < 3 * mw / 4; x++) mask[size_t(y * mw + x)] = 255;
+                writeAll(dir / "masks" / (id + ".deflate"), rawDeflate(mask));
+            }
+            man << "  ]\n}\n";
+            std::filesystem::create_directories(dir);
+            std::ofstream(dir / "manifest.json") << man.str();
+            if (!character.empty()) std::ofstream(dir / "character.json") << character;
+            if (!dialogue.empty()) std::ofstream(dir / "dialogue.json") << dialogue;
+        };
+
+        if (int(panelHeight(144, 24, 32)) != 192) return fail("dynamic panel height");
+        if (int(panelHeight(144)) != 156) return fail("builtin panel height stays 12:13");
+
+        std::ifstream manFile(std::filesystem::path(pack) / "manifest.json", std::ios::binary);
+        std::string manText((std::istreambuf_iterator<char>(manFile)), {});
+        if (sha256Hex(manText) != "1a90fe627dd028e0fa062be83a3400f8ae04bcd5c8799b110595fa13c58dd16b")
+            return fail("builtin manifest hash changed");
+
+        auto root = std::filesystem::temp_directory_path() /
+            ("dereqina-packfw-" + std::to_string(std::chrono::steady_clock::now().time_since_epoch().count()));
+        auto square = root / "square";
+        writePack(square, 24, 32, R"({
+          "id": "squarecat",
+          "name": "方塊貓",
+          "version": "1",
+          "zones": [
+            {"name":"hat","standMinY":0.82,"standMaxY":1,"seatMinY":0.70,"seatMaxY":1,"action":"headPat","dialogue":"hat"},
+            {"name":"head","standMinY":0.60,"standMaxY":0.82,"seatMinY":0.50,"seatMaxY":0.70,"action":"headPat","dialogue":"head"},
+            {"name":"coat","standMinY":0.0,"standMaxY":0.60,"seatMinY":0.0,"seatMaxY":0.50,"action":"click","dialogue":"coat"}
+          ]
+        })", R"({"hat":["帽子專用句"],"general":["方塊貓在這裡"]})");
+        PetPack loaded;
+        if (!loaded.load(square.string(), "")) return fail("non 12:13 pack loads");
+        if (loaded.manifest.frameWidth != 24 || loaded.manifest.frameHeight != 32) return fail("manifest size kept");
+        if (loaded.characterId != "squarecat" || loaded.characterName != "方塊貓") return fail("character metadata");
+        if (loaded.characterZones.size() != 3) return fail("data driven zones");
+        if (touchPack(0.5, 0.90, false, loaded) != PetTouch::Coat) return fail("custom hat maps to generic coat touch");
+        if (touchDialogueKey(0.5, 0.90, false, loaded) != "hat") return fail("custom hat dialogue key");
+        if (touchDialogueKey(0.5, 0.70, false, loaded) != "head") return fail("custom head dialogue key");
+        if (loaded.packDialogue.find("帽子專用句") == std::string::npos) return fail("pack dialogue loaded");
+
+        auto legacy = root / "legacy";
+        std::filesystem::copy(pack, legacy, std::filesystem::copy_options::recursive);
+        std::ofstream(legacy / "character.json") <<
+            "{\n  \"id\": \"dereqina\",\n  \"hitZones\": {\n"
+            "    \"standHeadY\": 0.765,\n    \"seatHeadY\": 0.57,\n"
+            "    \"standBeretY\": 0.80,\n    \"seatBeretY\": 0.63,\n"
+            "    \"standShoeY\": 0.28,\n    \"seatShoeY\": 0.30,\n"
+            "    \"shoulderY\": 0.42,\n    \"shoulderX\": 0.089\n  }\n}\n";
+        PetPack old;
+        if (!old.load(legacy.string(), extras)) return fail("legacy character pack");
+        if (!old.hitZones.hasBeret() || !old.characterZones.empty()) return fail("legacy zones stay compatible");
+        if (touchPack(0.5, 0.90, false, old) != PetTouch::Beret) return fail("legacy beret hit");
+
+        auto brokenDialogue = root / "baddialogue";
+        writePack(brokenDialogue, 24, 24, "{\"id\":\"baddialogue\",\"name\":\"壞台詞\"}", "{not json");
+        PetPack badLines;
+        if (!badLines.load(brokenDialogue.string(), "")) return fail("broken dialogue still loads pack");
+        if (!badLines.packDialogue.empty()) return fail("broken dialogue falls back");
+
+        auto packs = root / "packs";
+        std::filesystem::create_directories(packs / "squarecat");
+        std::filesystem::copy(square, packs / "squarecat", std::filesystem::copy_options::recursive);
+        std::filesystem::create_directories(packs / "broken");
+        std::ofstream(packs / "broken" / "manifest.json") << "{";
+        auto listed = scanCharacterPacks(packs.string(), "");
+        if (listed.size() != 1 || listed.front().id != "squarecat") return fail("scan keeps only valid packs");
+
+        Companion pet2;
+        StubHost host2;
+        host2.packsRoot = packs.string();
+        if (!pet2.loadPack(pack, extras)) return fail("framework builtin");
+        pet2.host = &host2;
+        pet2.loadPrefs((root / "settings.json").string());
+        if (!pet2.switchCharacterPack("squarecat")) return fail("switch to scanned pack");
+        if (pet2.currentPackId != "squarecat" || pet2.pack.manifest.frameWidth != 24) return fail("switched pack active");
+        if (int(pet2.panelH()) != int(panelHeight(pet2.widthPt, 24, 32))) return fail("switched panel uses pack size");
+        if (pet2.dialogue.packDefault.find("帽子專用句") == std::string::npos) return fail("switched pack dialogue");
+        std::filesystem::remove_all(packs / "squarecat");
+        if (pet2.switchCharacterPack("squarecat")) return fail("missing pack should fail");
+        if (pet2.currentPackId != "dereqina" || pet2.pack.manifest.frameWidth != 288) return fail("missing pack falls back");
+        if (!pet2.pack.hitZones.hasBeret()) return fail("fallback keeps builtin beret");
+
+        auto prefsFile = root / "ns.json";
+        {
+            Companion isolated;
+            StubHost host3;
+            host3.packsRoot = packs.string();
+            isolated.host = &host3;
+            if (!isolated.loadPack(pack, extras)) return fail("namespace builtin");
+            isolated.loadPrefs(prefsFile.string());
+            isolated.savePrefs();
+        }
+        std::ifstream saved(prefsFile);
+        std::string prefText((std::istreambuf_iterator<char>(saved)), {});
+        if (prefText.find("pet.contacts.v1") == std::string::npos) return fail("dereqina keeps pet.contacts.v1");
+        if (prefText.find("\"pet.activePackId\"") == std::string::npos) return fail("active pack id stored");
+
+        std::filesystem::remove_all(root);
     }
 
     std::fputs(report.c_str(), stdout);

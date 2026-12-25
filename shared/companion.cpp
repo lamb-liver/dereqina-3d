@@ -13,7 +13,9 @@
 #include "companion_rng.hpp"
 
 double Companion::floorOrigin(const Rect& area) const {
-    double inset = 4 + (156 - panelH()) * pack.manifest.footYFrac;
+    double canonicalH = panelHeight(pack.manifest.canonicalPt > 0 ? pack.manifest.canonicalPt : 144,
+                                    pack.manifest.frameWidth, pack.manifest.frameHeight);
+    double inset = 4 + (canonicalH - panelH()) * pack.manifest.footYFrac;
     return area.minY() + std::max(0.0, std::round(inset));
 }
 

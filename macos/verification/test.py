@@ -13,6 +13,8 @@ begin = read('begin')
 sources = sorted(str(x) for x in (root / 'src').glob('*.swift') if x.name != 'main.swift')
 head = 'import AppKit\nimport QuartzCore\n'
 setup = """PetRuntime.defaults = prefs
+CharacterPackCatalog.supportRootOverride = URL(fileURLWithPath: NSTemporaryDirectory()).appendingPathComponent("dereqina-support")
+CharacterPackCatalog.packsRootOverride = CharacterPackCatalog.supportRoot.appendingPathComponent("packs")
 PetRuntime.resources = URL(fileURLWithPath:CommandLine.arguments[2])
 PetRuntime.cursor = { mockCursor }
 PetRuntime.buttons = { 0 }
@@ -21,7 +23,7 @@ PetRuntime.systemReduceMotion = { false }
 """
 if not real and '--recovery' not in sys.argv:
     setup += 'PetRuntime.windows = { _ in mockWindows }\n'
-suite = read('helpers') + (read('real') if real else read('regression') + read('routing') + read('cases') + read('extra') + read('timing') + read('interaction'))
+suite = read('helpers') + (read('real') if real else read('regression') + read('routing') + read('cases') + read('extra') + read('timing') + read('interaction') + read('character_pack'))
 if '--recovery' in sys.argv:
     suite = read('helpers') + read('recovery')
 elif '--startup' in sys.argv:

@@ -126,7 +126,7 @@ void rebuildMenu(LinuxApp* app) {
     addItem(lines, "開啟台詞檔…", G_CALLBACK(+[](GtkWidget*, gpointer d) {
         auto* app = static_cast<LinuxApp*>(d);
         if (app->pet.prepareDialogueFile()) {
-            gchar* uri = g_filename_to_uri((configDir() + "/dialogue.txt").c_str(), nullptr, nullptr);
+            gchar* uri = g_filename_to_uri(app->pet.dialogueFilePath().c_str(), nullptr, nullptr);
             bool ok = uri && gtk_show_uri_on_window(nullptr, uri, GDK_CURRENT_TIME, nullptr);
             g_free(uri);
             if (ok) return;
@@ -141,6 +141,39 @@ void rebuildMenu(LinuxApp* app) {
     }), app);
     gtk_menu_item_set_submenu(GTK_MENU_ITEM(dialogueItem), lines);
     gtk_menu_shell_append(GTK_MENU_SHELL(app->menu), dialogueItem);
+    GtkWidget* packsItem = gtk_menu_item_new_with_label("角色包");
+    GtkWidget* packsMenu = gtk_menu_new();
+    auto currentId = app->pet.currentPackId.empty() ? std::string("dereqina") : app->pet.currentPackId;
+    app->menuPackIds = {"dereqina"};
+    addItem(packsMenu, currentId == "dereqina" ? "✓ 德蕾琪娜" : "德蕾琪娜", G_CALLBACK(+[](GtkWidget*, gpointer d) {
+        static_cast<LinuxApp*>(d)->pet.switchCharacterPack("dereqina");
+    }), app);
+    for (auto& pack : app->pet.listCharacterPacks()) {
+        app->menuPackIds.push_back(pack.id);
+        std::string title = (currentId == pack.id ? "✓ " : "") + pack.name;
+        GtkWidget* item = gtk_menu_item_new_with_label(title.c_str());
+        g_object_set_data(G_OBJECT(item), "pack-index", GINT_TO_POINTER(int(app->menuPackIds.size()) - 1));
+        g_signal_connect(item, "activate", G_CALLBACK(+[](GtkWidget* widget, gpointer d) {
+            auto* app = static_cast<LinuxApp*>(d);
+            int index = GPOINTER_TO_INT(g_object_get_data(G_OBJECT(widget), "pack-index"));
+            if (index >= 0 && index < int(app->menuPackIds.size()))
+                app->pet.switchCharacterPack(app->menuPackIds[size_t(index)]);
+        }), app);
+        gtk_menu_shell_append(GTK_MENU_SHELL(packsMenu), item);
+    }
+    gtk_menu_shell_append(GTK_MENU_SHELL(packsMenu), gtk_separator_menu_item_new());
+    addItem(packsMenu, "打開角色包資料夾", G_CALLBACK(+[](GtkWidget*, gpointer d) {
+        auto* app = static_cast<LinuxApp*>(d);
+        auto dir = app->pet.packsRoot();
+        g_mkdir_with_parents(dir.c_str(), 0755);
+        gchar* uri = g_filename_to_uri(dir.c_str(), nullptr, nullptr);
+        if (uri) {
+            gtk_show_uri_on_window(nullptr, uri, GDK_CURRENT_TIME, nullptr);
+            g_free(uri);
+        }
+    }), app);
+    gtk_menu_item_set_submenu(GTK_MENU_ITEM(packsItem), packsMenu);
+    gtk_menu_shell_append(GTK_MENU_SHELL(app->menu), packsItem);
     addItem(app->menu, "設定…", G_CALLBACK(+[](GtkWidget*, gpointer d) { showSettings(static_cast<LinuxApp*>(d)); }), app);
     addItem(app->menu, "操作說明", G_CALLBACK(+[](GtkWidget*, gpointer d) {
         auto* app = static_cast<LinuxApp*>(d);

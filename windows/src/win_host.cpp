@@ -385,6 +385,7 @@ std::string WinHost::configDir() {
     SHGetFolderPathW(nullptr, CSIDL_APPDATA, nullptr, SHGFP_TYPE_CURRENT, path);
     std::wstring dir = std::wstring(path) + L"\\DereqinaPet";
     CreateDirectoryW(dir.c_str(), nullptr);
+    CreateDirectoryW((dir + L"\\packs").c_str(), nullptr);
     return U(dir);
 }
 

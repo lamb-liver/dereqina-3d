@@ -196,6 +196,7 @@ struct Dialogue {
 #include "../macos/dialogue.inc"
     ;
     std::string custom;
+    std::string packDefault;
     LineMemory memory;
     double lastShown = -std::numeric_limits<double>::infinity();
 
@@ -203,7 +204,8 @@ struct Dialogue {
         if (now - lastShown < kLineCooldown) return {};
         static const char* periods[] = {"night", "morning", "day", "evening"};
         const char* period = periods[static_cast<int>(dayPart(hour))];
-        std::istringstream input(custom.empty() ? builtIn : custom);
+        const char* source = !custom.empty() ? custom.c_str() : (!packDefault.empty() ? packDefault.c_str() : builtIn);
+        std::istringstream input(source);
         const auto groups = lineGroups(event);
         std::vector<std::vector<std::string>> buckets(groups.size());
         for (std::string row; std::getline(input, row); ) {

@@ -13,16 +13,22 @@
 #include <utility>
 
 bool Companion::prepareDialogueFile() {
-    return DialogueFile::prepare(std::filesystem::u8path(host->configDir()) / "dialogue.txt");
+    if (!host) return false;
+    auto path = std::filesystem::u8path(dialogueFilePath());
+    std::error_code error;
+    std::filesystem::create_directories(path.parent_path(), error);
+    return DialogueFile::prepare(path);
 }
 
 void Companion::loadDialoguePreferences() {
-    if (prefs.flag(DialogueFile::preference, false)) dialogue.custom.clear();
-    else DialogueFile::load(dialogue, std::filesystem::u8path(host->configDir()) / "dialogue.txt");
+    dialogue.custom.clear();
+    if (!host) return;
+    if (prefs.flag(dialoguePreferenceKey(), false)) return;
+    DialogueFile::load(dialogue, std::filesystem::u8path(dialogueFilePath()));
 }
 
 void Companion::selectDialogue(bool builtin) {
-    prefs.setFlag(DialogueFile::preference, builtin);
+    prefs.setFlag(dialoguePreferenceKey(), builtin);
     prefs.save();
     loadDialoguePreferences();
     host->showHint(builtin ? "已恢復內建台詞，自訂檔仍保留" :

@@ -1,5 +1,6 @@
 #include "companion.hpp"
 #include "energy.hpp"
+#include "pack_catalog.hpp"
 #include "safety.hpp"
 #include <algorithm>
 
@@ -65,7 +66,11 @@ void Companion::loadPrefs(const std::string& file) {
     reminderDue = prefs.flag("pet.reminder.due", false);
     reminderDelivered = prefs.flag("pet.reminder.delivered", false);
     auto savedPack = prefs.str("pet.packPath");
-    if (!savedPack.empty() && savedPack != packDir) {
+    auto savedId = prefs.str("pet.activePackId", "dereqina");
+    if (savedId.empty()) savedId = "dereqina";
+    if (savedId != "dereqina") {
+        if (!applySavedCharacterPack()) packFallbackNotice = true;
+    } else if (!savedPack.empty() && savedPack != packDir) {
         if (!tryExternalPack(savedPack, extrasDir.empty() ? builtinExtrasDir : extrasDir)) {
             packFallbackNotice = true;
             prefs.remove("pet.packPath");
@@ -133,6 +138,9 @@ void Companion::savePrefs() {
     }
     if (!packDir.empty() && packDir != builtinPackDir) prefs.setStr("pet.packPath", packDir);
     else prefs.remove("pet.packPath");
+    if (packDir == builtinPackDir || currentPackId.empty() || currentPackId == "dereqina")
+        prefs.setStr("pet.activePackId", "dereqina");
+    else prefs.setStr("pet.activePackId", sanitizePackId(currentPackId));
     prefs.setFlag("pet.hoyolab.enabled", hoyolabLinked);
     prefs.setStr("pet.hoyolab.role", hoyolabRole);
     prefs.setStr("pet.hoyolab.server", hoyolabServer);

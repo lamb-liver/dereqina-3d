@@ -148,6 +148,8 @@ final class Companion3D: NSObject, NSApplicationDelegate {
     var singleTap: Timer?
 
     var pendingTap: PetTouch?
+    var grabbedDialogue = "coat"
+    var pendingDialogue = "coat"
 
     var tapRepeat = TapRepeat()
 
@@ -551,6 +553,8 @@ final class Companion3D: NSObject, NSApplicationDelegate {
     func installPack(_ loaded: PetPack, persist: Bool = true) {
         if persist { rememberPack(loaded.rootURL) }
         pack = loaded
+        PetSizes.adopt(loaded.manifest)
+        applyPackDialogue()
         panel.colorSpace = loaded.hasPoses ? .sRGB : nil
         let now = PetRuntime.uptime()
         clearTravel()
@@ -562,9 +566,10 @@ final class Companion3D: NSObject, NSApplicationDelegate {
         view.flipX = false; view.prevFlipX = false
         previousTime = now; nextVisitAt = now + 18; nextLifeAt = now + 14
         if let area = screen?.visibleFrame, refuge == nil {
+            panel.setFrame(NSRect(origin: position, size: panelSize), display: true)
             position.x = max(area.minX, min(area.maxX - panel.frame.width, position.x))
             position.y = floorOrigin(in:area)
-            panel.setFrameOrigin(position)
+            panel.setFrame(NSRect(origin: position, size: panelSize), display: true)
             stateTimeLeft = PetRuntime.random(2.2...5.2)
         }
         if refuge != nil { enterState(.idle, clip: "idle", now: now) }
@@ -628,17 +633,19 @@ final class Companion3D: NSObject, NSApplicationDelegate {
             exit(testing ? 1 : 0)
         }
         pack = loaded
+        PetSizes.adopt(loaded.manifest)
 
         if testing {
             runSelfTest()
             exit(0)
         }
 
-        loadDialoguePreferences()
+        applyPackDialogue()
+        applySavedCharacterPack()
         checkSessionScreen()
         loadPlacement(PetRuntime.defaults)
         panel = PetChromePanel(size: panelSize, hasShadow: false)
-        panel.colorSpace = loaded.hasPoses ? .sRGB : nil
+        panel.colorSpace = pack.hasPoses ? .sRGB : nil
         applyPinnedLevels()
         panel.ignoresMouseEvents = true
         applyCollectionBehavior()

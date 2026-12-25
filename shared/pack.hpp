@@ -28,6 +28,15 @@ struct PackManifest {
     std::vector<PackClipSpec> clips;
 };
 
+struct CharacterZone {
+    std::string name;
+    double standMinY = 0, standMaxY = 1;
+    double seatMinY = 0, seatMaxY = 1;
+    double minX = 0, maxX = 1;
+    std::string action = "click";
+    std::string dialogue;
+};
+
 struct RgbaImage {
     int w = 0, h = 0;
     std::vector<uint8_t> px; // RGBA
@@ -47,7 +56,11 @@ public:
     std::string extrasURL;
     PackManifest manifest;
     std::string characterId = "dereqina";
+    std::string characterName = "德蕾琪娜";
+    std::string characterVersion;
     HitZones hitZones;
+    std::vector<CharacterZone> characterZones;
+    std::string packDialogue;
     const int maxCachedClips = 4;
     bool hasPoses = false;
     std::string error;
@@ -84,3 +97,39 @@ private:
     void touchLocked(const std::string& id);
     void evictLocked();
 };
+
+inline const CharacterZone* matchCharacterZone(double x, double y, bool seated, const std::vector<CharacterZone>& zones) {
+    for (const auto& zone : zones) {
+        double y0 = seated ? zone.seatMinY : zone.standMinY;
+        double y1 = seated ? zone.seatMaxY : zone.standMaxY;
+        if (y + 1e-12 >= y0 && y - 1e-12 <= y1 && x + 1e-12 >= zone.minX && x - 1e-12 <= zone.maxX)
+            return &zone;
+    }
+    return nullptr;
+}
+
+inline PetTouch touchPack(double x, double y, bool seated, const PetPack& pack) {
+    if (!pack.characterZones.empty()) {
+        if (auto* zone = matchCharacterZone(x, y, seated, pack.characterZones))
+            return touchFromName(zone->name);
+        return PetTouch::Coat;
+    }
+    return touchZone(x, y, seated, pack.hitZones);
+}
+
+inline std::string touchDialogueKey(double x, double y, bool seated, const PetPack& pack) {
+    if (!pack.characterZones.empty()) {
+        if (auto* zone = matchCharacterZone(x, y, seated, pack.characterZones))
+            return zone->dialogue.empty() ? zone->name : zone->dialogue;
+        return "coat";
+    }
+    switch (touchZone(x, y, seated, pack.hitZones)) {
+    case PetTouch::Head: return "head";
+    case PetTouch::Beret: return "beret";
+    case PetTouch::Shoulder: return "shoulder";
+    case PetTouch::LeftShoe: return "leftShoe";
+    case PetTouch::RightShoe: return "rightShoe";
+    case PetTouch::Coat: return "coat";
+    }
+    return "coat";
+}

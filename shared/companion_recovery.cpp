@@ -25,7 +25,7 @@ std::string Companion::selfTest() {
     if (rest.kind != GameShield::Destination::Rest || rest.index != 1) return "ERROR: dual display should rest\n";
     if (normal.kind != GameShield::Destination::Normal) return "ERROR: idle desktop should be normal\n";
     for (int w : {108, 144, 180, 216}) {
-        double h = panelHeight(w);
+        double h = panelHeight(w, pack.manifest.frameWidth, pack.manifest.frameHeight);
         Rect box{100, 200, 800, 500};
         double originY = box.maxY() - h * pack.manifest.seatYFrac;
         double seatY = originY + h * pack.manifest.seatYFrac;
