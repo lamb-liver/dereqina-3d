@@ -99,6 +99,9 @@ struct LinuxApp {
     int hoverIndex = -1;
     int hoverPressed = -1;
     std::string hintText;
+    double hintUntil = 0;
+    int hintWidth = 240;
+    bool talking = false;
     bool hintBattery = false;
     double hintFrac = 1;
     guint tickId = 0, scanId = 0;
@@ -248,14 +251,38 @@ struct LinuxHost : Host {
         if (hoverPass && app->hover) gtk_widget_hide(app->hover);
     }
     void requestRedraw() override { if (app->panel) gtk_widget_queue_draw(app->panel); }
-    void showHint(const std::string& text, const std::string&, double, bool battery, double frac) override {
+    double doubleClickInterval() const override {
+        int ms = 350;
+        g_object_get(gtk_settings_get_default(), "gtk-double-click-time", &ms, nullptr);
+        return ms / 1000.0;
+    }
+    bool showDialogue(const std::string& text, bool notice, bool battery) override {
+        if (!app->hint || !gtk_widget_get_visible(app->panel) || (!notice && mono() < app->hintUntil)) return false;
+        showHint(text, "dialogue", notice ? 6 : 3.2, battery, 1);
+        return app->talking;
+    }
+    void showHint(const std::string& text, const std::string& glyph, double seconds, bool battery, double frac) override {
+        if (!app->hint) return;
+        PangoLayout* layout = gtk_widget_create_pango_layout(app->hint, text.c_str());
+        int pixels = 0;
+        pango_layout_get_pixel_size(layout, &pixels, nullptr);
+        g_object_unref(layout);
+        int width = std::max(100, pixels + (battery ? 44 : 26));
+        app->talking = glyph == "dialogue";
+        if (app->talking) {
+            auto box = Rules::bubble(app->pet.position, app->pet.screen.visible, width, 30);
+            if (!box) { app->talking = false; return; }
+            gtk_window_move(GTK_WINDOW(app->hint), int(box->x), int(app->rootH - box->maxY()));
+        }
+        app->hintUntil = mono() + seconds;
+        app->hintWidth = width;
+        gtk_window_resize(GTK_WINDOW(app->hint), width, 30);
         app->hintText = text;
         app->hintBattery = battery;
         app->hintFrac = frac;
-        if (app->hint) {
-            gtk_widget_show(app->hint);
-            gtk_widget_queue_draw(app->hint);
-        }
+        gtk_widget_show(app->hint);
+        shapePass(app->hint, true);
+        gtk_widget_queue_draw(app->hint);
     }
     void announcePass(bool passing) override {
         std::string how = "系統匣選單恢復";
@@ -428,8 +455,11 @@ static void placeChrome(LinuxApp* app) {
     if (hy < 2) { hx = px + pw + 8; hy = py + ph / 2; }
     if (hx + Product::kHoverBarWidth > int(app->rootH) + 4000) hx = px - Product::kHoverBarWidth - 8;
     gtk_window_move(GTK_WINDOW(app->hover), hx, hy);
-    if (app->hint && gtk_widget_get_visible(app->hint))
-        gtk_window_move(GTK_WINDOW(app->hint), px + pw / 2 - 120, std::max(2, hy - 34));
+    if (app->hint && !app->talking && gtk_widget_get_visible(app->hint)) {
+        const auto& area = app->pet.screen.visible;
+        int x = int(clampd(px + (pw - app->hintWidth) / 2, area.minX(), area.maxX() - app->hintWidth));
+        gtk_window_move(GTK_WINDOW(app->hint), x, std::max(2, hy - 34));
+    }
 }
 
 void LinuxHost::syncChrome() {
@@ -481,6 +511,15 @@ void LinuxHost::syncChrome() {
 static gboolean onTick(gpointer data) {
     auto* app = static_cast<LinuxApp*>(data);
     app->pet.tick();
+    if (app->hint && gtk_widget_get_visible(app->hint)) {
+        if (mono() >= app->hintUntil) gtk_widget_hide(app->hint);
+        else if (app->talking) {
+            auto box = Rules::bubble(app->pet.position, app->pet.screen.visible, app->hintWidth, 30);
+            if (box && !app->pet.refuge && app->pet.interactive())
+                gtk_window_move(GTK_WINDOW(app->hint), int(box->x), int(app->rootH - box->maxY()));
+            else gtk_widget_hide(app->hint);
+        }
+    }
     if (app->quitAfter > 0 && mono() - app->start >= app->quitAfter) gtk_main_quit();
     return TRUE;
 }

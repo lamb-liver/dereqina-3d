@@ -88,6 +88,8 @@ struct WinHost : Host {
     void setPassThrough(bool pass) override;
     void requestRedraw() override;
     void showHint(const std::string& text, const std::string& glyph, double seconds, bool battery, double frac) override;
+    double doubleClickInterval() const override { return GetDoubleClickTime() / 1000.0; }
+    bool showDialogue(const std::string& text, bool notice, bool battery) override;
     void announcePass(bool passing) override;
     void syncChrome() override;
     std::string configDir() override;
@@ -122,7 +124,7 @@ struct WinApp {
     bool pass = false;
     std::string hintText;
     double hintUntil = 0;
-    bool hintCheck = false;
+    bool hintCheck = false, talking = false;
     UINT trayMsg = WM_APP + 1;
     double quitAfter = 0, start = 0;
     HANDLE recoverEvent = nullptr;
@@ -407,9 +409,13 @@ static void paintHintText(Canvas& c, HFONT font, const std::wstring& text, int l
     DeleteObject(dib);
 }
 
-void WinHost::showHint(const std::string& text, const std::string&, double seconds, bool battery, double frac) {
-    app->hintText = text;
-    app->hintUntil = mono() + hintDurationSec(seconds);
+bool WinHost::showDialogue(const std::string& text, bool notice, bool battery) {
+    if (!app->hint || !IsWindowVisible(app->panel) || (!notice && mono() < app->hintUntil)) return false;
+    showHint(text, "dialogue", notice ? 6 : 3.2, battery, 1);
+    return app->talking;
+}
+
+void WinHost::showHint(const std::string& text, const std::string& glyph, double seconds, bool battery, double frac) {
     if (!app->hint) return;
     std::wstring ws = W(text);
     int left = battery ? 30 : 12;
@@ -430,7 +436,17 @@ void WinHost::showHint(const std::string& text, const std::string&, double secon
     if (font) DeleteObject(font);
     RECT r{};
     GetWindowRect(app->panel, &r);
-    present(app, app->hint, c, r.left + (r.right - r.left) / 2 - c.w / 2, std::max(0, int(r.top) - 68));
+    int x = r.left + (r.right - r.left) / 2 - c.w / 2, y = std::max(0, int(r.top) - 68);
+    app->talking = glyph == "dialogue";
+    if (app->talking) {
+        auto box = Rules::bubble(app->pet.position, app->pet.screen.visible, c.w, c.h);
+        if (!box) { app->talking = false; return; }
+        x = int(box->x);
+        y = desktopYDown(GetSystemMetrics(SM_YVIRTUALSCREEN), GetSystemMetrics(SM_CYVIRTUALSCREEN), box->maxY());
+    }
+    app->hintText = text;
+    app->hintUntil = mono() + hintDurationSec(seconds);
+    present(app, app->hint, c, x, y);
     ShowWindow(app->hint, SW_SHOWNOACTIVATE);
     if (app->hintCheck)
         std::fprintf(stderr, "hint textpx=%d w=%d sec=%.1f\n", hintTextPx, c.w, seconds);
@@ -1064,7 +1080,10 @@ static LRESULT CALLBACK panelProc(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp) {
     case WM_LBUTTONDBLCLK: {
         POINT p; GetCursorPos(&p);
         int virtH = GetSystemMetrics(SM_CYVIRTUALSCREEN), virtY = GetSystemMetrics(SM_YVIRTUALSCREEN);
-        app->pet.release(2, {double(p.x), desktopYUp(virtY, virtH, p.y)});
+        // Windows sends DBLCLK in place of the second button-down.
+        Pt point{double(p.x), desktopYUp(virtY, virtH, p.y)};
+        app->pet.grab(point);
+        app->pet.release(2, point);
         return 0;
     }
     case WM_RBUTTONUP: showMenu(hwnd); return 0;
@@ -1152,6 +1171,20 @@ static LRESULT CALLBACK trayProc(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp) {
         if (gApp->quitAfter > 0 && lastTick > 0) tickMs.push_back((now - lastTick) * 1000.0);
         lastTick = now;
         gApp->pet.tick();
+        if (gApp->talking && IsWindowVisible(gApp->hint)) {
+            auto& surface = gApp->hintSurf;
+            auto box = Rules::bubble(gApp->pet.position, gApp->pet.screen.visible, surface.w, surface.h);
+            if (!box || !gApp->pet.interactive() || gApp->pet.refuge) ShowWindow(gApp->hint, SW_HIDE);
+            else {
+                int x = int(box->x);
+                int y = desktopYDown(GetSystemMetrics(SM_YVIRTUALSCREEN), GetSystemMetrics(SM_CYVIRTUALSCREEN), box->maxY());
+                if (x != surface.x || y != surface.y) {
+                    SetWindowPos(gApp->hint, nullptr, x, y, 0, 0, SWP_NOSIZE | SWP_NOZORDER | SWP_NOACTIVATE);
+                    surface.x = x;
+                    surface.y = y;
+                }
+            }
+        }
         if (gApp->hint && gApp->hintUntil > 0 && now >= gApp->hintUntil) {
             ShowWindow(gApp->hint, SW_HIDE);
             if (gApp->hintCheck) std::fprintf(stderr, "hint hidden\n");

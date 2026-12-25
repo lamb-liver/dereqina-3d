@@ -47,6 +47,8 @@ void Companion::tap(int count) {
     case PetTouch::Shoulder: respond("✦"); break;
     case PetTouch::Coat: respond("♪"); break;
     }
+    seatedTap = seat.has_value();
+    singleTapUntil = now + host->doubleClickInterval();
     if (seat) {
         standAt = std::max(standAt, now + 6);
         if (state == PetState::Perched && canClick() && pack.hasPoses) {
@@ -60,7 +62,6 @@ void Companion::tap(int count) {
         pack.prefetch("look");
     }
     pendingClicks = 1;
-    singleTapUntil = now + 0.35;
 }
 
 void Companion::trigger(const std::string& clipID) {
@@ -127,6 +128,7 @@ void Companion::drag(Pt p) {
     if (!dragged && !Polish::dragExceeded(p.x - grabStart.x, p.y - grabStart.y)) return;
     double now = host->uptime();
     if (!dragged) {
+        speak("lift");
         pack.prefetch("rise");
         if (pack.hasPoses && canClick() && !lowPower() && !motionReduced()) pack.prefetch("wind");
         bool fromSeat = seat.has_value() || (shown && (shown->spec.id == "perch" || shown->spec.id == "swing" ||
@@ -243,6 +245,7 @@ void Companion::release(int clicks, Pt p) {
     }
     if (dragged) {
         dragged = false;
+        speak("drop");
         Vec impulse = dragMotion.release(now);
         dropToFloor(now, DropCause::Release, impulse.dy, impulse.dx);
         return;

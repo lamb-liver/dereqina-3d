@@ -515,6 +515,11 @@ int main(int argc, char** argv) {
         void setPassThrough(bool) override {}
         void requestRedraw() override {}
         void showHint(const std::string&, const std::string&, double, bool, double) override {}
+        std::vector<std::string> lines;
+        bool showDialogue(const std::string& line, bool, bool) override {
+            lines.push_back(line);
+            return true;
+        }
         void announcePass(bool) override {}
         void syncChrome() override {}
         std::string configDir() override { return "/tmp"; }
@@ -538,6 +543,53 @@ int main(int argc, char** argv) {
             done(false, {}, "offline");
         }
     };
+
+    {
+        Rules::Dialogue lines;
+        for (int i = 0; i < 12; ++i) {
+            double now = i * 6;
+            auto line = lines.candidate("head", 12, now, i);
+            if (line.empty() || lines.memory.recent(line)) return fail("dialogue rotation");
+            lines.shown(line, now);
+            if (!lines.candidate("lift", 12, now + 5.99, 0).empty()) return fail("global dialogue cooldown");
+        }
+        if (lines.candidate("general", 23, 72, 0) != "夜深了，別太累。" ||
+            lines.candidate("leftShoe", 12, 72, 0) == lines.candidate("rightShoe", 12, 72, 0))
+            return fail("dialogue filters");
+        Rect area{-1080, -400, 1080, 1920};
+        for (int width : {108, 144, 180, 216}) {
+            for (double x : {area.x, area.maxX() - width}) {
+                Rect body{x, area.maxY() - 234, double(width), 234};
+                auto box = Rules::bubble(body, area, 215, 32);
+                if (!box || !area.contains(*box) || body.intersects(*box)) return fail("dialogue edge");
+            }
+        }
+        Companion talk;
+        StubHost host;
+        if (!talk.loadPack(pack, extras)) return fail("dialogue pack");
+        talk.host = &host;
+        talk.start(host.now);
+        Pt point{talk.position.midX(), talk.position.midY()};
+        talk.grab(point);
+        talk.release(1, point);
+        host.now += 0.2;
+        talk.tick();
+        if (!host.lines.empty()) return fail("early tap speech");
+        talk.grab(point);
+        talk.release(2, point);
+        host.now += 0.5;
+        talk.tick();
+        if (!host.lines.empty()) return fail("double click spoke");
+        talk.grab(point);
+        talk.release(1, point);
+        host.now += 0.4;
+        talk.tick();
+        if (host.lines.size() != 1) return fail("single click speech");
+        talk.grab(point);
+        talk.drag({point.x + 40, point.y + 150});
+        talk.release(1, {point.x + 40, point.y + 150});
+        if (host.lines.size() != 1) return fail("rapid drag speech");
+    }
 
     {
         Companion turn;

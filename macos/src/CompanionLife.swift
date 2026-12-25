@@ -11,6 +11,7 @@ extension Companion3D {
             let dayKey = String(format: "%04d-%02d-%02d", comps.year ?? 0, comps.month ?? 0, comps.day ?? 0)
             if PetRuntime.defaults.string(forKey: "pet.lastMorningGreetDay") != dayKey {
                 PetRuntime.defaults.set(dayKey, forKey: "pet.lastMorningGreetDay")
+                speak("morning")
                 life.remember("greeting")
                 return "greeting"
             }

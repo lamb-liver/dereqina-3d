@@ -217,3 +217,53 @@ func checkGestureArbitration() {
     print("PASS arbitration, power, suppression, body, four head limits, interrupted fall and focus loss")
 }
 checkGestureArbitration()
+
+func checkDialogue() throws {
+    let file = PetRuntime.resources!.appendingPathComponent("dialogue.inc")
+    var dialogue = Dialogue(source: try String(contentsOf: file, encoding: .utf8))
+    var recent: [String] = []
+    for i in 0..<12 {
+        let now = Double(i * 6)
+        guard let text = dialogue.candidate("head", hour: 12, now: now) else { fatalError("head replies") }
+        check(!recent.suffix(3).contains(text), "exclude recent lines")
+        dialogue.shown(text, now: now)
+        recent.append(text)
+        check(dialogue.candidate("lift", hour: 12, now: now + 5.99) == nil, "cross-event cooldown")
+    }
+    check(dialogue.candidate("general", hour: 23, now: 72) == "夜深了，別太累。", "night line")
+    for width: CGFloat in [108,144,180,216] {
+        for x in [area.minX,area.maxX-width] {
+            let pet = CGRect(x:x,y:area.maxY-234,width:width,height:234)
+            let size = CGSize(width:210,height:30)
+            let origin = Dialogue.origin(pet:pet,size:size,area:area,toolbar:nil)!
+            let box = CGRect(origin:origin,size:size)
+            check(area.contains(box) && !box.intersects(pet), "screen edge, clear of stretch")
+            check(Dialogue.origin(pet:pet,size:size,area:area,toolbar:box) == nil, "no space")
+        }
+    }
+    let oldClock = PetRuntime.uptime
+    var clock = oldClock()
+    PetRuntime.uptime = { clock }
+    defer { PetRuntime.uptime = oldClock; p.hideHoverChrome(); p.panel.orderOut(nil) }
+    resetPose()
+    p.setupDiscoverabilityChrome()
+    p.panel.alphaValue = 0
+    p.panel.orderFrontRegardless()
+    p.tap(1, zone:.head)
+    check(p.hintPanel?.isVisible == false, "tap waits for double click")
+    p.confirmTap()
+    check(p.hintPanel?.isVisible == true && p.hintPanel?.ignoresMouseEvents == true, "speech is passive")
+    check(!p.hintPanel!.frame.intersects(p.panel.frame), "head stays visible")
+    let first = p.hintView!.text
+    p.speak("lift")
+    check(p.hintView?.text == first, "no rapid second bubble")
+    p.speak("water", notice:"記得補充水分")
+    check(p.hintView?.text == "記得補充水分", "reminder survives cooldown")
+    clock += 6
+    p.speak("full", notice:"電量已回滿", full:true)
+    check(p.hintView!.text.hasPrefix("電量已回滿 · ") && p.hintView!.batteryFraction == 1, "combined full notice")
+    p.hideHoverChrome()
+    check(!p.hintPanel!.isVisible, "no orphan bubble")
+    print("PASS speech, recent lines, clock, size, edges, touch and reminder priority")
+}
+try checkDialogue()

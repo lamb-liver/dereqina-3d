@@ -2,6 +2,9 @@
 #include "physics.hpp"
 #include <algorithm>
 #include <string>
+#include <sstream>
+#include <vector>
+#include <limits>
 
 // Canonical companion rules for Linux/Windows. macOS mirrors the same numbers
 // in macos/src/Rules.swift. Platforms only pass coordinates and, later, draw bubbles.
@@ -46,7 +49,7 @@ inline const char* zoneName(PetTouch zone) {
     return "coat";
 }
 
-// 0.9 dialogue will call this. 0.8.4 only locks the rule: wait, and do not
+// Wait between lines and do not
 // repeat any of the last three lines. pet.contacts.v1 is not consulted.
 struct LineMemory {
     std::string last, prev, older;
@@ -65,5 +68,49 @@ struct LineMemory {
         cooldown = kLineCooldown;
     }
 };
+
+struct Dialogue {
+    LineMemory memory;
+    double lastShown = -std::numeric_limits<double>::infinity();
+
+    std::string candidate(const std::string& event, int hour, double now, unsigned pick) const {
+        if (now - lastShown < kLineCooldown) return {};
+        static const char* periods[] = {"night", "morning", "day", "evening"};
+        const char* period = periods[static_cast<int>(dayPart(hour))];
+        static const char source[] =
+#include "../macos/dialogue.inc"
+        ;
+        std::istringstream input(source);
+        std::vector<std::string> direct, shoes, general;
+        for (std::string row; std::getline(input, row); ) {
+            auto a = row.find('|');
+            if (a == std::string::npos) continue;
+            auto b = row.find('|', a + 1);
+            if (b == std::string::npos) continue;
+            auto part = row.substr(a + 1, b - a - 1);
+            if (part != "*" && part != period) continue;
+            auto group = row.substr(0, a), line = row.substr(b + 1);
+            if (line.empty() || memory.recent(line)) continue;
+            if (group == event) direct.push_back(line);
+            else if (group == "shoe" && (event == "leftShoe" || event == "rightShoe")) shoes.push_back(line);
+            else if (group == "general") general.push_back(line);
+        }
+        const auto& choices = !direct.empty() ? direct : !shoes.empty() ? shoes : general;
+        return choices.empty() ? std::string() : choices[pick % choices.size()];
+    }
+    void shown(const std::string& line, double now) {
+        memory.remember(line);
+        lastShown = now;
+    }
+};
+
+// Desktop coordinates use a bottom-left origin, including negative monitor offsets.
+inline std::optional<Rect> bubble(Rect pet, Rect area, double width, double height) {
+    for (double x : {pet.maxX() + 6, pet.minX() - width - 6}) {
+        Rect box{x, std::min(area.maxY() - height - 2, pet.y + pet.h * 0.74), width, height};
+        if (area.contains(box)) return box;
+    }
+    return std::nullopt;
+}
 
 }  // namespace Rules

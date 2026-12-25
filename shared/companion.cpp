@@ -1153,8 +1153,10 @@ void Companion::tick() {
     if (singleTapUntil > 0 && now >= singleTapUntil) {
         singleTapUntil = 0;
         anticipation.reset();
-        if (interactive() && !seat && !held && !passThrough() && !menuOpen && !dragged)
-            trigger(canClick() && pack.hasPoses ? touchReply(grabbedZone) : "greeting");
+        if (interactive() && seatedTap == seat.has_value() && !held && !passThrough() && !menuOpen && !dragged) {
+            if (canClick()) speak(Rules::zoneName(grabbedZone));
+            if (!seat) trigger(canClick() && pack.hasPoses ? touchReply(grabbedZone) : "greeting");
+        }
     }
     if (hoyolabLinked) {
         refreshHoYoLAB(false);
@@ -1165,7 +1167,7 @@ void Companion::tick() {
             if (!full) energyAnnouncedFull = false;
             else if (Polish::mayAnnounceFull(*energy, host->unixNow(), energyFreshness(), energyAnnouncedFull) && interactive() && !refuge) {
                 energyAnnouncedFull = true;
-                host->showHint("絕區零電量已回滿（240/240） · " + energyFreshnessLine(), "battery", 6, true, 1);
+                speak("full", "絕區零電量已回滿（240/240） · " + energyFreshnessLine(), true);
             }
         }
     }
@@ -1210,6 +1212,7 @@ void Companion::tick() {
                 if (canClick() && pack.hasPoses && social.contacts >= 3 && (*response == "look" || (social.contacts == 8 && *response == "drowsy")))
                     reply = "nuzzle";
                 previousLife = reply;
+                speak("pat");
                 trigger(reply);
                 respond(reply == "drowsy" ? "zZ" : reply == "tuck" ? "✦" : "♥");
                 return;
@@ -1223,7 +1226,10 @@ void Companion::tick() {
     case PetState::Landing: advanceDrop(area, now); break;
     case PetState::SitDown:
         if (!trackSeat(now)) return;
-        if (finished) enterState(PetState::Perched, "perch", now);
+        if (finished) {
+            enterState(PetState::Perched, "perch", now);
+            speak("perch");
+        }
         break;
     case PetState::Perched:
         if (!trackSeat(now)) return;
@@ -1398,6 +1404,7 @@ bool Companion::handlePetting(Pt cursor, double now) {
     life.noteInteraction();
     previousLife = *reply;
     life.remember(*reply);
+    speak("pat");
     trigger(*reply);
     respond(*reply == "nuzzle" ? "♥" : "♪");
     return true;

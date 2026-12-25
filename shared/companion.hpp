@@ -36,6 +36,8 @@ struct Host {
     virtual void hideChrome() {}
     virtual void requestRedraw() = 0;
     virtual void showHint(const std::string& text, const std::string& glyph, double seconds, bool battery, double frac) = 0;
+    virtual bool showDialogue(const std::string& text, bool notice, bool battery) = 0;
+    virtual double doubleClickInterval() const { return 0.35; }
     virtual void announcePass(bool passing) = 0;
     virtual void syncChrome() = 0;
     virtual std::string configDir() = 0;
@@ -111,7 +113,9 @@ struct Companion {
     HeadStroke strokes;
     PetTouch grabbedZone = PetTouch::Coat;
     std::optional<std::pair<std::string, double>> anticipation;
+    Rules::Dialogue dialogue;
     double singleTapUntil = 0;
+    bool seatedTap = false;
     int pendingClicks = 0;
     std::string previousLife;
     bool emotesEnabled = true, lifeEnabled = true, strokesEnabled = true, responsive = true, exploreEnabled = true;
@@ -292,6 +296,7 @@ private:
     ScreenInfo* screenFor(Pt p, std::vector<ScreenInfo>& screens);
     SpriteXform spriteXform() const;
     int localHour() const;
+    void speak(const std::string& event, const std::string& notice = {}, bool full = false);
     bool handlePetting(Pt cursor, double now);
     bool handleWelcome(Pt cursor, double now, double dt);
     bool titlebarBlocksHit(Pt cursor) const;

@@ -194,6 +194,7 @@ final class Companion3D: NSObject, NSApplicationDelegate {
 
     private func deliverReminder(_ reminder: LocalReminder, now: Double, text: String) {
         reminderBanner = (text, now + 60)
+        speak(reminder.kind.rawValue, notice: text)
         if emotesEnabled {
             view.emote = EmoteParticle(
                 text: reminder.kind.glyph,
@@ -839,6 +840,40 @@ final class Companion3D: NSObject, NSApplicationDelegate {
     var hintPanel: NSPanel?
     var hintView: PetHintView?
     var hintHideAt: Double = 0
+    private var talking = false
+    private var hoverEnergyHint = false
+    private lazy var dialogue: Dialogue = {
+        let file = PetRuntime.resources?.appendingPathComponent("dialogue.inc")
+        return Dialogue(source: file.flatMap { try? String(contentsOf: $0, encoding: .utf8) } ?? "")
+    }()
+
+    private func speechOrigin(_ size: CGSize) -> CGPoint? {
+        guard let panel, let area = screen?.visibleFrame else { return nil }
+        return Dialogue.origin(pet: panel.frame, size: size, area: area,
+                               toolbar: hoverPanel?.isVisible == true ? hoverPanel?.frame : nil)
+    }
+
+    func speak(_ event: String, notice: String? = nil, full: Bool = false) {
+        guard status.interactive, panel?.isVisible == true, hintPanel != nil, hintView != nil,
+              refuge == nil, !screensAsleep else { return }
+        let now = PetRuntime.uptime()
+        let hour = PetRuntime.calendar().component(.hour, from: PetRuntime.now())
+        if !quiet && !passThrough && !menuOpen && (notice != nil || hoverEnergyHint || now >= hintHideAt),
+           let line = dialogue.candidate(event, hour: hour, now: now) {
+            let text = notice.map { $0 + " · " + line } ?? line
+            let size = CGSize(width: PetHintView.width(for: text), height: 30)
+            if speechOrigin(size) != nil {
+                showHint(text, glyph: full ? .battery : .heart, seconds: notice == nil ? 3.2 : 6,
+                         accent: full ? PetIcons.lime : .systemPink, batteryFraction: full ? 1 : nil, speech: true)
+                dialogue.shown(line, now: now)
+                return
+            }
+        }
+        // Functional notices are never subject to dialogue cooldown.
+        if let notice {
+            showHint(notice, glyph: full ? .battery : .info, seconds: 6, batteryFraction: full ? 1 : nil)
+        }
+    }
     var hoverChromeEnabled = true
     var batteryPillEnabled = PetRuntime.defaults.object(forKey: "pet.hoyolab.hoverPill") as? Bool ?? true
     private var lastStatusIconKey = ""
@@ -952,13 +987,17 @@ final class Companion3D: NSObject, NSApplicationDelegate {
         if alert.runModal() == .alertSecondButtonReturn { replayIntroHint() }
     }
 
-    func updateHoverChrome(cursor: CGPoint, now: Double) {
-        guard let hp = hoverPanel, let hoverBar, let panel else { return }
+    private func updateHint(now: Double) {
         if hintHideAt > 0 && now >= hintHideAt {
             hintHideAt = 0
+            talking = false
             fade(hintPanel, to: 0, animated: true, orderOutAtEnd: true)
-        }
-        if let hintPanel, hintPanel.isVisible { positionHint() }
+        } else if hintHideAt > 0, hintPanel?.isVisible == true { positionHint() }
+    }
+
+    func updateHoverChrome(cursor: CGPoint, now: Double) {
+        guard let hp = hoverPanel, let hoverBar, let panel else { return }
+        updateHint(now: now)
         let overlay = Safety.resolveOverlay(manualPass: lockClickThrough, timedPass: temporaryUntil != nil, rulePass: ruleQuiet,
                                             hidden: !status.interactive || !panel.isVisible, hoverEnabled: hoverChromeEnabled,
                                             interactive: status.interactive, held: held != nil, menuOpen: menuOpen)
@@ -982,13 +1021,14 @@ final class Companion3D: NSObject, NSApplicationDelegate {
         let show = hoverBar.updateHover(sample)
         if !near {
             lastBatteryPillAt = 0
-        } else if batteryPillEnabled && energy.linked && !passThrough && now - lastBatteryPillAt > 8,
+        } else if now >= hintHideAt && batteryPillEnabled && energy.linked && !passThrough && now - lastBatteryPillAt > 8,
                   hintPanel?.isVisible != true || hintView?.batteryFraction == nil, let snapshot = energy.snapshot {
             lastBatteryPillAt = now
             let date = Date()
             let live = snapshot.live(at: date)
             showHint(energy.statusLine(at: date, compact: true), glyph: .battery, seconds: 4,
                      batteryFraction: CGFloat(live.current) / CGFloat(max(1, live.max)))
+            hoverEnergyHint = true
         }
         if show {
             if !hp.isVisible || hp.ignoresMouseEvents { setHoverBar(visible: true) }
@@ -1000,6 +1040,7 @@ final class Companion3D: NSObject, NSApplicationDelegate {
     }
 
     func hideHoverChrome() {
+        talking = false
         setHoverBar(visible: false, animated: false)
         fade(hintPanel, to: 0, animated: false, orderOutAtEnd: true)
         hintHideAt = 0
@@ -1024,6 +1065,16 @@ final class Companion3D: NSObject, NSApplicationDelegate {
     private func positionHint() {
         guard let tp = hintPanel, let panel else { return }
         let size = tp.frame.size
+        if talking {
+            if let origin = speechOrigin(size), refuge == nil, status.interactive {
+                if tp.frame.origin != origin { tp.setFrameOrigin(origin) }
+            } else {
+                tp.orderOut(nil)
+                hintHideAt = 0
+                talking = false
+            }
+            return
+        }
         let area = (screen ?? PetRuntime.screens().first)?.visibleFrame ?? panel.frame
         var y = panel.frame.maxY - size.height * 0.1
         if hoverPanel?.isVisible == true { y = panel.frame.maxY + PetHoverBarView.barSize.height * 0.9 }
@@ -1032,8 +1083,10 @@ final class Companion3D: NSObject, NSApplicationDelegate {
         tp.setFrameOrigin(NSPoint(x: x, y: min(y, area.maxY - size.height - 2)))
     }
 
-    func showHint(_ text: String, glyph: PetGlyph, seconds: Double, accent: NSColor = PetIcons.lime, batteryFraction: CGFloat? = nil) {
+    func showHint(_ text: String, glyph: PetGlyph, seconds: Double, accent: NSColor = PetIcons.lime, batteryFraction: CGFloat? = nil, speech: Bool = false) {
         guard status.interactive, let tp = hintPanel, let hintView, panel?.isVisible == true else { return }
+        talking = speech
+        hoverEnergyHint = false
         hintView.text = text
         hintView.glyph = glyph
         hintView.accent = accent
@@ -1154,7 +1207,7 @@ final class Companion3D: NSObject, NSApplicationDelegate {
         if emotesEnabled {
             view.emote = EmoteParticle(text: "⚡️", color: PetIcons.lime, duration: 3.2, startXFrac: 0.78, startYFrac: 0.62, driftX: 4)
         }
-        showHint("絕區零電量已回滿（\(maximum)/\(maximum)）", glyph: .battery, seconds: 6, batteryFraction: 1)
+        speak("full", notice: "絕區零電量已回滿（\(maximum)/\(maximum)）", full: true)
         if state == .idle && seat == nil && !quiet && !passThrough && !reduceMotionEnabled {
             facingLeft = false
             enterState(.action, clip: "greeting", now: PetRuntime.uptime(), autonomous:true)
@@ -1179,6 +1232,7 @@ final class Companion3D: NSObject, NSApplicationDelegate {
     private func clearEnergyHint() {
         lastBatteryPillAt = 0
         if hintView?.glyph == .battery {
+            talking = false
             hintPanel?.orderOut(nil)
             hintView?.batteryFraction = nil
             hintHideAt = 0
@@ -1990,7 +2044,10 @@ final class Companion3D: NSObject, NSApplicationDelegate {
         guard let zone = pendingTap else { return }
         cancelTap()
         guard status.interactive, held == nil, !passThrough, !menuOpen else { return }
-        if canRespond { social.contact(PetRuntime.uptime()) }
+        if canRespond {
+            social.contact(PetRuntime.uptime())
+            speak(zone.rawValue)
+        }
         if seat != nil {
             if state == .perched && canRespond && pack.hasPoses { seatedReply(zone) }
         } else {
@@ -2048,6 +2105,7 @@ final class Companion3D: NSObject, NSApplicationDelegate {
             }
             cancelTap()
             interaction.interrupt()
+            speak("lift")
             // Abandon support and landing physics without changing the visible grab pose.
             drop = nil
             hop = nil
@@ -2161,6 +2219,7 @@ final class Companion3D: NSObject, NSApplicationDelegate {
         }
         if dragged {
             dragged = false
+            speak("drop")
             let impulse = dragMotion.release(at:now)
             dropToFloor(now:now,cause:.release,downward:impulse.dy,horizontal:impulse.dx)
             saveRecent(at:drop.map { $0.horizontal(at:$0.contactTime) })
@@ -2639,9 +2698,11 @@ final class Companion3D: NSObject, NSApplicationDelegate {
         let reply: String
         switch result {
         case .head(let response):
+            speak("pat")
             reply = pack.hasPoses && social.contacts >= 3 &&
                 (response == "look" || (social.contacts == 8 && response == "drowsy")) ? "nuzzle" : response
         case .body(let response):
+            speak("coat")
             reply = response
             _ = inactivity.observe(now:now, userMoved:true)
             life.noteInteraction()
@@ -2734,6 +2795,7 @@ final class Companion3D: NSObject, NSApplicationDelegate {
             }
         }
 
+        if menuOpen || held != nil { updateHint(now: now) }
         if menuOpen { curiosity.reset(1); setHoverBar(visible: false); return }
         if elapsed > 0.5 { resetSeatObservation(); curiosity.reset(1) }
         if held != nil && !interaction.wonStroke {
@@ -2907,7 +2969,10 @@ final class Companion3D: NSObject, NSApplicationDelegate {
 
         case .sitDown:
             if !trackSeat(now: now) { return }
-            if finished { enterState(.perched, clip: "perch", now: now) }
+            if finished {
+                enterState(.perched, clip: "perch", now: now)
+                speak("perch")
+            }
 
         case .perched:
             if !trackSeat(now: now) { return }

@@ -22,6 +22,21 @@ int Companion::localHour() const {
     return tm.tm_hour;
 }
 
+void Companion::speak(const std::string& event, const std::string& notice, bool full) {
+    if (!host || !interactive() || refuge) return;
+    const double now = host->uptime();
+    if (!quiet() && !passThrough() && !menuOpen) {
+        // Dialogue must not consume the motion scheduler's random sequence.
+        static thread_local std::mt19937 choices{std::random_device{}()};
+        auto line = dialogue.candidate(event, localHour(), now, choices());
+        if (!line.empty() && host->showDialogue(notice.empty() ? line : notice + " · " + line, !notice.empty(), full)) {
+            dialogue.shown(line, now);
+            return;
+        }
+    }
+    if (!notice.empty()) host->showHint(notice, full ? "battery" : "info", 6, full, 1);
+}
+
 std::string Companion::nextLifeAction() {
     int hour = localHour();
     if (Rules::morningHour(hour)) {
@@ -36,6 +51,7 @@ std::string Companion::nextLifeAction() {
         std::snprintf(day, sizeof day, "%04d-%02d-%02d", tm.tm_year + 1900, tm.tm_mon + 1, tm.tm_mday);
         if (lastMorning != day) {
             lastMorning = day;
+            speak("morning");
             savePrefs();
             previousLife = "greeting";
             life.remember("greeting");
@@ -90,7 +106,7 @@ void Companion::checkReminders(double now) {
     }
     if (state == PetState::Idle && !seat && canClick())
         enterState(PetState::Action, kind == "zzzBattery" ? "greeting" : "look", now);
-    host->showHint(reminderBanner, kind == "zzzBattery" ? "battery" : "info", 6, kind == "zzzBattery", 1);
+    speak(kind, reminderBanner, kind == "zzzBattery");
     reminderDue = false;
 }
 

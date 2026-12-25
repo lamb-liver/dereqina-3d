@@ -92,7 +92,7 @@ struct PettingDetector {
     }
 }
 
-enum PetTouch {
+enum PetTouch: String {
     case head, shoulder, coat, leftShoe, rightShoe
     static func zone(x:CGFloat,y:CGFloat,seated:Bool, zones: HitZones = HitZones()) -> Self {
         if y >= (seated ? zones.seatHeadY : zones.standHeadY) { return .head }

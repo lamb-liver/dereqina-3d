@@ -14,13 +14,13 @@ cp src/Info-pet.plist "$plist"
 if git ls-files --error-unmatch -- src/Info-pet.plist >/dev/null 2>&1 &&
    revision=$(git rev-parse --verify HEAD 2>/dev/null); then
   plutil -insert DereqinaSourceRevision -string "$revision" "$plist"
-  inputs=(build.sh src NOTICE.txt Extras pack)
+  inputs=(build.sh src NOTICE.txt dialogue.inc Extras pack)
   if ! git diff --quiet HEAD -- "${inputs[@]}" ||
      [[ -n "$(git ls-files --others --exclude-standard -- "${inputs[@]}")" ]]; then
     plutil -insert DereqinaSourceModified -bool YES "$plist"
   fi
 fi
-cp NOTICE.txt "$app/Contents/Resources/"
+cp NOTICE.txt dialogue.inc "$app/Contents/Resources/"
 ditto Extras "$app/Contents/Resources/Extras"
 ditto pack "$app/Contents/Resources/pack"
 # Only remove Finder metadata in staging, before signing.
@@ -29,7 +29,7 @@ swiftc -O -target arm64-apple-macos13.0 src/*.swift -o "$app/Contents/MacOS/Dere
 codesign --force --sign - "$app"
 codesign --verify --strict "$app"
 if [[ -e "$dest" ]]; then
-  [[ ! -L "$dest" && "$(/usr/libexec/PlistBuddy -c 'Print CFBundleShortVersionString' "$dest/Contents/Info.plist")" == "0.8.9" && "$(/usr/libexec/PlistBuddy -c 'Print CFBundleIdentifier' "$dest/Contents/Info.plist")" == "local.dereqina.pet3d.companion" ]] || { echo "保留既有其他版本，建置停止" >&2; exit 1; }
+  [[ ! -L "$dest" && "$(/usr/libexec/PlistBuddy -c 'Print CFBundleShortVersionString' "$dest/Contents/Info.plist")" == "0.9.0" && "$(/usr/libexec/PlistBuddy -c 'Print CFBundleIdentifier' "$dest/Contents/Info.plist")" == "local.dereqina.pet3d.companion" ]] || { echo "保留既有其他版本，建置停止" >&2; exit 1; }
   mv "$dest" "$stage/previous.app"
 fi
 mv "$app" "$dest"
