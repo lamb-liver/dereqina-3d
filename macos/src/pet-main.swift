@@ -2757,7 +2757,7 @@ final class Companion3D: NSObject, NSApplicationDelegate {
             let clearance = max(0, position.y - floorOrigin(in: area))
             let pose = contactShadowPose(clearance: Double(clearance), panelH: Double(panel.frame.height),
                                          motion: walkSpeed, squashY: squash.scaleY,
-                                         seated: seat != nil || refuge != nil)
+                                         seated: seat != nil)
             view.shadowWidthScale = CGFloat(pose.width)
             view.shadowHeightScale = CGFloat(pose.height)
         }
