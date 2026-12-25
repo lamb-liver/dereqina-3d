@@ -286,6 +286,15 @@ bool PetPack::load(const std::string& packDir, const std::string& extrasDir) {
                     hitZones.seatShoeY = take("seatShoeY", hitZones.seatShoeY);
                     hitZones.shoulderY = take("shoulderY", hitZones.shoulderY);
                     hitZones.shoulderX = take("shoulderX", hitZones.shoulderX);
+                    // Missing beret keys keep the old head band. Both keys must be valid.
+                    if (z->get("standBeretY") && z->get("seatBeretY")) {
+                        hitZones.standBeretY = take("standBeretY", 0);
+                        hitZones.seatBeretY = take("seatBeretY", 0);
+                        if (!hitZones.hasBeret()) {
+                            hitZones.standBeretY = 0;
+                            hitZones.seatBeretY = 0;
+                        }
+                    }
                 }
             } catch (...) {
                 // Missing or damaged character data keeps the built-in zones.

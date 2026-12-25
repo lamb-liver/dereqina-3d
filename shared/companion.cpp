@@ -756,6 +756,7 @@ void Companion::applyProtection(bool hide, double now, bool immediate) {
         dragged = false;
         queuedAction.reset();
         singleTapUntil = 0;
+        tapRepeat.reset();
         anticipation.reset();
     } else {
         if (wasResting || (!freeRoamDesktop && !seat && position.y > floorOrigin(screen.visible) + 0.5 && state != PetState::Falling))
@@ -1154,7 +1155,10 @@ void Companion::tick() {
         singleTapUntil = 0;
         anticipation.reset();
         if (interactive() && seatedTap == seat.has_value() && !held && !passThrough() && !menuOpen && !dragged) {
-            if (canClick()) speak(Rules::zoneName(grabbedZone));
+            if (canClick()) {
+                bool tease = tapRepeat.note(Rules::zoneName(grabbedZone), now);
+                speak(tease ? "repeat" : Rules::zoneName(grabbedZone));
+            }
             if (!seat) trigger(canClick() && pack.hasPoses ? touchReply(grabbedZone) : "greeting");
         }
     }

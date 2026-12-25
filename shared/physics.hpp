@@ -200,7 +200,7 @@ struct FollowThrough {
     }
 };
 
-enum class PetTouch { Head, Shoulder, Coat, LeftShoe, RightShoe };
+enum class PetTouch { Head, Shoulder, Coat, LeftShoe, RightShoe, Beret };
 
 struct HitZones {
     double standHeadY = 0.765;
@@ -209,9 +209,17 @@ struct HitZones {
     double seatShoeY = 0.30;
     double shoulderY = 0.42;
     double shoulderX = 0.089;
+    // 0 keeps the old head band. Packs opt in with both beret keys.
+    double standBeretY = 0;
+    double seatBeretY = 0;
+    bool hasBeret() const {
+        return standBeretY > standHeadY && standBeretY < 0.95 &&
+               seatBeretY > seatHeadY && seatBeretY < 0.95;
+    }
 };
 
 inline PetTouch touchZone(double x, double y, bool seated, const HitZones& zones = {}) {
+    if (zones.hasBeret() && y >= (seated ? zones.seatBeretY : zones.standBeretY)) return PetTouch::Beret;
     if (y >= (seated ? zones.seatHeadY : zones.standHeadY)) return PetTouch::Head;
     if (y < (seated ? zones.seatShoeY : zones.standShoeY)) return x < 0.5 ? PetTouch::LeftShoe : PetTouch::RightShoe;
     if (!seated && y > zones.shoulderY && std::abs(x - 0.5) > zones.shoulderX) return PetTouch::Shoulder;
@@ -221,6 +229,7 @@ inline PetTouch touchZone(double x, double y, bool seated, const HitZones& zones
 inline const char* touchReply(PetTouch z) {
     switch (z) {
     case PetTouch::Head: return "nuzzle";
+    case PetTouch::Beret: return "look";
     case PetTouch::Coat: return "greeting";
     case PetTouch::Shoulder: return "tuck";
     case PetTouch::LeftShoe: return "boot";

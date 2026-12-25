@@ -1,6 +1,6 @@
-# 德蕾琪娜 3D 0.9.1 · macOS
+# 德蕾琪娜 3D 0.9.2 · macOS
 
-Apple Silicon，macOS 13 以上。版本號 `0.9.1`，Bundle ID `local.dereqina.pet3d.companion`。建置目標為 `arm64-apple-macos13.0`。Intel Mac 不在此版支援範圍。
+Apple Silicon，macOS 13 以上。版本號 `0.9.2`，Bundle ID `local.dereqina.pet3d.companion`。建置目標為 `arm64-apple-macos13.0`。Intel Mac 不在此版支援範圍。
 
 本機產物以 `codesign --sign -` 做臨時簽章，未經公證。若系統無法驗證開發者，先確認來源，參閱[根目錄的開啟說明](../README.md#macos)及 [Apple 安全指引](https://support.apple.com/zh-tw/102445)。
 
@@ -62,7 +62,7 @@ python3 verification/test.py "$PWD/pack" --replay
 - 右鍵或選單列的「互動」可選「留在這個窗沿」。只對這次停靠生效。
 - 選單會顯示排定動作的時機。選「取消下一個動作」會保留當前動作。
 - 按住拖動。速度與加速度會影響髮束、裙襬與擺動；沒有即時布料碰撞。
-- 站著時可點帽子、衣袖、外套或左右靴。左右以畫面為準。雙擊同一部位伸懶腰。
+- 站著時可點貝雷帽、頭、衣袖、外套或左右靴。左右以畫面為準。雙擊同一部位伸懶腰。同區 3 秒內連點三次起，才可能輕輕應一聲。
 - 把游標停在帽子或頭頂輕輕來回，或輕點頭頂，就可以摸頭。
 - 「自由活動」時，游標靠近約一秒她會走近。可在「設定 → 行為」分別關閉「靠近游標」與「自己找窗沿」。
 - 懸停工具列約 0.3 秒後出現。按下後移出原按鈕再放開即可取消。

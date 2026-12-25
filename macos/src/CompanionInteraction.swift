@@ -93,8 +93,9 @@ struct PettingDetector {
 }
 
 enum PetTouch: String {
-    case head, shoulder, coat, leftShoe, rightShoe
+    case head, shoulder, coat, leftShoe, rightShoe, beret
     static func zone(x:CGFloat,y:CGFloat,seated:Bool, zones: HitZones = HitZones()) -> Self {
+        if zones.hasBeret, let brim = seated ? zones.seatBeretY : zones.standBeretY, y >= brim { return .beret }
         if y >= (seated ? zones.seatHeadY : zones.standHeadY) { return .head }
         if y < (seated ? zones.seatShoeY : zones.standShoeY) { return x<0.5 ? .leftShoe:.rightShoe }
         if !seated && y>zones.shoulderY && abs(x-0.5)>zones.shoulderX { return .shoulder }
@@ -103,6 +104,7 @@ enum PetTouch: String {
     var reply:String {
         switch self {
         case .head: return "nuzzle"
+        case .beret: return "look"
         case .coat: return "greeting"
         case .shoulder: return "tuck"
         case .leftShoe: return "boot"
@@ -112,6 +114,7 @@ enum PetTouch: String {
     var name: String {
         switch self {
         case .head: return "head"
+        case .beret: return "beret"
         case .shoulder: return "shoulder"
         case .coat: return "coat"
         case .leftShoe: return "leftShoe"

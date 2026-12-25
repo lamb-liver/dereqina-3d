@@ -3,6 +3,7 @@ import AppKit
 extension Companion3D {
     func tap(_ count: Int, zone: PetTouch) {
         if count == 2 {
+            tapRepeat.reset()
             if pack.stretchEnabled {
                 triggerAction("stretch")
                 respond("✦",.systemOrange)
@@ -11,6 +12,7 @@ extension Companion3D {
         }
         switch zone {
         case .head: respond("♥",.systemPink)
+        case .beret: respond("✦",.systemTeal)
         case .leftShoe,.rightShoe: respond("!",.systemOrange)
         case .shoulder: respond("✦",.systemTeal)
         case .coat: respond("♪",.systemPink)
