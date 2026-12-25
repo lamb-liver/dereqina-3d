@@ -52,8 +52,9 @@ int main(int argc, char** argv) {
         return fail("touch zones");
     if (pet.pack.characterId != "dereqina") return fail("character id");
     if (std::abs(pet.pack.hitZones.standHeadY - 0.765) > 1e-9) return fail("character hit zones");
-    DropPlan seatedDrop(DropCause::LostSupport, 180, 1, 40, 31, 100, 80, 0, 1800);
-    if (seatedDrop.pose(0) < 12) return fail("seated fall must not start in a sit pose");
+    DropPlan seatedDrop(DropCause::LostSupport, 180, 1, 40, 0, 100, 80, 0, 1800);
+    if (seatedDrop.pose(0) >= 12) return fail("seated fall starts from the sit pose");
+    if (seatedDrop.pose(0.20) < 15) return fail("seated fall reaches half-standing by 0.2s");
 
     if (walkEaseFactor(0.04, 2.0) >= 0.25) return fail("easing start");
     if (walkEaseFactor(0.40, 2.0) < 0.98) return fail("easing cruise");
@@ -590,8 +591,13 @@ int main(int argc, char** argv) {
             host.now += 0.05;
             fall.tick();
         }
-        if (fall.activeClipID != "flight" || !fall.shown || fall.shown->spec.id != "flight")
-            return fail("lost sill support falls in flight pose");
+        if (fall.activeClipID != "rise" || !fall.shown || fall.shown->spec.id != "rise")
+            return fail("lost sill support keeps the rise clip");
+        if (!fall.drop || fall.drop->pose(0) >= 12) return fail("ledge fall starts seated");
+        host.now += 0.20;
+        fall.tick();
+        if (!fall.drop || fall.drop->pose(fall.clipTime) < 15)
+            return fail("ledge fall is half-standing by 0.2s");
     }
 
     std::fputs(report.c_str(), stdout);

@@ -105,7 +105,7 @@ struct DropPlan {
         if (t < contactTime()) {
             if (contactPose > 29 && startPose >= 12) return mix(startPose, contactPose, t / std::max(0.001, contactTime()));
             bool seated = startPose < 12;
-            double tuckTime = std::min(contactTime() * (seated ? 0.80 : 0.52), seated ? 0.40 : 0.24);
+            double tuckTime = std::min(contactTime() * (seated ? 0.80 : 0.52), seated ? 0.18 : 0.24);
             double reachTime = std::min(contactTime() * (seated ? 0.19 : 0.32), 0.19);
             double extend = contactTime() - reachTime;
             double depth = clampd((extend - tuckTime) / 0.56, 0, 1);

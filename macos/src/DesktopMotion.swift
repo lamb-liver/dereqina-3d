@@ -137,7 +137,7 @@ struct DropPlan {
                 return mix(startPose,contactPose,t/max(0.001,contactTime))
             }
             let seated = startPose < 12
-            let tuckTime = min(contactTime * (seated ? 0.80 : 0.52),seated ? 0.40 : 0.24)
+            let tuckTime = min(contactTime * (seated ? 0.80 : 0.52),seated ? 0.18 : 0.24)
             let reachTime = min(contactTime * (seated ? 0.19 : 0.32),0.19)
             let extend = contactTime - reachTime
             // Relax the knees progressively instead of holding the same pose

@@ -606,7 +606,7 @@ void Companion::dropToFloor(double now, DropCause cause, double downward, double
     double start = 31;
     if (shown) {
         double progress = double(shownIndex) / std::max(1, shown->spec.frames - 1);
-        if (shown->spec.id == "perch" || shown->spec.id == "swing" || shown->spec.id == "seatpat") start = 31;
+        if (shown->spec.id == "perch" || shown->spec.id == "swing" || shown->spec.id == "seatpat") start = 0;
         else if (shown->spec.id == "rise") start = progress * 35;
         else if (shown->spec.id == "sit") start = (1 - progress) * 35;
     }
@@ -614,15 +614,6 @@ void Companion::dropToFloor(double now, DropCause cause, double downward, double
                   std::max(area.minX(), area.maxX() - panelW()));
     drop = plan;
     facingLeft = false;
-    bool seatedFall = shown && (shown->spec.id == "perch" || shown->spec.id == "swing" ||
-                                shown->spec.id == "seatpat" || shown->spec.id == "sit");
-    if (seatedFall && pack.hasPoses) {
-        LoadedClip& flight = pack.clip("flight");
-        if (flight.spec.id == "flight" && flight.spec.frames >= 8) {
-            enterState(PetState::Falling, "flight", now, 0);
-            return;
-        }
-    }
     LoadedClip& rise = pack.clip("rise");
     bool valid = rise.spec.id == "rise" && rise.spec.frames >= 12;
     enterState(PetState::Falling, valid ? "rise" : "idle", now, valid ? plan.index(0, rise.spec.frames) : 0);
@@ -1516,11 +1507,6 @@ void Companion::tick() {
     if (hop && state == PetState::Hopping) frameIndex = hop->index(clipTime, clip.spec.frames);
     else if (drop && (state == PetState::Falling || state == PetState::Landing) && activeClipID == "rise")
         frameIndex = drop->index(clipTime, clip.spec.frames);
-    else if (drop && (state == PetState::Falling || state == PetState::Landing) && activeClipID == "flight") {
-        double u = clampd(clipTime / std::max(0.01, drop->contactTime()), 0, 1);
-        frameIndex = std::min(clip.spec.frames - 1, int(std::lround(u * (clip.spec.frames - 1))));
-        finished = false;
-    }
     else if (activeClipID == "stretch" && pack.stretchLimit() >= 0) {
         double end = pack.stretchLimit();
         double t = clipTime * clip.spec.fps;
