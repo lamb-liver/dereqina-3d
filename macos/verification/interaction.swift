@@ -336,6 +336,7 @@ func checkTimeAndReturn() throws {
         parts.hour = hour; parts.minute = minute
         return PetRuntime.calendar().date(from: parts)!
     }
+    let evening = Date(timeIntervalSince1970: 1_700_000_000)
     let oldNow = PetRuntime.now
     let oldUptime = PetRuntime.uptime
     var clock = oldUptime()
@@ -344,14 +345,26 @@ func checkTimeAndReturn() throws {
         PetRuntime.now = oldNow
         PetRuntime.uptime = oldUptime
         PetRuntime.defaults.removeObject(forKey: "pet.lastMorningGreetDay")
+        p.cancelReminder()
         p.hideHoverChrome()
     }
-    PetRuntime.defaults.removeObject(forKey: "pet.lastMorningGreetDay")
+    func ready() {
+        // resetPose ticks. Keep those ticks off the morning window so they
+        // cannot consume the once-a-day greeting before the assertion.
+        PetRuntime.now = { evening }
+        p.cancelReminder()
+        PetRuntime.defaults.removeObject(forKey: "pet.lastMorningGreetDay")
+        resetPose()
+        p.setupDiscoverabilityChrome()
+        p.panel.alphaValue = 0
+        p.panel.orderFrontRegardless()
+        clock += 6
+        p.dialogue.restore()
+    }
+
+    ready()
     PetRuntime.now = { stamp(2026, 12, 25, 8, 0) }
-    resetPose()
-    p.setupDiscoverabilityChrome()
-    p.panel.alphaValue = 0
-    p.panel.orderFrontRegardless()
+    check(p.status.interactive && p.refuge == nil && p.reminderBanner == nil, "morning greet starts interactive")
     check(p.maybeMorningGreet(now: clock), "first morning meeting greets")
     check(PetRuntime.defaults.string(forKey: "pet.lastMorningGreetDay") == "2026-12-25", "morning day persisted")
     let first = p.hintView?.text ?? ""
@@ -363,12 +376,10 @@ func checkTimeAndReturn() throws {
     PetRuntime.now = { stamp(2026, 12, 26, 6, 0) }
     clock += 6
     check(p.maybeMorningGreet(now: clock), "next morning greets again")
+    check(PetRuntime.defaults.string(forKey: "pet.lastMorningGreetDay") == "2026-12-26", "next morning day persisted")
 
+    ready()
     PetRuntime.now = { stamp(2026, 12, 25, 15, 0) }
-    PetRuntime.defaults.removeObject(forKey: "pet.lastMorningGreetDay")
-    resetPose()
-    p.setupDiscoverabilityChrome()
-    p.panel.orderFrontRegardless()
     mockCursor = CGPoint(x: -9000, y: -9000)
     _ = p.handleWelcome(at: mockCursor, now: clock)
     clock += 901
@@ -380,16 +391,16 @@ func checkTimeAndReturn() throws {
     let back = p.hintView?.text ?? ""
     check(["你回來了。我在這裡。","你回來了。","我在這裡。","嗯，看到你了。","嗯，我在這裡呢。"].contains(back),
           "return line")
+    check(p.dialogue.candidate("return", hour: 15, now: clock + 5.99) == nil, "return cooldown 6s")
+    check(p.dialogue.candidate("return", hour: 15, now: clock + 6.00) != nil, "return cooldown ends at 6.00")
 
-    resetPose()
-    p.setupDiscoverabilityChrome()
-    p.panel.orderFrontRegardless()
+    ready()
     PetRuntime.now = { stamp(2026, 12, 25, 8, 10) }
-    PetRuntime.defaults.removeObject(forKey: "pet.lastMorningGreetDay")
     p.activeReminder = LocalReminder(kind: .rest, fireAt: PetRuntime.now().addingTimeInterval(-1))
     clock += 1
     p.checkReminders(now: clock, at: PetRuntime.now())
     check(!p.maybeMorningGreet(now: clock), "morning waits for reminder")
+    check(PetRuntime.defaults.string(forKey: "pet.lastMorningGreetDay") == nil, "blocked morning does not persist")
     check((p.hintView?.text ?? "").contains("該起來休息一下囉"), "reminder keeps the banner")
     print("PASS morning once, return greeting and reminder priority")
 }
