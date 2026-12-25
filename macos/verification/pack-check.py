@@ -4,7 +4,7 @@ import json, os, subprocess, tempfile, shutil, zlib
 root = Path(__file__).resolve().parents[1]
 app = root.parent / '德蕾琪娜3D.app/Contents'
 exe = app/'MacOS/Dereqina3D'
-def run(folder, valid=True, specs=26, reason=None):
+def run(folder, valid=True, specs=29, reason=None):
     r = subprocess.run([str(exe),'--self-test','--pack',str(folder)],text=True,capture_output=True,timeout=30)
     if valid:
         assert r.returncode == 0 and f'specs={specs},' in r.stdout and '完整播放' in r.stdout, r.returncode
@@ -15,6 +15,19 @@ def run(folder, valid=True, specs=26, reason=None):
             assert reason in r.stderr, reason
 run(app/'Resources/pack')
 print('PASS standalone bundled resources and full stretch')
+import hashlib
+pack_manifest = (root/'pack'/'manifest.json').read_bytes()
+assert hashlib.sha256(pack_manifest).hexdigest() == '1a90fe627dd028e0fa062be83a3400f8ae04bcd5c8799b110595fa13c58dd16b'
+extras_meta = json.loads((root/'Extras'/'manifest.json').read_text())
+extras_ids = {clip['id']: clip for clip in extras_meta['clips']}
+for cid, frames, seated, angle in [('tilt', 36, False, 0), ('seattilt', 36, True, 35), ('twirl', 48, False, 0)]:
+    clip = extras_ids[cid]
+    assert clip['frames'] == frames and clip['fps'] == 15 and clip['loop'] is False
+    assert clip['seated'] is seated and clip['angle'] == angle
+    assert (root/'Extras'/clip['maskFile']).is_file()
+    for rel in clip['frameFiles']:
+        assert (root/'Extras'/rel).is_file(), rel
+print('PASS pack manifest hash unchanged and Extras lists tilt, seattilt, twirl')
 with tempfile.TemporaryDirectory() as d:
     f = Path(d)/'copy'
     shutil.copytree(root/'pack', f)

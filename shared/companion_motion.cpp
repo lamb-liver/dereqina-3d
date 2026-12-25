@@ -35,7 +35,8 @@ void Companion::dropToFloor(double now, DropCause cause, double downward, double
     double start = 31;
     if (shown) {
         double progress = double(shownIndex) / std::max(1, shown->spec.frames - 1);
-        if (shown->spec.id == "perch" || shown->spec.id == "swing" || shown->spec.id == "seatpat") start = 0;
+        if (shown->spec.id == "perch" || shown->spec.id == "swing" || shown->spec.id == "seatpat" ||
+            shown->spec.id == "seattilt") start = 0;
         else if (shown->spec.id == "rise") start = progress * 35;
         else if (shown->spec.id == "sit") start = (1 - progress) * 35;
     }
@@ -158,6 +159,8 @@ bool Companion::tryPerch(Pt point, std::optional<unsigned long long> expected, c
     double now = host->uptime();
     seat = Seat{target->id, (target->x - target->box.minX()) / target->box.w};
     nextSwing = companionRnd(1.2, 2.8);
+    // Keep the existing random sequence. Seated tilt uses a fixed first delay.
+    nextSeattilt = now + 16;
     trackedWindow = target->box;
     visit.reset();
     hop.reset();

@@ -53,6 +53,7 @@ public:
     std::string error;
     std::vector<int> croppedFrames;
     int specCount() const { return int(snapshots.size()); }
+    bool hasClip(const std::string& id) const { return snapshots.count(id) != 0; }
     int cachedClipCount();
     int stretchLimit() const;
     bool stretchEnabled() const;

@@ -99,7 +99,7 @@ struct Companion {
     std::optional<SillHop> hop;
     std::optional<Seat> seat;
     Rect trackedWindow;
-    double standAt = 0, nextSwing = 2.2, nextWindowCheck = 0, invalidSeatSince = -1, stableSince = 0;
+    double standAt = 0, nextSwing = 2.2, nextSeattilt = 0, nextWindowCheck = 0, invalidSeatSince = -1, stableSince = 0;
     bool insideShelf = false;
     std::optional<Support> preview;
     std::optional<std::pair<unsigned long long, Pt>> visit;

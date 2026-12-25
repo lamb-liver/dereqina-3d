@@ -35,7 +35,7 @@ enum Polish {
     }
 
     static func seatedClip(_ clip: String) -> Bool {
-        ["sit", "perch", "rise", "swing", "seatpat", "settle", "flight"].contains(clip)
+        ["sit", "perch", "rise", "swing", "seatpat", "seattilt", "settle", "flight"].contains(clip)
     }
 
     static func largePoseChange(prevClip: String, nextClip: String) -> Bool {

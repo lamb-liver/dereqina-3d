@@ -207,10 +207,11 @@ void Companion::tick() {
     case PetState::Perched:
         if (!trackSeat(now)) return;
         if (invalidSeatSince >= 0) return;
-        if (activeClipID == "swing" || activeClipID == "seatpat") {
+        if (activeClipID == "swing" || activeClipID == "seatpat" || activeClipID == "seattilt") {
             if (finished || clipTime >= dur || !canClick()) {
                 bool complete = canClick() && (finished || clipTime >= dur);
                 if (complete) nextSwing = companionRnd(5.5, 11);
+                if (complete && activeClipID == "seattilt") nextSeattilt = now + 22;
                 int phase = 0;
                 LoadedClip& perch = pack.clip("perch");
                 if (complete && activeClipID == "seatpat" && pack.hasPoses && perch.spec.frames > 24) phase = 24;
@@ -221,6 +222,8 @@ void Companion::tick() {
         if (mode == CompanionMode::Free && !stayOnSill && canAutonomous() && now >= standAt) enterState(PetState::Rising, "rise", now);
         else if (canAutonomous() && pack.hasPoses && clipTime >= nextSwing)
             enterState(PetState::Perched, "swing", now);
+        else if (canAutonomous() && pack.hasClip("seattilt") && now >= nextSeattilt)
+            enterState(PetState::Perched, "seattilt", now);
         break;
     case PetState::Rising:
         if (!trackSeat(now)) return;

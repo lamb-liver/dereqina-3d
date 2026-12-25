@@ -39,7 +39,10 @@ extension Companion3D {
     func nextLifeAction() -> String {
         let hour = localClock().hour
         if maybeMorningGreet(now: PetRuntime.uptime()) { return "greeting" }
-        return life.pick(rnd01: PetRuntime.random(0...1), hour: hour, contacts: social.contacts,
-                             stretch: pack.stretchEnabled, poses: pack.hasPoses, idleAway: social.away)
+        var pick = life.pick(rnd01: PetRuntime.random(0...1), hour: hour, contacts: social.contacts,
+                             stretch: pack.stretchEnabled, poses: pack.hasPoses, idleAway: social.away,
+                             tilt: pack.hasClip("tilt"), twirl: pack.hasClip("twirl"))
+        if (pick == "tilt" && !pack.hasClip("tilt")) || (pick == "twirl" && !pack.hasClip("twirl")) { pick = "look" }
+        return pick
     }
 }

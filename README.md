@@ -4,7 +4,7 @@
 
 **[MIT 授權](LICENSE)只涵蓋本專案有權授權的原創程式碼。[美術、角色、預渲染影格等素材明確排除](macos/NOTICE.txt)。**
 
-德蕾琪娜 3D **0.9.4** 是可坐在窗沿、在桌面活動的陪伴角色。角色是《絕區零》的德蕾琪娜・挽晝（Dracaene Sunbringer）。角色由 3D 模型預渲染，以透明影格播放。三平台共用 `macos/pack` 與 `macos/Extras`，內建 26 個動作 ID（含方向及姿勢變體），原始動畫每秒 15 格。
+德蕾琪娜 3D **0.9.5** 是可坐在窗沿、在桌面活動的陪伴角色。角色是《絕區零》的德蕾琪娜・挽晝（Dracaene Sunbringer）。角色由 3D 模型預渲染，以透明影格播放。三平台共用 `macos/pack` 與 `macos/Extras`，內建 29 個動作 ID（含方向及姿勢變體），原始動畫每秒 15 格。站著時偶爾慢慢歪頭或繞側髮，坐在窗沿時偶爾歪頭。
 
 核心陪伴、窗沿坐下、提醒與手動電量估算都可離線使用。HoYoLAB 絕區零電量同步是選用功能。
 
@@ -22,7 +22,7 @@
 
 | | macOS | Linux | Windows |
 | --- | --- | --- | --- |
-| 版本 | 0.9.4 | 0.9.4 | 0.9.4 |
+| 版本 | 0.9.5 | 0.9.5 | 0.9.5 |
 | 系統 | Apple Silicon，macOS 13 以上 | X11；GTK 3／Cairo／Xlib | Win32 x64；Windows 10 1703 以上或 Windows 11 |
 | 建置 | `bash macos/build.sh` | `cd linux && ./build.sh` | 在 Linux 執行 `cd windows && sh build_win.sh` |
 | 產物 | 專案根目錄 `德蕾琪娜3D.app` | `linux/dereqina-pet` | `windows/dist/DereqinaPet.exe`（須與 `pack`、`Extras` 同層） |
