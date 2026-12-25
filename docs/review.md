@@ -4,7 +4,7 @@
 環境：Ubuntu 24.04.5 x86_64，4 核，這台不是 Mac，也不是 Windows 實機。  
 驗收清單：見 [acceptance.md](acceptance.md)。原清單的 R01 已依擁有者決定整項拿掉，本文不把它當失敗。
 
-先講結論：Linux 能編、能跑、冒煙測試過了。Windows 能在 Linux 交叉編譯，Wine 能跑自測和短程視窗。macOS 這台完全編不起來。真正擋出貨的是帳號連動、臨時簽章、隱私清單、正式包，以及一堆還沒在真桌面跑過的 P0。程式不是玩具，但發行衛生還停在「開發機產物」。
+先講結論：Linux 能編、能跑、冒煙測試過了。Windows 能在 Linux 交叉編譯，Wine 能跑自測和短程視窗。macOS 這台完全編不起來。真正擋出貨的是連動加固不足、臨時簽章、隱私清單、正式包，以及一堆還沒在真桌面跑過的 P0。Cookie 連動本身依擁有者決定保留。程式不是玩具，但發行衛生還停在「開發機產物」。
 
 ## 1. 這次實際跑了什麼
 
@@ -24,7 +24,7 @@
 | cppcheck | 無錯誤級問題。有 style／performance 雜訊，以及 `stb_image.h` 的 `-Wunused-value` |
 | 主線 CI `2a601de` | GitHub 上 macOS／Linux／Windows 作業成功。Release 作業因不是 tag 而跳過 |
 
-素材體積：`macos/pack` 27 MiB（636 張 288×312 PNG），`macos/Extras` 34 MiB（764 張）。Windows `dist/` 含素材共 61 MiB。倉庫裡還躺著 `assets/Resources` 7.9 MiB 舊 2D 圖，現行三平台執行檔都不讀它。
+素材體積：`macos/pack` 27 MiB（636 張 288×312 PNG），`macos/Extras` 34 MiB（764 張）。Windows `dist/` 含素材共 61 MiB。先前 `assets/Resources` 有 7.9 MiB 舊 2D 圖；這次已刪，因為三平台建置、CI 與打包都不讀它們。
 
 歷史 macOS 數字只能當舊紀錄，不能當這次量測：`docs/實測/啟動.csv` 可操作中位大約 484 ms；`docs/build35/README.md` 三分鐘樣本 RSS 中位約 250 MiB。
 
@@ -46,15 +46,15 @@ CI 更誇張：原始碼已經 0.7.6，`.github/workflows/ci.yml` 和 `macos/bui
 
 Windows 沒簽 Authenticode。Linux 沒簽。README 有寫，這點誠實，但「誠實的未發行」還是不能當發行。
 
-### 3.2 公開版還在教人貼 Cookie（R02）
+### 3.2 Cookie 連動要留，但不能這樣攤在畫面上（R02）
 
-`macos/src/HoYoLAB.swift` 仍接受整段 Cookie，Linux `linux/src/main.cpp` 與 Windows `windows/src/main_win.cpp` 也一樣。請求打到非官方便箋 API，Header 還假扮 `x-rpc-app_version: 1.5.0`。Keychain／Secret Service／認證管理員有存，不代表這條登入方式可以公開給陌生人。
+擁有者需要保留 `ltuid_v2`／`ltoken_v2` 連動。這不再是「公開版拿掉」的項目，而是加固項。
 
-更煩的是平台不一致：macOS 表單不預填鑰匙圈；Linux 第 822–823 行、Windows 第 821–822 行會把已存的 `ltuid_v2`／`ltoken_v2` 填回輸入框。螢幕分享時這就是把憑證攤在畫面上。
+`macos/src/HoYoLAB.swift`、Linux `linux/src/main.cpp` 與 Windows `windows/src/main_win.cpp` 都會把這兩個欄位送到 HoYoLAB。macOS 表單有風險說明，而且不預填鑰匙圈。Linux 第 822–823 行、Windows 第 821–822 行卻會把已存憑證填回輸入框。螢幕分享時這就是把 token 攤開。Linux 提示也比 macOS 短，沒把「會送出什麼、可改手動估算」講完。
 
-`shared/energy.cpp` 的 `hoyolabDS` 用沒有播種的 `std::rand()`。這不是密碼學問題的全部，但這種 DS 產生器看起來像從舊腳本複製過來，沒人敢動。
+儲存位置本身方向是對的：macOS 鑰匙圈、Linux Secret Service、Windows 認證管理員。解除連動入口也在。缺的是三平台同一套同意文字、表單不回填、解除失敗可重試且畫面保持空白。
 
-在 R02 過關前，公開版就該只留手動估算。
+`shared/energy.cpp` 的 `hoyolabDS` 用沒有播種的 `std::rand()`。這可以留到後續，不擋「保留連動」這個決定。
 
 ### 3.3 隱私說明有了，系統要的清單沒有（R04）
 
@@ -91,7 +91,8 @@ macOS 已拆出選單、熱鍵、影格包、排程，但 `pet-main.swift` 仍 3
 ### 3.8 建置與倉庫衛生
 
 - `macos/NOTICE.txt` 先前還寫 0.7.1。法律聲明可以不跟版號綁死，但寫錯過一次就會再錯。
-- `assets/` 7.9 MiB 舊精靈圖沒人讀，卻還在授權排除清單裡。要嘛刪，要嘛別讓人以為 3D 版還在用 2D 圖。
+- 舊 `assets/Resources` 已刪。授權文字改為涵蓋歷史副本，避免刪檔後聲明出現空洞。
+- `windows/res/DereqinaPet.rc` 與 `linux/dereqina-pet.desktop` 先前還寫 0.7.1，這次先對齊 0.7.6。
 - Linux 產物未 strip，568 KiB，還好。真正肥的是素材。
 - `stb_image.h` 在 `-Wall -Wextra` 下噴 unused-value。第三方標頭可以關警告，不要讓每次建置都像沒編過。
 - CI 的 macOS 作業沒跑 `--startup`、`--dialog`、`--desktop`、`--recovery`。控制器回歸有跑，桌面命中沒跑。Q03 因此只能算部分做到。
@@ -116,11 +117,12 @@ macOS 已拆出選單、熱鍵、影格包、排程，但 `pet-main.swift` 仍 3
 
 ### P0
 
-1. **公開版拿掉 Cookie 連動**，或先補齊服務條款與允許的登入方式。同步修正 Linux／Windows 把憑證填回表單。對應 R02。
+1. **加固 Cookie 連動，不要拿掉。** Linux／Windows 表單停止回填已存憑證；三平台同意文字講清楚會送出什麼；解除要好找、失敗可重試。對應 R02。
 2. **選定正式 Bundle ID 與簽署。** 停止用 `local.*` + ad-hoc 當發行方案。對應 R03、Q01。
-3. **補隱私清單與支援頁。** 加上 `PrivacyInfo.xcprivacy`，App 內提供隱私、卸載、回報預覽。對應 R04、R06。
+3. **補隱私清單與支援頁。** 加上 `PrivacyInfo.xcprivacy`，App 內提供隱私、卸載、解除連動。對應 R04、R06。
 4. **在真 macOS 跑隱藏自救、穿透、焦點、全螢幕、窗沿。** 對應 M02、I01–I04、R05。沒跑完就不要說桌寵不擋工作。
 5. **Q08：把未測項跑完再談出貨。** CI 綠燈只代表編得過。
+6. **之後每次更新都升版並附回退方法。** 見 [release.md](release.md)。
 
 ### P1
 
@@ -129,7 +131,7 @@ macOS 已拆出選單、熱鍵、影格包、排程，但 `pet-main.swift` 仍 3
 3. 實看工具列是否擋臉、VoiceOver 能否完成收起／穿透／退出。對應 M06、M10。
 4. 重跑錯過提醒與滿電誤報的組合。對應 N02、N05。
 5. 外部包在磁碟消失、權限撤銷時的回復。對應 P06。
-6. 清掉或隔離 `assets/` 舊 2D 素材，避免下載體積與授權範圍繼續膨脹。
+6. 0.7.7 範圍見 [plan-0.7.7.md](plan-0.7.7.md)。
 
 ### P2
 
@@ -145,6 +147,8 @@ macOS 已拆出選單、熱鍵、影格包、排程，但 `pet-main.swift` 仍 3
 
 - 精簡根目錄與三平台 README，拿掉逐版沿革與重複行銷，保留安裝、操作、隱私、授權與下架方式。
 - 新增本評析與修訂後的驗收清單。
-- 小修正：`macos/NOTICE.txt` 版號改為 0.7.6；CI 與 `build_p0.sh` 產物名稱改為 0.7.6；`windows/README_Windows.txt` 版號改為 0.7.6。
+- 刪除未使用的 `assets/Resources` 舊 2D 素材。
+- 小修正：`macos/NOTICE.txt`、CI、`build_p0.sh`、Windows 資源檔與 Linux 桌面說明的版號對齊 0.7.6。
+- 寫入發行／回退規則，以及 0.7.7 計畫。R02 改為保留連動並加固。
 
-沒有改角色行為、連動協定或簽章程式。那些不是「順手修一下」的範圍。
+沒有改角色行為、連動協定或簽章程式。那些留給 0.7.7 或更後面。
