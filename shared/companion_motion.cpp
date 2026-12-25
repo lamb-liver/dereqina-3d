@@ -159,7 +159,8 @@ bool Companion::tryPerch(Pt point, std::optional<unsigned long long> expected, c
     double now = host->uptime();
     seat = Seat{target->id, (target->x - target->box.minX()) / target->box.w};
     nextSwing = companionRnd(1.2, 2.8);
-    nextSeattilt = now + companionRnd(12, 20);
+    // Keep the existing random sequence. Seated tilt uses a fixed first delay.
+    nextSeattilt = now + 16;
     trackedWindow = target->box;
     visit.reset();
     hop.reset();

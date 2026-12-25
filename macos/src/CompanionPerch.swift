@@ -148,7 +148,8 @@ extension Companion3D {
         seat = (id, (x - box.minX) / box.width)
         perch.lastSill=id
         perch.nextSwing = PetRuntime.random(1.2...2.8)
-        perch.nextSeattilt = PetRuntime.uptime() + PetRuntime.random(12...20)
+        // Keep the existing random sequence. Seated tilt uses a fixed first delay.
+        perch.nextSeattilt = PetRuntime.uptime() + 16
         trackedWindow = box; velocity = .zero; visit = nil
         hop = nil
         invalidSeatSince = nil; stableSince = now; nextWindowCheck = 0

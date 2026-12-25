@@ -211,7 +211,7 @@ void Companion::tick() {
             if (finished || clipTime >= dur || !canClick()) {
                 bool complete = canClick() && (finished || clipTime >= dur);
                 if (complete) nextSwing = companionRnd(5.5, 11);
-                if (complete && activeClipID == "seattilt") nextSeattilt = now + companionRnd(16, 28);
+                if (complete && activeClipID == "seattilt") nextSeattilt = now + 22;
                 int phase = 0;
                 LoadedClip& perch = pack.clip("perch");
                 if (complete && activeClipID == "seatpat" && pack.hasPoses && perch.spec.frames > 24) phase = 24;

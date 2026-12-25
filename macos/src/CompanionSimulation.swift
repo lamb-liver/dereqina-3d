@@ -576,7 +576,7 @@ extension Companion3D {
                     let complete = canRespond && (finished || clipTime >= clip.spec.duration)
                     if complete { perch.nextSwing = PetRuntime.random(5.5...11) }
                     if complete && activeClipID == "seattilt" {
-                        perch.nextSeattilt = now + PetRuntime.random(16...28)
+                        perch.nextSeattilt = now + 22
                     }
                     let phase = CompanionTransitions.perchPhase(
                         completedPat: complete && activeClipID == "seatpat",
