@@ -26,6 +26,14 @@ struct HitZones: Codable {
     var seatShoeY = 0.30
     var shoulderY = 0.42
     var shoulderX = 0.089
+    // Missing keys keep the old head band. Both values must sit above the head line.
+    var standBeretY: Double? = nil
+    var seatBeretY: Double? = nil
+
+    var hasBeret: Bool {
+        guard let stand = standBeretY, let seat = seatBeretY else { return false }
+        return stand > standHeadY && stand < 0.95 && seat > seatHeadY && seat < 0.95
+    }
 }
 
 struct CharacterManifest: Codable {

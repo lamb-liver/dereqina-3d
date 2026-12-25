@@ -120,6 +120,21 @@ enum PolishTests {
         check(!lines.allows("加油") && !lines.allows("小德蕾琪娜不知道喔～") && !lines.allows("今天也一起加油"), "last three lines stay blocked")
         check(lines.allows("回來啦"), "fourth line allowed")
 
+        var streak = TapRepeat()
+        check(!streak.note("head", now: 0) && !streak.note("head", now: 1) && streak.note("head", now: 2),
+              "third same-zone tap teases")
+        streak.reset()
+        _ = streak.note("head", now: 0)
+        _ = streak.note("head", now: 1)
+        check(!streak.note("head", now: 4.01), "repeat window expired")
+        streak.reset()
+        _ = streak.note("head", now: 0)
+        _ = streak.note("head", now: 0.4)
+        check(!streak.note("coat", now: 0.8) && streak.count == 1, "zone change clears repeat")
+        streak.reset()
+        check(streak.count == 0, "drag clears repeat")
+        check(Rules.repeatTapWindow == 3 && Rules.repeatTapCount == 3 && Rules.lineCooldown == 6, "shared tap numbers")
+
         print("PASS polish tests")
     }
 }

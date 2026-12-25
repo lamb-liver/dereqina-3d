@@ -14,6 +14,8 @@ enum Rules {
     static let sleepyEnd = 6
     static let eveningStart = 18
     static let lineCooldown = 6.0
+    static let repeatTapWindow = 3.0
+    static let repeatTapCount = 3
 
     static func morningHour(_ hour: Int) -> Bool {
         hour >= morningStart && hour <= morningEnd
@@ -54,6 +56,31 @@ struct LineMemory {
         prev = last
         last = line
         cooldown = Rules.lineCooldown
+    }
+}
+
+// Count confirmed single taps of the same zone. Double-click and drag reset
+// the streak so stretch never races a complaint line.
+struct TapRepeat {
+    var zone = ""
+    var count = 0
+    var last = -Double.infinity
+
+    mutating func reset() {
+        zone = ""
+        count = 0
+        last = -Double.infinity
+    }
+
+    mutating func note(_ next: String, now: Double) -> Bool {
+        if count > 0 && next == zone && now - last <= Rules.repeatTapWindow {
+            count += 1
+        } else {
+            zone = next
+            count = 1
+        }
+        last = now
+        return count >= Rules.repeatTapCount
     }
 }
 

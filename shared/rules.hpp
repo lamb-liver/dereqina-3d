@@ -16,6 +16,8 @@ inline constexpr int kSleepyStart = 23;
 inline constexpr int kSleepyEnd = 6;
 inline constexpr int kEveningStart = 18;
 inline constexpr double kLineCooldown = 6.0;
+inline constexpr double kRepeatTapWindow = 3.0;
+inline constexpr int kRepeatTapCount = 3;
 
 enum class DayPart { Night, Morning, Day, Evening };
 
@@ -41,6 +43,7 @@ inline PetTouch zoneAt(double x, double y, bool seated, const HitZones& zones = 
 inline const char* zoneName(PetTouch zone) {
     switch (zone) {
     case PetTouch::Head: return "head";
+    case PetTouch::Beret: return "beret";
     case PetTouch::Shoulder: return "shoulder";
     case PetTouch::Coat: return "coat";
     case PetTouch::LeftShoe: return "leftShoe";
@@ -48,6 +51,28 @@ inline const char* zoneName(PetTouch zone) {
     }
     return "coat";
 }
+
+// Count confirmed single taps of the same zone. Double-click and drag reset
+// the streak so stretch never races a complaint line.
+struct TapRepeat {
+    std::string zone;
+    int count = 0;
+    double last = -std::numeric_limits<double>::infinity();
+    void reset() {
+        zone.clear();
+        count = 0;
+        last = -std::numeric_limits<double>::infinity();
+    }
+    bool note(const std::string& next, double now) {
+        if (count > 0 && next == zone && now - last <= kRepeatTapWindow) ++count;
+        else {
+            zone = next;
+            count = 1;
+        }
+        last = now;
+        return count >= kRepeatTapCount;
+    }
+};
 
 // Wait between lines and do not
 // repeat any of the last three lines. pet.contacts.v1 is not consulted.

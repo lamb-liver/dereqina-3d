@@ -33,6 +33,7 @@ void Companion::tap(int count) {
     inactivity.note(now);
     life.noteInteraction();
     if (count >= 2) {
+        tapRepeat.reset();
         if (count == 2 && pack.stretchEnabled()) {
             trigger("stretch");
             respond("✦");
@@ -41,7 +42,8 @@ void Companion::tap(int count) {
     }
     PetTouch zone = canClick() && pack.hasPoses ? grabbedZone : PetTouch::Coat;
     switch (zone) {
-    case PetTouch::Head: respond("♥"); break;
+    case PetTouch::Head:
+    case PetTouch::Beret: respond("♥"); break;
     case PetTouch::LeftShoe:
     case PetTouch::RightShoe: respond("!"); break;
     case PetTouch::Shoulder: respond("✦"); break;
@@ -129,6 +131,7 @@ void Companion::drag(Pt p) {
     double now = host->uptime();
     if (!dragged) {
         speak("lift");
+        tapRepeat.reset();
         pack.prefetch("rise");
         if (pack.hasPoses && canClick() && !lowPower() && !motionReduced()) pack.prefetch("wind");
         bool fromSeat = seat.has_value() || (shown && (shown->spec.id == "perch" || shown->spec.id == "swing" ||

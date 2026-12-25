@@ -243,8 +243,24 @@ func checkDialogue() throws {
         dialogue.shown(text, now: now)
         recent.append(text)
         check(dialogue.candidate("lift", hour: 12, now: now + 5.99) == nil, "cross-event cooldown")
+        check(dialogue.candidate("lift", hour: 12, now: now + 6.00) != nil, "cooldown ends at 6.00")
     }
     check(dialogue.candidate("general", hour: 23, now: 72) == "這麼晚了，別太勉強自己。", "night line")
+    check(dialogue.candidate("beret", hour: 12, now: 72) != nil, "beret lines")
+    check(dialogue.candidate("repeat", hour: 12, now: 72) != nil, "repeat lines")
+    check(p.pack.hitZones.hasBeret, "built-in beret")
+    check(PetTouch.zone(x:0.5,y:0.90,seated:false,zones:p.pack.hitZones) == .beret, "stand beret hit")
+    check(PetTouch.zone(x:0.5,y:0.80,seated:false,zones:p.pack.hitZones) == .beret, "stand brim")
+    check(PetTouch.zone(x:0.5,y:0.799,seated:false,zones:p.pack.hitZones) == .head, "stand brim to head")
+    check(PetTouch.zone(x:0.5,y:0.70,seated:true,zones:p.pack.hitZones) == .beret, "seat beret hit")
+    check(PetTouch.zone(x:0.5,y:0.63,seated:true,zones:p.pack.hitZones) == .beret, "seat brim")
+    check(PetTouch.zone(x:0.5,y:0.629,seated:true,zones:p.pack.hitZones) == .head, "seat brim to head")
+    check(PetTouch.zone(x:0.5,y:0.90,seated:false,zones:HitZones()) == .head, "missing beret keeps head")
+    check(PetTouch.beret.reply == "nuzzle" && PetTouch.head.reply == "nuzzle", "hat tap still nuzzles")
+    check(PetTouch.zone(x:0.50,y:0.87,seated:false,zones:p.pack.hitZones) == .beret, "canonical hat click is beret")
+    check(PetTouch.zone(x:0.50,y:0.88,seated:false,zones:p.pack.hitZones).isHeadPat, "canonical pat point stays in head band")
+    check(PetTouch.zone(x:0.35,y:0.68,seated:true,zones:p.pack.hitZones).isHeadPat, "seated pat point stays in head band")
+    check(!PetTouch.coat.isHeadPat && !PetTouch.shoulder.isHeadPat, "body zones are not head pats")
     for width: CGFloat in [108,144,180,216] {
         for x in [area.minX,area.maxX-width] {
             let pet = CGRect(x:x,y:area.maxY-234,width:width,height:234)
@@ -267,6 +283,20 @@ func checkDialogue() throws {
     check(p.hintPanel?.isVisible == false, "tap waits for double click")
     p.confirmTap()
     check(p.hintPanel?.isVisible == true && p.hintPanel?.ignoresMouseEvents == true, "speech is passive")
+    p.tap(2, zone:.head)
+    check(p.tapRepeat.count == 0, "double click clears repeat")
+    p.tapRepeat.reset()
+    check(!p.tapRepeat.note("beret", now: clock) && !p.tapRepeat.note("beret", now: clock + 0.4), "repeat starts after two")
+    clock += 6
+    p.dialogue.restore()
+    p.tapRepeat.reset()
+    _ = p.tapRepeat.note("beret", now: clock)
+    _ = p.tapRepeat.note("beret", now: clock + 0.3)
+    p.pendingTap = .beret
+    p.confirmTap()
+    check(p.tapRepeat.count == 3, "third beret tap")
+    let tease = p.hintView?.text ?? ""
+    check(["我還在這裡喔。","嗯，我有注意到。","慢慢來，不用一直點。","怎麼了，還有事嗎？"].contains(tease), "third tap speaks repeat")
     check(!p.hintPanel!.frame.intersects(p.panel.frame), "head stays visible")
     let first = p.hintView!.text
     p.speak("lift")

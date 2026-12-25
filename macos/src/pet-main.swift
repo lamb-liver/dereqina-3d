@@ -334,6 +334,7 @@ final class Companion3D: NSObject, NSApplicationDelegate {
     }
     var singleTap: Timer?
     var pendingTap: PetTouch?
+    var tapRepeat = TapRepeat()
     private var candidate: ClickCandidate?
     private var deferredSize: Int?
     var crossfadeElapsed: Double = 1.0
@@ -753,6 +754,7 @@ final class Companion3D: NSObject, NSApplicationDelegate {
     func startTemporaryPass(until end: Date) {
         guard canStartTemporaryPass, end > PetRuntime.now() else { return }
         cancelTap()
+        tapRepeat.reset()
         interaction.interrupt()
         view.emote = nil
         temporaryUntil = end
@@ -976,7 +978,7 @@ final class Companion3D: NSObject, NSApplicationDelegate {
         alert.messageText = "德蕾琪娜 3D · 操作說明"
         alert.informativeText = """
         • 開啟選單：在她身上按右鍵或 Control 點按、把滑鼠停在她身上再按頭頂的「⋯」，或點螢幕頂端狀態列的角色圖示。
-        • 互動：點帽子、衣袖、靴子或身體有不同反應；把游標停在帽子或頭頂輕輕來回，或輕點頭頂，就可以摸頭。坐下時也可以摸頭。
+        • 互動：點貝雷帽、頭、衣袖、靴子或身體有不同反應；把游標停在帽子或頭頂輕輕來回，或輕點頭頂，就可以摸頭。坐下時也可以摸頭。雙擊同一部位會伸懶腰。
         • 拖曳：按住她拖到窗沿或架子邊緣，出現青色導引線時放手就會坐下。
         • 滑鼠穿透與收起：預設不佔用系統快捷鍵，可在設定裡指定。穿透中請從狀態列選單恢復。
         • 找不到她或無法點擊時，再開一次 App，選「顯示角色」或「恢復互動」。
@@ -2023,6 +2025,7 @@ final class Companion3D: NSObject, NSApplicationDelegate {
 
     private func cancelAllInteraction() {
         cancelTap()
+        tapRepeat.reset()
         queuedAction = nil
         let now = PetRuntime.uptime()
         interaction.finish(at:now)
@@ -2046,8 +2049,9 @@ final class Companion3D: NSObject, NSApplicationDelegate {
         cancelTap()
         guard status.interactive, held == nil, !passThrough, !menuOpen else { return }
         if canRespond {
-            social.contact(PetRuntime.uptime())
-            speak(zone.rawValue)
+            let now = PetRuntime.uptime()
+            social.contact(now)
+            speak(tapRepeat.note(zone.name, now: now) ? "repeat" : zone.name)
         }
         if seat != nil {
             if state == .perched && canRespond && pack.hasPoses { seatedReply(zone) }
@@ -2097,7 +2101,7 @@ final class Companion3D: NSObject, NSApplicationDelegate {
         guard var offset = held, !interaction.wonStroke else { return }
         if !dragged {
             let head = strokesEnabled && !quiet && !reduceMotionEnabled && canRespond &&
-                candidate?.zone == .head && pointerOverHead(point) && canPatHead()
+                candidate?.zone.isHeadPat == true && pointerOverHead(point) && canPatHead()
             guard interaction.startsDrag(dx:point.x-grabStart.x, dy:point.y-grabStart.y,
                                          width:panel.frame.width, allowHead:head) else {
                 lastPointer = point
@@ -2105,6 +2109,7 @@ final class Companion3D: NSObject, NSApplicationDelegate {
                 return
             }
             cancelTap()
+            tapRepeat.reset()
             interaction.interrupt()
             speak("lift")
             // Abandon support and landing physics without changing the visible grab pose.

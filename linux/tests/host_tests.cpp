@@ -7,6 +7,7 @@
 #include "../../shared/rules.hpp"
 #include "../../shared/dialogue_file.hpp"
 #include <chrono>
+#include <filesystem>
 #include "../../shared/product.hpp"
 #include "../../shared/safety.hpp"
 #include "../../shared/shield.hpp"
@@ -56,6 +57,46 @@ int main(int argc, char** argv) {
     if (Rules::zoneAt(0.5, 0.9, false) != PetTouch::Head || Rules::zoneAt(0.2, 0.1, false) != PetTouch::LeftShoe)
         return fail("shared zone rule");
     if (std::string(Rules::zoneName(PetTouch::Head)) != "head") return fail("zone name");
+    {
+        HitZones beret;
+        beret.standBeretY = 0.80;
+        beret.seatBeretY = 0.63;
+        if (!beret.hasBeret()) return fail("built-in beret enabled");
+        if (touchZone(0.5, 0.90, false, beret) != PetTouch::Beret) return fail("stand beret hit");
+        if (touchZone(0.5, 0.80, false, beret) != PetTouch::Beret) return fail("stand brim belongs to beret");
+        if (touchZone(0.5, 0.799, false, beret) != PetTouch::Head) return fail("stand brim to head");
+        if (touchZone(0.5, 0.765, false, beret) != PetTouch::Head) return fail("stand head stays head");
+        if (touchZone(0.5, 0.70, true, beret) != PetTouch::Beret) return fail("seat beret hit");
+        if (touchZone(0.5, 0.63, true, beret) != PetTouch::Beret) return fail("seat brim belongs to beret");
+        if (touchZone(0.5, 0.629, true, beret) != PetTouch::Head) return fail("seat brim to head");
+        if (touchZone(0.5, 0.57, true, beret) != PetTouch::Head) return fail("seat head stays head");
+        HitZones legacy;
+        if (legacy.hasBeret() || touchZone(0.5, 0.90, false, legacy) != PetTouch::Head)
+            return fail("missing beret keeps head");
+        if (std::string(Rules::zoneName(PetTouch::Beret)) != "beret") return fail("beret zone name");
+        if (std::string(touchReply(PetTouch::Beret)) != "nuzzle" ||
+            std::string(touchReply(PetTouch::Head)) != "nuzzle")
+            return fail("hat and head taps still nuzzle");
+        if (!headPatZone(PetTouch::Head) || !headPatZone(PetTouch::Beret) ||
+            headPatZone(PetTouch::Coat) || headPatZone(PetTouch::Shoulder))
+            return fail("hat counts as head pat");
+        if (!headPatZone(touchZone(0.5, 0.88, false, beret)) ||
+            !headPatZone(touchZone(0.5, 0.68, true, beret)))
+            return fail("canonical pat points stay in the head band");
+        Rules::TapRepeat streak;
+        if (streak.note("head", 0) || streak.note("head", 1.0) || !streak.note("head", 2.0))
+            return fail("third same-zone tap teases");
+        streak.reset();
+        streak.note("head", 0);
+        streak.note("head", 1.0);
+        if (streak.note("head", 4.01)) return fail("repeat window expired");
+        streak.reset();
+        streak.note("head", 0);
+        streak.note("head", 0.4);
+        if (streak.note("coat", 0.8) || streak.count != 1) return fail("zone change clears repeat");
+        streak.reset();
+        if (streak.count != 0) return fail("drag clears repeat");
+    }
     if (!Rules::morningHour(6) || !Rules::morningHour(10) || Rules::morningHour(11) || Rules::morningHour(5))
         return fail("morning hours");
     if (!Rules::sleepyHour(23) || !Rules::sleepyHour(5) || Rules::sleepyHour(6) || Rules::sleepyHour(22))
@@ -81,6 +122,15 @@ int main(int argc, char** argv) {
     }
     if (pet.pack.characterId != "dereqina") return fail("character id");
     if (std::abs(pet.pack.hitZones.standHeadY - 0.765) > 1e-9) return fail("character hit zones");
+    if (!pet.pack.hitZones.hasBeret() || std::abs(pet.pack.hitZones.standBeretY - 0.80) > 1e-9 ||
+        std::abs(pet.pack.hitZones.seatBeretY - 0.63) > 1e-9)
+        return fail("built-in beret zones");
+    if (touchZone(0.5, 0.90, false, pet.pack.hitZones) != PetTouch::Beret ||
+        touchZone(0.5, 0.78, false, pet.pack.hitZones) != PetTouch::Head)
+        return fail("pack stand beret split");
+    if (touchZone(0.5, 0.70, true, pet.pack.hitZones) != PetTouch::Beret ||
+        touchZone(0.5, 0.60, true, pet.pack.hitZones) != PetTouch::Head)
+        return fail("pack seat beret split");
     DropPlan seatedDrop(DropCause::LostSupport, 180, 1, 40, 0, 100, 80, 0, 1800);
     if (seatedDrop.pose(0) >= 12) return fail("seated fall starts from the sit pose");
     if (seatedDrop.pose(0.20) < 15) return fail("seated fall reaches half-standing by 0.2s");
@@ -570,10 +620,19 @@ int main(int argc, char** argv) {
             if (line.empty() || lines.memory.recent(line)) return fail("dialogue rotation");
             lines.shown(line, now);
             if (!lines.candidate("lift", 12, now + 5.99, 0).empty()) return fail("global dialogue cooldown");
+            if (lines.candidate("lift", 12, now + 6.00, 0).empty()) return fail("cooldown ends at 6.00");
         }
         if (lines.candidate("general", 23, 72, 0) != "這麼晚了，別太勉強自己。" ||
             lines.candidate("leftShoe", 12, 72, 0) == lines.candidate("rightShoe", 12, 72, 0))
             return fail("dialogue filters");
+        if (lines.candidate("beret", 12, 72, 0).empty() || lines.candidate("repeat", 12, 72, 0).empty())
+            return fail("beret and repeat lines");
+        {
+            Rules::Dialogue fresh;
+            auto a = fresh.candidate("beret", 12, 0, 1);
+            auto b = fresh.candidate("beret", 12, 0, 1);
+            if (a.empty() || a != b) return fail("contacts do not change candidates");
+        }
         Rect area{-1080, -400, 1080, 1920};
         for (int width : {108, 144, 180, 216}) {
             for (double x : {area.x, area.maxX() - width}) {
@@ -607,6 +666,90 @@ int main(int argc, char** argv) {
         talk.drag({point.x + 40, point.y + 150});
         talk.release(1, {point.x + 40, point.y + 150});
         if (host.lines.size() != 1) return fail("rapid drag speech");
+
+        auto clickAt = [](Companion& pet, double nx, double ny, int clicks) {
+            Pt p{pet.position.x + pet.panelW() * nx, pet.position.y + pet.panelH() * ny};
+            pet.grab(p);
+            pet.release(clicks, p);
+        };
+        auto confirm = [&](Companion& pet, StubHost& host) {
+            host.now += 0.40;
+            pet.tick();
+        };
+        Companion hat;
+        StubHost hatHost;
+        if (!hat.loadPack(pack, extras)) return fail("beret pack");
+        hat.host = &hatHost;
+        hat.start(hatHost.now);
+        clickAt(hat, 0.50, 0.90, 1);
+        hatHost.now += 0.20;
+        hat.tick();
+        if (!hatHost.lines.empty()) return fail("beret tap waits for double click");
+        confirm(hat, hatHost);
+        if (hatHost.lines.size() != 1) return fail("beret single click speech");
+        const std::string beretLine = hatHost.lines.back();
+        if (beretLine != "這頂貝雷帽戴著剛好。" && beretLine != "帽子還穩穩的。" &&
+            beretLine != "輕一點，帽緣有點軟。" && beretLine != "你是在看我的帽子嗎？")
+            return fail("beret uses hat lines");
+        clickAt(hat, 0.50, 0.90, 2);
+        confirm(hat, hatHost);
+        if (hatHost.lines.size() != 1) return fail("double click stays silent");
+        if (hat.tapRepeat.count != 0) return fail("double click clears repeat");
+
+        clickAt(hat, 0.50, 0.90, 1);
+        confirm(hat, hatHost);
+        clickAt(hat, 0.50, 0.90, 1);
+        confirm(hat, hatHost);
+        if (hat.tapRepeat.count != 2) return fail("same zone counts confirmed taps");
+        hat.dialogue.memory.cooldown = 0;
+        hat.dialogue.lastShown = -1e9;
+        clickAt(hat, 0.50, 0.90, 1);
+        confirm(hat, hatHost);
+        if (hat.tapRepeat.count != 3) return fail("third tap counted");
+        const std::string tease = hatHost.lines.back();
+        if (tease != "我還在這裡喔。" && tease != "嗯，我有注意到。" &&
+            tease != "慢慢來，不用一直點。" && tease != "怎麼了，還有事嗎？")
+            return fail("third tap uses repeat lines");
+
+        clickAt(hat, 0.50, 0.90, 1);
+        confirm(hat, hatHost);
+        hatHost.now += 3.01;
+        clickAt(hat, 0.50, 0.90, 1);
+        confirm(hat, hatHost);
+        if (hat.tapRepeat.count != 1) return fail("repeat timeout resets");
+
+        clickAt(hat, 0.50, 0.90, 1);
+        confirm(hat, hatHost);
+        clickAt(hat, 0.50, 0.55, 1);
+        confirm(hat, hatHost);
+        if (hat.tapRepeat.count != 1 || hat.tapRepeat.zone != "coat") return fail("zone change resets");
+
+        clickAt(hat, 0.50, 0.90, 1);
+        confirm(hat, hatHost);
+        Pt dragFrom{hat.position.x + hat.panelW() * 0.50, hat.position.y + hat.panelH() * 0.90};
+        hat.grab(dragFrom);
+        hat.drag({dragFrom.x + 40, dragFrom.y + 20});
+        hat.release(1, {dragFrom.x + 40, dragFrom.y + 20});
+        if (hat.tapRepeat.count != 0) return fail("drag clears repeat");
+    }
+
+    {
+        auto dir = std::filesystem::temp_directory_path() /
+            ("dereqina-legacy-pack-" + std::to_string(std::chrono::steady_clock::now().time_since_epoch().count()));
+        std::filesystem::copy(pack, dir, std::filesystem::copy_options::recursive);
+        std::ofstream(dir / "character.json") <<
+            "{\n  \"id\": \"dereqina\",\n  \"hitZones\": {\n"
+            "    \"standHeadY\": 0.765,\n    \"seatHeadY\": 0.57,\n"
+            "    \"standShoeY\": 0.28,\n    \"seatShoeY\": 0.30,\n"
+            "    \"shoulderY\": 0.42,\n    \"shoulderX\": 0.089\n  }\n}\n";
+        Companion legacy;
+        if (!legacy.loadPack(dir.string(), extras)) return fail("legacy pack");
+        if (legacy.pack.hitZones.hasBeret()) return fail("legacy pack keeps old zones");
+        if (touchZone(0.5, 0.90, false, legacy.pack.hitZones) != PetTouch::Head)
+            return fail("legacy hat stays head");
+        if (touchZone(0.5, 0.70, true, legacy.pack.hitZones) != PetTouch::Head)
+            return fail("legacy seat hat stays head");
+        std::filesystem::remove_all(dir);
     }
 
     {

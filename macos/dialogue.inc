@@ -58,6 +58,14 @@ full|*|準備出發了嗎？
 full|*|這下不用再等了。
 full|*|答應提醒你的事，我可沒忘。
 full|*|想好要去哪裡了嗎？
+beret|*|這頂貝雷帽戴著剛好。
+beret|*|帽子還穩穩的。
+beret|*|輕一點，帽緣有點軟。
+beret|*|你是在看我的帽子嗎？
+repeat|*|我還在這裡喔。
+repeat|*|嗯，我有注意到。
+repeat|*|慢慢來，不用一直點。
+repeat|*|怎麼了，還有事嗎？
 general|morning|今天也請多指教啦。
 general|day|嗯，我在這裡呢。
 general|evening|忙了一天，辛苦了。

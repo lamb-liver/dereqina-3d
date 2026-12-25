@@ -114,6 +114,7 @@ struct Companion {
     PetTouch grabbedZone = PetTouch::Coat;
     std::optional<std::pair<std::string, double>> anticipation;
     Rules::Dialogue dialogue;
+    Rules::TapRepeat tapRepeat;
     double singleTapUntil = 0;
     bool seatedTap = false;
     int pendingClicks = 0;
