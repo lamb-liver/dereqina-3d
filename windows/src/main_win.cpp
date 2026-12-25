@@ -1,4 +1,4 @@
-// 德蕾琪娜 3D 0.7.3 — Windows x64（Win32 分層視窗、系統匣、認證管理員、WinHTTP）
+// 德蕾琪娜 3D 0.7.4 — Windows x64（Win32 分層視窗、系統匣、認證管理員、WinHTTP）
 #ifndef _WIN32_WINNT
 #define _WIN32_WINNT 0x0A00
 #endif
@@ -120,6 +120,8 @@ struct WinApp {
     NOTIFYICONDATAW nid{};
     bool pass = false;
     std::string hintText;
+    double hintUntil = 0;
+    bool hintCheck = false;
     UINT trayMsg = WM_APP + 1;
     double quitAfter = 0, start = 0;
     HANDLE recoverEvent = nullptr;
@@ -181,13 +183,28 @@ static bool looksLikeGame(const std::string& path, const std::string& title) {
            t.find("絕區零") != std::string::npos || t.find("zenless") != std::string::npos;
 }
 
+static int frameExtended = 0, frameRect = 0;
+
+static bool windowFrame(HWND hwnd, RECT& r) {
+    RECT ext{};
+    HRESULT hr = DwmGetWindowAttribute(hwnd, DWMWA_EXTENDED_FRAME_BOUNDS, &ext, sizeof(ext));
+    if (SUCCEEDED(hr) && ext.right - ext.left >= 12 && ext.bottom - ext.top >= 12) {
+        r = ext;
+        frameExtended++;
+        return true;
+    }
+    if (!GetWindowRect(hwnd, &r)) return false;
+    if (r.right - r.left < 12 || r.bottom - r.top < 12) return false;
+    frameRect++;
+    return true;
+}
+
 static BOOL CALLBACK enumWins(HWND hwnd, LPARAM lp) {
     auto* pack = reinterpret_cast<std::pair<std::vector<ActivityWindow>*, std::map<DWORD, std::string>>*>(lp);
     auto* out = pack->first;
     if (!IsWindowVisible(hwnd) || hwnd == gApp->panel || hwnd == gApp->hover || hwnd == gApp->hint) return TRUE;
     RECT r{};
-    if (!GetWindowRect(hwnd, &r)) return TRUE;
-    if (r.right - r.left < 12 || r.bottom - r.top < 12) return TRUE;
+    if (!windowFrame(hwnd, r)) return TRUE;
     DWORD pid = 0; GetWindowThreadProcessId(hwnd, &pid);
     int virtH = GetSystemMetrics(SM_CYVIRTUALSCREEN);
     int virtY = GetSystemMetrics(SM_YVIRTUALSCREEN);
@@ -248,6 +265,10 @@ bool WinHost::onBattery() {
 }
 
 static int fullPresents = 0, movePresents = 0, skipPresents = 0, trayModifies = 0;
+static int trayAdds = 0, hintTextPx = -1;
+static int lastTray = -1;
+static std::wstring lastTip;
+static UINT wmTaskbarCreated = 0;
 
 static Surface* surfaceFor(WinApp* app, HWND hwnd) {
     if (hwnd == app->hover) return &app->hoverSurf;
@@ -337,14 +358,80 @@ void WinHost::requestRedraw() {
     RECT r; GetWindowRect(app->panel, &r);
     present(app, app->panel, c, r.left, r.top);
 }
-void WinHost::showHint(const std::string& text, const std::string&, double, bool, double) {
+static void paintHintText(Canvas& c, HFONT font, const std::wstring& text, int left) {
+    if (!font || text.empty() || c.w < 8 || c.h < 8) return;
+    BITMAPINFO bi{};
+    bi.bmiHeader.biSize = sizeof(BITMAPINFOHEADER);
+    bi.bmiHeader.biWidth = c.w;
+    bi.bmiHeader.biHeight = -c.h;
+    bi.bmiHeader.biPlanes = 1;
+    bi.bmiHeader.biBitCount = 32;
+    bi.bmiHeader.biCompression = BI_RGB;
+    void* bits = nullptr;
+    HDC screen = GetDC(nullptr);
+    HBITMAP dib = CreateDIBSection(screen, &bi, DIB_RGB_COLORS, &bits, nullptr, 0);
+    HDC mem = dib ? CreateCompatibleDC(screen) : nullptr;
+    ReleaseDC(nullptr, screen);
+    if (!dib || !mem || !bits) {
+        if (mem) DeleteDC(mem);
+        if (dib) DeleteObject(dib);
+        return;
+    }
+    HGDIOBJ oldBmp = SelectObject(mem, dib);
+    HGDIOBJ oldFont = SelectObject(mem, font);
+    SetBkMode(mem, TRANSPARENT);
+    SetTextColor(mem, RGB(240, 240, 240));
+    RECT rc{left, 0, c.w - 8, c.h};
+    DrawTextW(mem, text.c_str(), -1, &rc, DT_LEFT | DT_VCENTER | DT_SINGLELINE | DT_END_ELLIPSIS);
+    auto* src = static_cast<uint8_t*>(bits);
+    int bright = 0;
+    for (int y = 0; y < c.h; y++) {
+        for (int x = 0; x < c.w; x++) {
+            uint8_t* s = src + (size_t(y) * c.w + x) * 4;
+            int cov = s[0];
+            if (s[1] > cov) cov = s[1];
+            if (s[2] > cov) cov = s[2];
+            if (cov < 24) continue;
+            c.blendPixel(x, y, 240, 240, 240, uint8_t(cov));
+            if (cov > 180) bright++;
+        }
+    }
+    hintTextPx = bright;
+    SelectObject(mem, oldFont);
+    SelectObject(mem, oldBmp);
+    DeleteDC(mem);
+    DeleteObject(dib);
+}
+
+void WinHost::showHint(const std::string& text, const std::string&, double seconds, bool battery, double frac) {
     app->hintText = text;
+    app->hintUntil = mono() + (seconds > 0.2 ? seconds : 6);
     if (!app->hint) return;
-    Canvas c; c.resize(280, 30);
-    drawHintPill(c, text, false, 1);
-    RECT r; GetWindowRect(app->panel, &r);
-    present(app, app->hint, c, r.left + (r.right - r.left) / 2 - 140, std::max(0, int(r.top) - 64));
+    std::wstring ws = W(text);
+    int left = battery ? 30 : 12;
+    HFONT font = CreateFontW(-16, 0, 0, 0, FW_NORMAL, FALSE, FALSE, FALSE, DEFAULT_CHARSET,
+                              OUT_DEFAULT_PRECIS, CLIP_DEFAULT_PRECIS, ANTIALIASED_QUALITY,
+                              DEFAULT_PITCH | FF_DONTCARE, L"Microsoft JhengHei UI");
+    HDC screen = GetDC(nullptr);
+    HGDIOBJ old = SelectObject(screen, font);
+    SIZE sz{};
+    if (!ws.empty()) GetTextExtentPoint32W(screen, ws.c_str(), int(ws.size()), &sz);
+    SelectObject(screen, old);
+    ReleaseDC(nullptr, screen);
+    int width = int(sz.cx) + left + 18;
+    if (width < 180) width = 180;
+    if (width > 640) width = 640;
+    Canvas c;
+    c.resize(width, 32);
+    drawHintPill(c, text, battery, frac);
+    paintHintText(c, font, ws, left);
+    if (font) DeleteObject(font);
+    RECT r{};
+    GetWindowRect(app->panel, &r);
+    present(app, app->hint, c, r.left + (r.right - r.left) / 2 - c.w / 2, std::max(0, int(r.top) - 68));
     ShowWindow(app->hint, SW_SHOWNOACTIVATE);
+    if (app->hintCheck)
+        std::fprintf(stderr, "hint textpx=%d w=%d sec=%.1f\n", hintTextPx, c.w, seconds);
 }
 void WinHost::announcePass(bool passing) {
     std::string how = "系統匣選單恢復";
@@ -394,8 +481,6 @@ void WinHost::syncChrome() {
         if (hoverShown) ShowWindow(app->hover, SW_HIDE);
         hoverShown = false;
     }
-    static int lastTray = -1;
-    static std::wstring lastTip;
     int ind = app->pet.trayIndicator();
     std::wstring tip = W(std::string(DEREQINA_VERSION_LABEL) + " · " + app->pet.activityName());
     if (ind == lastTray && tip == lastTip) return;
@@ -914,7 +999,45 @@ static void showMenu(HWND hwnd) {
     }
 }
 
+static void addTrayIcon(WinApp* app) {
+    if (!app || !app->trayWnd) return;
+    app->nid.cbSize = sizeof(app->nid);
+    app->nid.hWnd = app->trayWnd;
+    app->nid.uID = 1;
+    app->nid.uFlags = NIF_MESSAGE | NIF_TIP | NIF_ICON;
+    app->nid.uCallbackMessage = WM_TRAY;
+    app->nid.hIcon = LoadIconW(GetModuleHandleW(nullptr), MAKEINTRESOURCEW(1));
+    Shell_NotifyIconW(NIM_ADD, &app->nid);
+    trayAdds++;
+    lastTray = -1;
+    lastTip.clear();
+}
+
+static int runKeyPresent() {
+    HKEY key = nullptr;
+    if (RegOpenKeyExW(HKEY_CURRENT_USER, L"Software\\Microsoft\\Windows\\CurrentVersion\\Run",
+                      0, KEY_READ, &key) != ERROR_SUCCESS) return 0;
+    int found = 0;
+    for (DWORD i = 0; ; i++) {
+        wchar_t name[256];
+        DWORD n = 256, type = 0, cb = 0;
+        if (RegEnumValueW(key, i, name, &n, nullptr, &type, nullptr, &cb) != ERROR_SUCCESS) break;
+        for (DWORD k = 0; k < n; k++) {
+            if (name[k] >= L'A' && name[k] <= L'Z') name[k] = wchar_t(name[k] - L'A' + L'a');
+        }
+        if (wcsstr(name, L"dereqina")) found = 1;
+    }
+    RegCloseKey(key);
+    return found;
+}
+
 static LRESULT CALLBACK panelProc(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp) {
+    if (wmTaskbarCreated && msg == wmTaskbarCreated && gApp) {
+        Shell_NotifyIconW(NIM_DELETE, &gApp->nid);
+        addTrayIcon(gApp);
+        gApp->host.syncChrome();
+        return 0;
+    }
     auto* app = gApp;
     switch (msg) {
     case WM_LBUTTONDOWN: {
@@ -1022,6 +1145,11 @@ static LRESULT CALLBACK trayProc(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp) {
         if (gApp->quitAfter > 0 && lastTick > 0) tickMs.push_back((now - lastTick) * 1000.0);
         lastTick = now;
         gApp->pet.tick();
+        if (gApp->hint && gApp->hintUntil > 0 && now >= gApp->hintUntil) {
+            ShowWindow(gApp->hint, SW_HIDE);
+            if (gApp->hintCheck) std::fprintf(stderr, "hint hidden\n");
+            gApp->hintUntil = 0;
+        }
         if (wp == 2) gApp->pet.refreshActivity();
         if (gApp->recoverEvent && WaitForSingleObject(gApp->recoverEvent, 0) == WAIT_OBJECT_0)
             showRecovery(gApp);
@@ -1037,6 +1165,9 @@ static LRESULT CALLBACK trayProc(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp) {
                              gaps.size(), at(0.50), at(0.95), at(0.99), gaps.back());
                 std::fprintf(stderr, "present full=%d move=%d skip=%d tray=%d\n",
                              fullPresents, movePresents, skipPresents, trayModifies);
+                std::fprintf(stderr, "frame ext=%d rect=%d trayAdd=%d monitors=%d runkey=%d hintpx=%d\n",
+                             frameExtended, frameRect, trayAdds, GetSystemMetrics(SM_CMONITORS),
+                             runKeyPresent(), hintTextPx);
             }
             PostQuitMessage(0);
         }
@@ -1147,7 +1278,7 @@ static void showRecovery(WinApp* app) {
 int WINAPI wWinMain(HINSTANCE, HINSTANCE, PWSTR, int) {
     int argc = 0;
     LPWSTR* argv = CommandLineToArgvW(GetCommandLineW(), &argc);
-    bool selfTest = false;
+    bool selfTest = false, hintCheck = false;
     std::wstring packW, extrasW;
     double quitAfter = 0;
     for (int i = 1; i < argc; i++) {
@@ -1157,6 +1288,7 @@ int WINAPI wWinMain(HINSTANCE, HINSTANCE, PWSTR, int) {
         else if (a == L"--pack" && i + 1 < argc) packW = argv[++i];
         else if (a == L"--extras" && i + 1 < argc) extrasW = argv[++i];
         else if (a == L"--quit-after" && i + 1 < argc) quitAfter = _wtof(argv[++i]);
+        else if (a == L"--hint-check") hintCheck = true;
     }
     LocalFree(argv);
     std::wstring dir = exeDir();
@@ -1183,12 +1315,15 @@ int WINAPI wWinMain(HINSTANCE, HINSTANCE, PWSTR, int) {
         return 0;
     }
 
-    HANDLE mutex = CreateMutexW(nullptr, TRUE, L"Local\\Dereqina3D");
+    bool probe = quitAfter > 0 || hintCheck;
+    HANDLE mutex = CreateMutexW(nullptr, TRUE, probe ? L"Local\\Dereqina3DQuitAfter" : L"Local\\Dereqina3D");
     DWORD mutexErr = GetLastError();
-    HANDLE recover = CreateEventW(nullptr, FALSE, FALSE, L"Local\\Dereqina3DRecover");
+    HANDLE recover = CreateEventW(nullptr, FALSE, FALSE, probe ? L"Local\\Dereqina3DQuitAfterRecover" : L"Local\\Dereqina3DRecover");
     if (mutexErr == ERROR_ALREADY_EXISTS) {
-        HANDLE existing = OpenEventW(EVENT_MODIFY_STATE, FALSE, L"Local\\Dereqina3DRecover");
-        if (existing) { SetEvent(existing); CloseHandle(existing); }
+        if (!probe) {
+            HANDLE existing = OpenEventW(EVENT_MODIFY_STATE, FALSE, L"Local\\Dereqina3DRecover");
+            if (existing) { SetEvent(existing); CloseHandle(existing); }
+        }
         if (recover) CloseHandle(recover);
         if (mutex) CloseHandle(mutex);
         return 0;
@@ -1202,6 +1337,7 @@ int WINAPI wWinMain(HINSTANCE, HINSTANCE, PWSTR, int) {
     app.recoverEvent = recover;
     app.pet.platform = Safety::Platform::Windows;
     app.quitAfter = quitAfter;
+    app.hintCheck = hintCheck;
     app.start = mono();
     if (!app.pet.loadPack(U(packW), U(extrasW))) {
         MessageBoxW(nullptr, W(app.pet.pack.error).c_str(), L"無法開啟影格包", MB_ICONERROR);
@@ -1229,14 +1365,13 @@ int WINAPI wWinMain(HINSTANCE, HINSTANCE, PWSTR, int) {
     tw.lpszClassName = L"Dereqina3DTray";
     RegisterClassW(&tw);
     app.trayWnd = CreateWindowW(L"Dereqina3DTray", L"tray", 0, 0, 0, 0, 0, HWND_MESSAGE, nullptr, tw.hInstance, nullptr);
-    app.nid.cbSize = sizeof(app.nid);
-    app.nid.hWnd = app.trayWnd;
-    app.nid.uID = 1;
-    app.nid.uFlags = NIF_MESSAGE | NIF_TIP | NIF_ICON;
-    app.nid.uCallbackMessage = WM_TRAY;
-    app.nid.hIcon = LoadIconW(GetModuleHandleW(nullptr), MAKEINTRESOURCEW(1));
-    Shell_NotifyIconW(NIM_ADD, &app.nid);
+    wmTaskbarCreated = RegisterWindowMessageW(L"TaskbarCreated");
+    addTrayIcon(&app);
     registerHotkeys(&app);
+    if (app.hintCheck) {
+        app.host.showHint("提示文字檢查", "info", 2, false, 1);
+        if (wmTaskbarCreated) SendMessageW(app.panel, wmTaskbarCreated, 0, 0);
+    }
     if (app.pet.hotkeyUpgradeNotice || !app.hotkeyError.empty()) {
         std::string msg = app.pet.hotkeyUpgradeNotice
             ? "先前的預設快捷鍵可能與系統衝突或註冊失敗，請從系統匣選單重新指定。"
@@ -1254,7 +1389,7 @@ int WINAPI wWinMain(HINSTANCE, HINSTANCE, PWSTR, int) {
     }
     KillTimer(app.trayWnd, 1);
     KillTimer(app.trayWnd, 2);
-    app.pet.savePrefs();
+    if (app.quitAfter <= 0) app.pet.savePrefs();
     Shell_NotifyIconW(NIM_DELETE, &app.nid);
     unregisterHotkeys(&app);
     if (app.panel) DestroyWindow(app.panel);

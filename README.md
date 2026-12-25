@@ -4,17 +4,17 @@
 
 **[MIT 授權](LICENSE)只涵蓋本專案有權授權的原創程式碼。[美術、角色、預渲染影格等素材明確排除](macos/NOTICE.txt)。** 倉庫公開範圍含原始碼、素材、測試附件與歷史版本，尚未正式發行安裝包。 macOS 是首階段驗收平台，Windows 實機測試另行安排，Linux 為附帶維護。自動建置產物僅供開發驗證。[連動與隱私](#hoyolab-與隱私)
 
-德蕾琪娜 3D **0.7.3** 是可坐在窗沿、在桌面活動的陪伴角色。角色由 3D 模型預渲染，以透明影格播放。macOS、Linux、Windows 共用 `macos/pack` 與 `macos/Extras`，內建 26 個動作 ID（含方向及姿勢變體），原始動畫每秒 15 格。版本號三平台都是 0.7.3。0.7.2 的視窗實體像素只在 Windows。0.7.3 讓 Windows 在畫面與系統匣沒有變化時不再重送。
+德蕾琪娜 3D **0.7.4** 是可坐在窗沿、在桌面活動的陪伴角色。角色由 3D 模型預渲染，以透明影格播放。macOS、Linux、Windows 共用 `macos/pack` 與 `macos/Extras`，內建 26 個動作 ID（含方向及姿勢變體），原始動畫每秒 15 格。版本號三平台都是 0.7.4。0.7.2 的視窗實體像素只在 Windows。0.7.3 讓 Windows 在畫面與系統匣沒有變化時不再重送。0.7.4 讓 Windows 用 DWM 可見外框對齊窗沿，並在既有提示底板上畫出文字。
 
 核心陪伴、窗沿坐下、提醒與手動電量估算都可離線使用，不需帳號。HoYoLAB 絕區零電量同步是選用功能，macOS、Linux 與 Windows 都可連動、選擇伺服器（含歐服 `prod_gf_eu`）與解除連動。
 
 [macOS 0.7.1](macos/README.md) 將常用影格的快取擴展到 108～216 pt。選單會優先顯示角色收起或無法點擊的原因，計時穿透會顯示剩餘分鐘。
 
-## 0.7.3 平台一覽
+## 0.7.4 平台一覽
 
 | | macOS | Linux | Windows |
 | --- | --- | --- | --- |
-| 版本 | 0.7.3 | 0.7.3 | 0.7.3 |
+| 版本 | 0.7.4 | 0.7.4 | 0.7.4 |
 | 架構與系統 | Apple Silicon，macOS 13 以上 | X11；GTK 3／Cairo／Xlib | Win32 x64；Windows 10 1703 以上或 Windows 11 |
 | 建置 | `bash macos/build.sh` | `cd linux && ./build.sh` | 在 Linux 執行 `cd windows && sh build_win.sh` |
 | 產物 | 專案根目錄 `德蕾琪娜3D.app` | `linux/dereqina-pet` | `windows/dist/DereqinaPet.exe`（須與 `pack`、`Extras` 同層） |
@@ -157,7 +157,7 @@ macOS 會先驗證整包，確認使用後才替換角色。若驗證失敗，�
 
 ## 持續整合
 
-[CI 工作流程](.github/workflows/ci.yml) 會建置 macOS、Linux、Windows 的 0.7.3 產物。Linux 建置會跑主機測試與 `--self-test`；Windows 交叉編譯前會跑主機測試。
+[CI 工作流程](.github/workflows/ci.yml) 會建置 macOS、Linux、Windows 的 0.7.4 產物。Linux 建置會跑主機測試與 `--self-test`；Windows 交叉編譯前會跑主機測試。
 
 - [macOS 說明](macos/README.md)
 - [Linux 說明](linux/README.md)

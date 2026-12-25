@@ -1,6 +1,8 @@
-# 德蕾琪娜 3D 0.7.3 · Windows
+# 德蕾琪娜 3D 0.7.4 · Windows
 
-Win32 x64 分層視窗、系統匣、認證管理員、WinHTTP。版本字串 `0.7.3`。需求：Windows 10 1703 以上或 Windows 11，64 位元。資訊清單宣告 Per-Monitor V2 DPI。
+Win32 x64 分層視窗、系統匣、認證管理員、WinHTTP。版本字串 `0.7.4`。需求：Windows 10 1703 以上或 Windows 11，64 位元。資訊清單宣告 Per-Monitor V2 DPI。
+
+0.7.4 的窗沿改看 `DWMWA_EXTENDED_FRAME_BOUNDS`。這和 `GetWindowRect` 在 Per-Monitor V2 下都是實體像素；延伸框失敗或太小時才退回 `GetWindowRect`。系統匣廣播 `TaskbarCreated` 由角色視窗接收，因為 `HWND_MESSAGE` 收不到廣播。收到後先刪除再重新加入圖示。提示文字只在 Windows 用 GDI 畫進既有底板，共用的 `drawHintPill` 仍不畫字，也沒有改成 Toast。這台只有一個螢幕，沒有重啟 Explorer，也沒有跑《絕區零》。純桌面陪伴、完全離線、收起時停止同步仍只在 macOS。`--quit-after` 結束時不寫回設定，並和 `--hint-check` 使用另一個 mutex，避免叫出已經在跑的個體。
 
 0.7.3 在 Windows 上分開保存角色、懸停列與提示的畫面。像素和位置都沒變就不再呼叫 `UpdateLayeredWindow`；只有位置變了就只移動視窗。系統匣圖示與提示文字沒變就不再重建、不再 `NIM_MODIFY`。視窗列舉在 0.25 秒內重用，同一個行程的路徑只讀一次。Mac 與 Linux 的繪製路徑沒有改。
 
