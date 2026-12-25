@@ -242,7 +242,7 @@ extension Companion3D {
         position = savedOrigin(display)
         panel.setFrame(NSRect(origin:position,size:panelSize),display:true)
         positionCloseButton()
-        enterState(.perched, clip: "perch", now: now)
+        enterState(.idle, clip: "idle", now: now)
         panel.orderFrontRegardless()
     }
 }

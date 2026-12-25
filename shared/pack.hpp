@@ -1,4 +1,5 @@
 #pragma once
+#include "physics.hpp"
 #include <cstdint>
 #include <map>
 #include <memory>
@@ -45,6 +46,8 @@ public:
     std::string rootURL;
     std::string extrasURL;
     PackManifest manifest;
+    std::string characterId = "dereqina";
+    HitZones hitZones;
     const int maxCachedClips = 4;
     bool hasPoses = false;
     std::string error;

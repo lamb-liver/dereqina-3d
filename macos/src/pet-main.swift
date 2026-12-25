@@ -461,7 +461,7 @@ final class Companion3D: NSObject, NSApplicationDelegate {
             panel.setFrameOrigin(position)
             stateTimeLeft = PetRuntime.random(2.2...5.2)
         }
-        if refuge != nil { enterState(.perched, clip: "perch", now: now) }
+        if refuge != nil { enterState(.idle, clip: "idle", now: now) }
         else { enterState(.idle, clip: "idle", now: now) }
         panel.ignoresMouseEvents = true
         syncMenu()
@@ -2025,7 +2025,7 @@ final class Companion3D: NSObject, NSApplicationDelegate {
         guard status.interactive, !passThrough else { return }
         cancelPendingTurn()
         let f=panel.frame
-        let grabbedZone = PetTouch.zone(x:(point.x-f.minX)/f.width,y:(point.y-f.minY)/f.height,seated:seat != nil)
+        let grabbedZone = PetTouch.zone(x:(point.x-f.minX)/f.width,y:(point.y-f.minY)/f.height,seated:seat != nil, zones: pack.hitZones)
         let now = PetRuntime.uptime()
         let zone: PetTouch = canRespond && pack.hasPoses ? grabbedZone : .coat
         let matching = pendingTap == zone && (clicks == nil || clicks == 2)
@@ -2405,7 +2405,7 @@ final class Companion3D: NSObject, NSApplicationDelegate {
                 }
                 change=score
             }
-            if next == .idle && c.spec.loop && source.clip.spec.id != id {
+            if (next == .idle || next == .perched) && firstFrame == 0 && c.spec.loop && source.clip.spec.id != id {
                 var best = targetFrame, score = change
                 for i in stride(from:1,to:c.spec.frames,by:max(1,c.spec.frames/30)) {
                     let candidate=DisplaySample(clip:c,index:i,flipped:flip)
@@ -2747,7 +2747,7 @@ final class Companion3D: NSObject, NSApplicationDelegate {
             let clearance = max(0, position.y - floorOrigin(in: area))
             let pose = contactShadowPose(clearance: Double(clearance), panelH: Double(panel.frame.height),
                                          motion: walkSpeed, squashY: squash.scaleY,
-                                         seated: seat != nil || refuge != nil)
+                                         seated: seat != nil)
             view.shadowWidthScale = CGFloat(pose.width)
             view.shadowHeightScale = CGFloat(pose.height)
         }

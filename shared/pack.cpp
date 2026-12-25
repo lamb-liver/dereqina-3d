@@ -223,6 +223,8 @@ void PetPack::adopt(PetPack& other) {
     rootURL = std::move(other.rootURL);
     extrasURL = std::move(other.extrasURL);
     manifest = std::move(other.manifest);
+    characterId = std::move(other.characterId);
+    hitZones = other.hitZones;
     hasPoses = other.hasPoses;
     error = std::move(other.error);
     croppedFrames = std::move(other.croppedFrames);
@@ -241,6 +243,8 @@ bool PetPack::load(const std::string& packDir, const std::string& extrasDir) {
     lruOrder.clear();
     failed.clear();
     hasPoses = false;
+    characterId = "dereqina";
+    hitZones = {};
     croppedFrames.clear();
     rootURL = packDir;
     extrasURL = extrasDir;
@@ -264,6 +268,30 @@ bool PetPack::load(const std::string& packDir, const std::string& extrasDir) {
     }
     std::string text(manBytes.begin(), manBytes.end());
     if (!parseManifest(text, manifest, error)) return false;
+    {
+        std::vector<uint8_t> characterBytes;
+        if (readFile(joinPath(packDir, "character.json"), characterBytes, 20000)) {
+            try {
+                Json j = parseJson(std::string(characterBytes.begin(), characterBytes.end()));
+                std::string id = j.str("id");
+                if (!id.empty()) characterId = id;
+                if (auto* z = j.get("hitZones"); z && z->type == Json::OBJ) {
+                    auto take = [&](const char* key, double fallback) {
+                        double v = z->num(key, fallback);
+                        return (v > 0.05 && v < 0.95) ? v : fallback;
+                    };
+                    hitZones.standHeadY = take("standHeadY", hitZones.standHeadY);
+                    hitZones.seatHeadY = take("seatHeadY", hitZones.seatHeadY);
+                    hitZones.standShoeY = take("standShoeY", hitZones.standShoeY);
+                    hitZones.seatShoeY = take("seatShoeY", hitZones.seatShoeY);
+                    hitZones.shoulderY = take("shoulderY", hitZones.shoulderY);
+                    hitZones.shoulderX = take("shoulderX", hitZones.shoulderX);
+                }
+            } catch (...) {
+                // Missing or damaged character data keeps the built-in zones.
+            }
+        }
+    }
     if (manifest.schema != "dereqina-3d-pack-v1" || manifest.fps < 1 || manifest.fps > 120 ||
         manifest.frameWidth < 1 || manifest.frameWidth > 2048 || manifest.frameHeight < 1 || manifest.frameHeight > 2048 ||
         manifest.maskWidth < 1 || manifest.maskWidth > manifest.frameWidth ||

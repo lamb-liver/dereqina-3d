@@ -105,7 +105,7 @@ struct DropPlan {
         if (t < contactTime()) {
             if (contactPose > 29 && startPose >= 12) return mix(startPose, contactPose, t / std::max(0.001, contactTime()));
             bool seated = startPose < 12;
-            double tuckTime = std::min(contactTime() * (seated ? 0.80 : 0.52), seated ? 0.40 : 0.24);
+            double tuckTime = std::min(contactTime() * (seated ? 0.80 : 0.52), seated ? 0.18 : 0.24);
             double reachTime = std::min(contactTime() * (seated ? 0.19 : 0.32), 0.19);
             double extend = contactTime() - reachTime;
             double depth = clampd((extend - tuckTime) / 0.56, 0, 1);
@@ -202,10 +202,19 @@ struct FollowThrough {
 
 enum class PetTouch { Head, Shoulder, Coat, LeftShoe, RightShoe };
 
-inline PetTouch touchZone(double x, double y, bool seated) {
-    if (y >= (seated ? 0.57 : 0.765)) return PetTouch::Head;
-    if (y < (seated ? 0.30 : 0.28)) return x < 0.5 ? PetTouch::LeftShoe : PetTouch::RightShoe;
-    if (!seated && y > 0.42 && std::abs(x - 0.5) > 0.089) return PetTouch::Shoulder;
+struct HitZones {
+    double standHeadY = 0.765;
+    double seatHeadY = 0.57;
+    double standShoeY = 0.28;
+    double seatShoeY = 0.30;
+    double shoulderY = 0.42;
+    double shoulderX = 0.089;
+};
+
+inline PetTouch touchZone(double x, double y, bool seated, const HitZones& zones = {}) {
+    if (y >= (seated ? zones.seatHeadY : zones.standHeadY)) return PetTouch::Head;
+    if (y < (seated ? zones.seatShoeY : zones.standShoeY)) return x < 0.5 ? PetTouch::LeftShoe : PetTouch::RightShoe;
+    if (!seated && y > zones.shoulderY && std::abs(x - 0.5) > zones.shoulderX) return PetTouch::Shoulder;
     return PetTouch::Coat;
 }
 

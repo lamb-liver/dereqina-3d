@@ -50,6 +50,11 @@ int main(int argc, char** argv) {
     if (plan.duration() <= 0 || plan.remaining(0) < 199) return fail("drop plan");
     if (touchZone(0.5, 0.9, false) != PetTouch::Head || touchZone(0.2, 0.1, false) != PetTouch::LeftShoe)
         return fail("touch zones");
+    if (pet.pack.characterId != "dereqina") return fail("character id");
+    if (std::abs(pet.pack.hitZones.standHeadY - 0.765) > 1e-9) return fail("character hit zones");
+    DropPlan seatedDrop(DropCause::LostSupport, 180, 1, 40, 0, 100, 80, 0, 1800);
+    if (seatedDrop.pose(0) >= 12) return fail("seated fall starts from the sit pose");
+    if (seatedDrop.pose(0.20) < 15) return fail("seated fall reaches half-standing by 0.2s");
 
     if (walkEaseFactor(0.04, 2.0) >= 0.25) return fail("easing start");
     if (walkEaseFactor(0.40, 2.0) < 0.98) return fail("easing cruise");
@@ -440,13 +445,16 @@ int main(int argc, char** argv) {
         bool visible = true;
         std::map<std::string, std::string> secrets;
         std::vector<ActivityWindow> wins;
+        std::vector<ScreenInfo> moreScreens;
         std::optional<int> front;
         double uptime() override { return now; }
         double unixNow() override { return unix; }
         Pt cursor() override { return {40, 40}; }
         int buttons() override { return 0; }
         std::vector<ScreenInfo> screens() override {
-            return {ScreenInfo{"0", "螢幕", {0, 0, 1920, 1080}, {0, 0, 1920, 1040}, 1}};
+            std::vector<ScreenInfo> out{ScreenInfo{"0", "螢幕", {0, 0, 1920, 1080}, {0, 0, 1920, 1040}, 1}};
+            out.insert(out.end(), moreScreens.begin(), moreScreens.end());
+            return out;
         }
         std::vector<ActivityWindow> windows() override { return wins; }
         std::optional<int> frontPid() override { return front; }
@@ -533,6 +541,63 @@ int main(int argc, char** argv) {
         std::string leftover;
         if (host.secretRead("ltuid_v2", leftover) || host.secretRead("ltoken_v2", leftover))
             return fail("unlink deletes secrets");
+    }
+
+    {
+        Companion rest;
+        if (!rest.loadPack(pack, extras)) return fail("rest pack");
+        StubHost host;
+        rest.host = &host;
+        rest.start(host.now);
+        ActivityWindow game;
+        game.pid = 99;
+        game.id = 1;
+        game.bounds = {0, 0, 1920, 1080};
+        game.opaque = true;
+        game.game = true;
+        game.onScreen = true;
+        game.layer = 0;
+        host.wins = {game};
+        host.front = 99;
+        host.moreScreens = {ScreenInfo{"1", "副螢幕", {1920, 0, 1920, 1080}, {1920, 0, 1920, 1040}, 1}};
+        rest.refreshActivity();
+        if (!rest.refuge) return fail("fullscreen rest uses the other display");
+        if (rest.activeClipID != "idle" || !rest.shown || rest.shown->spec.id != "idle")
+            return fail("refuge stands on the floor");
+    }
+
+    {
+        Companion fall;
+        if (!fall.loadPack(pack, extras)) return fail("fall pack");
+        StubHost host;
+        fall.host = &host;
+        fall.start(host.now);
+        ActivityWindow sill;
+        sill.pid = 3;
+        sill.id = 7;
+        sill.bounds = {200, 360, 640, 280};
+        sill.onScreen = true;
+        sill.layer = 0;
+        host.wins = {sill};
+        LoadedClip& perch = fall.pack.clip("perch");
+        fall.shown = &perch;
+        fall.shownIndex = 0;
+        fall.activeClipID = "perch";
+        fall.state = PetState::Perched;
+        fall.seat = Seat{7, 0.5};
+        fall.position.y = 360 + 280 - fall.panelH() * fall.pack.manifest.seatYFrac;
+        host.wins.clear();
+        for (int i = 0; i < 12; i++) {
+            host.now += 0.05;
+            fall.tick();
+        }
+        if (fall.activeClipID != "rise" || !fall.shown || fall.shown->spec.id != "rise")
+            return fail("lost sill support keeps the rise clip");
+        if (!fall.drop || fall.drop->pose(0) >= 12) return fail("ledge fall starts seated");
+        host.now += 0.20;
+        fall.tick();
+        if (!fall.drop || fall.drop->pose(fall.clipTime) < 15)
+            return fail("ledge fall is half-standing by 0.2s");
     }
 
     std::fputs(report.c_str(), stdout);
