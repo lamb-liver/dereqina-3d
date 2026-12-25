@@ -154,7 +154,8 @@ void Companion::drag(Pt p) {
         pack.prefetch("rise");
         if (pack.hasPoses && canClick() && !lowPower() && !motionReduced()) pack.prefetch("wind");
         bool fromSeat = seat.has_value() || (shown && (shown->spec.id == "perch" || shown->spec.id == "swing" ||
-                                                       shown->spec.id == "seatpat" || shown->spec.id == "sit"));
+                                                       shown->spec.id == "seatpat" || shown->spec.id == "seattilt" ||
+                                                       shown->spec.id == "sit"));
         // A seated pose cannot stay in the air. Start the held pose at once.
         liftTime = fromSeat ? now - Rules::kHeldPoseDelay : now;
         singleTapUntil = 0;
@@ -222,7 +223,8 @@ void Companion::updateHeldPose(double now) {
             int index = (level.value_or(0)) * 24 + int(f * c.spec.fps) % 24;
             if (!shown || (shown->spec.id != "wriggle" && shown->spec.id != "wind")) {
                 bool fromSeat = shown && (shown->spec.id == "perch" || shown->spec.id == "swing" ||
-                                          shown->spec.id == "seatpat" || shown->spec.id == "sit");
+                                          shown->spec.id == "seatpat" || shown->spec.id == "seattilt" ||
+                                          shown->spec.id == "sit");
                 if (fromSeat) {
                     prevShown = nullptr;
                     crossfade = 1;

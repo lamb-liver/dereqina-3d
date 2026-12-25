@@ -40,8 +40,8 @@ int main(int argc, char** argv) {
         std::fputs(report.c_str(), stderr);
         return 1;
     }
-    if (pet.pack.specCount() != 26) {
-        std::fprintf(stderr, "ERROR: expected 26 clips, got %d\n", pet.pack.specCount());
+    if (pet.pack.specCount() != 29) {
+        std::fprintf(stderr, "ERROR: expected 29 clips, got %d\n", pet.pack.specCount());
         return 1;
     }
     ZZZNote note;
@@ -248,6 +248,23 @@ int main(int argc, char** argv) {
     if (a == b || b == c || a == c) return fail("scheduler repeat");
     life.updateMood(2, 0, 0);
     if (life.mood != Mood::Sleepy) return fail("night sleepy mood");
+    bool sawTilt = false, sawTwirl = false;
+    for (int i = 0; i < 1000; i++) {
+        BehaviorScheduler idleNew;
+        std::string clip = idleNew.pick(i / 1000.0, 14, 0, true, true, 0, true, true);
+        if (clip == "tilt") sawTilt = true;
+        if (clip == "twirl") sawTwirl = true;
+    }
+    if (!sawTilt || !sawTwirl) return fail("standing idle can choose tilt and twirl");
+    for (int i = 0; i < 40; i++) {
+        BehaviorScheduler idleOld;
+        std::string clip = idleOld.pick(i / 40.0, 14, 0, true, true, 0);
+        if (clip == "tilt" || clip == "twirl") return fail("missing idle clips stay unused");
+    }
+    if (!Polish::seatedClip("seattilt") || Polish::largePoseChange("perch", "seattilt"))
+        return fail("seattilt stays seated");
+    if (Polish::largePoseChange("idle", "tilt") || Polish::largePoseChange("twirl", "idle"))
+        return fail("tilt and twirl stay small pose changes");
 
     Safety::HotkeyChord fresh;
     if (fresh.assigned || !Safety::advertisedLabel(fresh).empty()) return fail("fresh hotkeys unassigned");
@@ -529,6 +546,55 @@ int main(int argc, char** argv) {
     if (bad.load("/tmp/dereqina-missing-pack-dir", extras)) return fail("missing pack dir");
     PetPack kept;
     if (!kept.load(pack, extras)) return fail("reload good pack");
+    if (!kept.hasClip("tilt") || !kept.hasClip("seattilt") || !kept.hasClip("twirl"))
+        return fail("new idle clips load");
+    if (kept.clip("tilt").spec.frames != 36 || kept.clip("seattilt").spec.frames != 36 ||
+        kept.clip("twirl").spec.frames != 48)
+        return fail("new idle clip frames");
+    if (!kept.clip("tilt").opaque(0, 0.5, 0.5, false, kept.manifest.alphaThreshold))
+        return fail("tilt mask");
+    if (!kept.clip("seattilt").spec.seated || kept.clip("seattilt").spec.angle != 35)
+        return fail("seattilt seated metadata");
+    {
+        std::ifstream man(pack + "/manifest.json", std::ios::binary);
+        std::string manText((std::istreambuf_iterator<char>(man)), std::istreambuf_iterator<char>());
+        if (sha256Hex(manText) != "1a90fe627dd028e0fa062be83a3400f8ae04bcd5c8799b110595fa13c58dd16b")
+            return fail("pack manifest hash changed");
+        std::ifstream extraMan(extras + "/manifest.json");
+        std::string extraText((std::istreambuf_iterator<char>(extraMan)), std::istreambuf_iterator<char>());
+        if (extraText.find("\"id\": \"tilt\"") == std::string::npos ||
+            extraText.find("\"id\": \"seattilt\"") == std::string::npos ||
+            extraText.find("\"id\": \"twirl\"") == std::string::npos)
+            return fail("extras manifest missing new clips");
+    }
+    {
+        auto oldRoot = std::filesystem::temp_directory_path() / "dereqina-old-extras";
+        std::filesystem::remove_all(oldRoot);
+        std::filesystem::create_directories(oldRoot);
+        std::filesystem::copy(extras, oldRoot / "Extras", std::filesystem::copy_options::recursive);
+        auto manPath = oldRoot / "Extras" / "manifest.json";
+        std::ifstream in(manPath);
+        std::string text((std::istreambuf_iterator<char>(in)), std::istreambuf_iterator<char>());
+        auto tiltAt = text.find("\"id\": \"tilt\"");
+        if (tiltAt == std::string::npos) return fail("extras manifest missing tilt");
+        auto tiltObj = text.rfind('{', tiltAt);
+        auto comma = text.rfind(',', tiltObj);
+        if (tiltObj == std::string::npos || comma == std::string::npos) return fail("old extras rewrite");
+        std::ofstream(manPath) << text.substr(0, comma) << "\n  ]\n}";
+        std::filesystem::remove_all(oldRoot / "Extras" / "frames" / "tilt");
+        std::filesystem::remove_all(oldRoot / "Extras" / "frames" / "seattilt");
+        std::filesystem::remove_all(oldRoot / "Extras" / "frames" / "twirl");
+        std::filesystem::remove(oldRoot / "Extras" / "masks" / "tilt.deflate");
+        std::filesystem::remove(oldRoot / "Extras" / "masks" / "seattilt.deflate");
+        std::filesystem::remove(oldRoot / "Extras" / "masks" / "twirl.deflate");
+        PetPack oldPack;
+        if (!oldPack.load(pack, (oldRoot / "Extras").string())) return fail("old extras should still load");
+        if (!oldPack.hasPoses || oldPack.specCount() != 26 || oldPack.hasClip("tilt") ||
+            oldPack.hasClip("seattilt") || oldPack.hasClip("twirl"))
+            return fail("missing optional clips must be skipped");
+        if (oldPack.clip("tilt").spec.id != "idle") return fail("missing tilt must not hard-swap frames");
+        std::filesystem::remove_all(oldRoot);
+    }
     int specs = kept.specCount();
     PetPack broken;
     if (broken.load("/tmp/dereqina-missing-pack-dir", extras) || kept.specCount() != specs) return fail("failed load keeps previous");

@@ -87,6 +87,7 @@ std::string Companion::activityName() const {
     case PetState::Perched:
         if (activeClipID == "swing") return "晃腿看風景";
         if (activeClipID == "seatpat") return "坐著回應";
+        if (activeClipID == "seattilt") return "坐著歪頭";
         return insideShelf ? "靠窗內側坐著" : "坐在窗沿";
     case PetState::StartWalk:
     case PetState::Walk: return visit ? "去窗邊坐坐" : "散步中";

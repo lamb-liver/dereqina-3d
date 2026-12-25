@@ -825,6 +825,8 @@ final class Companion3D: NSObject, NSApplicationDelegate {
         case "tuck": return "整理頭髮"
         case "stretch": return "伸懶腰"
         case "look": return "轉頭看看"
+        case "tilt": return "慢慢歪頭"
+        case "twirl": return "繞繞側髮"
         case "nuzzle": return "歪頭笑"
         case "boot","leftboot": return "看看靴子"
         case "drowsy": return "打瞌睡"
@@ -843,6 +845,7 @@ final class Companion3D: NSObject, NSApplicationDelegate {
         case .sitDown: return "正在坐下"
         case .perched where activeClipID=="swing": return "晃腿看風景"
         case .perched where activeClipID=="seatpat": return "坐著回應"
+        case .perched where activeClipID=="seattilt": return "坐著歪頭"
         case .perched: return view.insideShelf ? "靠窗內側坐著" : "坐在窗沿"
         case .startWalk, .walk: return approaching != nil ? "靠近游標" : (visit != nil ? "去窗邊坐坐" : "散步中")
         case .stopWalk: return "正在收步"

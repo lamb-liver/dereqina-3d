@@ -103,7 +103,9 @@ void Companion::speakHeld(double now) {
 std::string Companion::nextLifeAction() {
     int hour = localHour();
     if (maybeMorningGreet(host ? host->uptime() : 0)) return "greeting";
-    std::string pick = life.pick(companionRnd(0, 1), hour, social.contacts, pack.stretchEnabled(), pack.hasPoses, social.away);
+    std::string pick = life.pick(companionRnd(0, 1), hour, social.contacts, pack.stretchEnabled(), pack.hasPoses, social.away,
+                                 pack.hasClip("tilt"), pack.hasClip("twirl"));
+    if ((pick == "tilt" && !pack.hasClip("tilt")) || (pick == "twirl" && !pack.hasClip("twirl"))) pick = "look";
     previousLife = pick;
     return pick;
 }

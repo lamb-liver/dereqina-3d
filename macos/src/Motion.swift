@@ -168,11 +168,13 @@ struct BehaviorScheduler {
     var last = "", prev = "", older = ""
     var coolLook = 0.0, coolTuck = 0.0, coolStretch = 0.0, coolBoot = 0.0
     var coolNuzzle = 0.0, coolGreet = 0.0, coolDrowsy = 0.0
+    var coolTilt = 0.0, coolTwirl = 0.0
     var sinceInteract = 1e9
     mutating func tick(_ dt: Double) {
         func cool(_ v: inout Double) { v = max(0, v - dt) }
         cool(&coolLook); cool(&coolTuck); cool(&coolStretch); cool(&coolBoot)
         cool(&coolNuzzle); cool(&coolGreet); cool(&coolDrowsy)
+        cool(&coolTilt); cool(&coolTwirl)
         sinceInteract += dt
     }
     mutating func noteInteraction() { sinceInteract = 0 }
@@ -182,7 +184,7 @@ struct BehaviorScheduler {
         else if sinceInteract < 40 || Rules.morningHour(hour) { mood = .curious }
         else { mood = .relaxed }
     }
-    func weight(_ clip: String, contacts: Int, stretch: Bool, poses: Bool) -> Double {
+    func weight(_ clip: String, contacts: Int, stretch: Bool, poses: Bool, tilt: Bool = false, twirl: Bool = false) -> Double {
         if clip == last || clip == prev || clip == older { return 0 }
         if clip == "stretch" && (!stretch || coolStretch > 0) { return 0 }
         if (clip == "boot" || clip == "leftboot") && (!poses || coolBoot > 0) { return 0 }
@@ -192,22 +194,38 @@ struct BehaviorScheduler {
         if clip == "look" && coolLook > 0 { return 0 }
         if clip == "tuck" && coolTuck > 0 { return 0 }
         if clip == "drowsy" && coolDrowsy > 0 { return 0 }
+        if clip == "tilt" && (!tilt || coolTilt > 0) { return 0 }
+        if clip == "twirl" && (!twirl || coolTwirl > 0) { return 0 }
         switch mood {
-        case .curious: return clip == "look" ? 3.2 : clip == "tuck" ? 1.6 : clip == "stretch" ? 1.3 : 0.8
-        case .relaxed: return clip == "tuck" ? 2.4 : clip == "look" ? 1.8 : clip == "stretch" ? 1.4 : 1.0
+        case .curious:
+            if clip == "tilt" { return 0.18 }
+            if clip == "twirl" { return 0.12 }
+            return clip == "look" ? 3.2 : clip == "tuck" ? 1.6 : clip == "stretch" ? 1.3 : 0.8
+        case .relaxed:
+            if clip == "tilt" { return 0.18 }
+            if clip == "twirl" { return 0.12 }
+            return clip == "tuck" ? 2.4 : clip == "look" ? 1.8 : clip == "stretch" ? 1.4 : 1.0
         case .playful:
+            if clip == "tilt" { return 0.12 }
+            if clip == "twirl" { return 0.14 }
             return (clip == "nuzzle" || clip == "greeting" || clip == "boot" || clip == "leftboot") ? 2.6
                 : clip == "stretch" ? 2.0 : 1.0
-        case .sleepy: return clip == "drowsy" ? 3.4 : clip == "tuck" ? 1.8 : clip == "look" ? 1.1 : 0.45
+        case .sleepy:
+            if clip == "tilt" { return 0.10 }
+            if clip == "twirl" { return 0.08 }
+            return clip == "drowsy" ? 3.4 : clip == "tuck" ? 1.8 : clip == "look" ? 1.1 : 0.45
         }
     }
-    mutating func pick(rnd01: Double, hour: Int, contacts: Int, stretch: Bool, poses: Bool, idleAway: Double) -> String {
+    mutating func pick(rnd01: Double, hour: Int, contacts: Int, stretch: Bool, poses: Bool, idleAway: Double,
+                       tilt: Bool = false, twirl: Bool = false) -> String {
         updateMood(hour: hour, contacts: contacts, idleAway: idleAway)
-        let pool = ["look", "tuck", "stretch", "boot", "leftboot", "nuzzle", "greeting", "drowsy"]
+        var pool = ["look", "tuck", "stretch", "boot", "leftboot", "nuzzle", "greeting", "drowsy"]
+        if tilt { pool.append("tilt") }
+        if twirl { pool.append("twirl") }
         var weights = [Double](repeating: 0, count: pool.count)
         var sum = 0.0
         for i in 0..<pool.count {
-            weights[i] = weight(pool[i], contacts: contacts, stretch: stretch, poses: poses)
+            weights[i] = weight(pool[i], contacts: contacts, stretch: stretch, poses: poses, tilt: tilt, twirl: twirl)
             sum += weights[i]
         }
         if sum <= 0 {
@@ -239,6 +257,8 @@ struct BehaviorScheduler {
         case "nuzzle": coolNuzzle = 36
         case "greeting": coolGreet = 32
         case "drowsy": coolDrowsy = 48
+        case "tilt": coolTilt = 32
+        case "twirl": coolTwirl = 36
         default: break
         }
     }
@@ -354,4 +374,19 @@ func runMotionSelfTest() {
     let b = life.pick(rnd01: 0.1, hour: 14, contacts: 4, stretch: true, poses: true, idleAway: 0)
     let c = life.pick(rnd01: 0.1, hour: 14, contacts: 4, stretch: true, poses: true, idleAway: 0)
     precondition(a != b && b != c && a != c, "scheduler avoids recent repeats")
+    var sawTilt = false, sawTwirl = false
+    for i in 0..<1000 {
+        var idleNew = BehaviorScheduler()
+        let clip = idleNew.pick(rnd01: Double(i) / 1000.0, hour: 14, contacts: 0, stretch: true, poses: true, idleAway: 0, tilt: true, twirl: true)
+        if clip == "tilt" { sawTilt = true }
+        if clip == "twirl" { sawTwirl = true }
+    }
+    precondition(sawTilt && sawTwirl, "standing idle can choose tilt and twirl")
+    var idleOld = BehaviorScheduler()
+    for i in 0..<40 {
+        let clip = idleOld.pick(rnd01: Double(i) / 40.0, hour: 14, contacts: 0, stretch: true, poses: true, idleAway: 0)
+        precondition(clip != "tilt" && clip != "twirl", "missing idle clips stay unused")
+        idleOld.coolLook = 0; idleOld.coolTuck = 0; idleOld.coolStretch = 0; idleOld.coolBoot = 0; idleOld.coolDrowsy = 0
+        idleOld.last = ""; idleOld.prev = ""; idleOld.older = ""
+    }
 }

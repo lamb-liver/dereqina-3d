@@ -311,6 +311,7 @@ final class PetPack {
     private(set) var hasPoses=false
     private(set) var builtInPoses = false
     var specCount: Int { snapshots.count }
+    func hasClip(_ id: String) -> Bool { snapshots[id] != nil }
     var croppedFrames: [Int] { snapshots["stretch"]?.cropped ?? [] }
     // Only the existing clip is played. Keep one frame of clearance before contact.
     var stretchLimit: Int? { croppedFrames.first.map { $0 - 2 } }
@@ -447,12 +448,23 @@ final class PetPack {
                           "start":24,"stop":18,"rightstart":24,"rightwalk":18,
                           "rightstop":18,"settle":9,"flight":18,
                           "swing":75,"seatpat":24,"boot":30,"leftboot":30,"wind":240]
-            guard extra.clips.count == counts.count, Set(extra.clips.map { $0.id }) == Set(counts.keys) else { throw PackIssue("缺少互動動作") }
-            for spec in extra.clips {
-                guard spec.frames == counts[spec.id] else { throw PackIssue("互動影格數錯誤") }
+            // New idle clips are optional so an older Extras folder still loads.
+            let optional = ["tilt":36,"seattilt":36,"twirl":48]
+            let ids = extra.clips.map(\.id)
+            guard Set(ids).count == ids.count else { throw PackIssue("缺少互動動作") }
+            let byId = Dictionary(uniqueKeysWithValues: extra.clips.map { ($0.id, $0) })
+            for (id, frames) in counts {
+                guard let spec = byId[id], spec.frames == frames else { throw PackIssue(byId[id] == nil ? "缺少互動動作" : "互動影格數錯誤") }
             }
-            let poses = try reader.validateAll(extra.clips, manifest: m)
+            let required = extra.clips.filter { counts[$0.id] != nil }
+            let poses = try reader.validateAll(required, manifest: m)
             checked.merge(poses) { _, pose in pose }
+            for spec in extra.clips {
+                guard let frames = optional[spec.id], spec.frames == frames else { continue }
+                if let pose = try? reader.validateAll([spec], manifest: m)[spec.id] {
+                    checked[spec.id] = pose
+                }
+            }
 
             // Existing installations may have selected the original pack. Only upgrade
             // the exact shipped clip in memory; keep custom and damaged packs independent.

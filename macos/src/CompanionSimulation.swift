@@ -106,7 +106,10 @@ extension Companion3D {
         case .sitDown:   pack.prefetch("perch")
         case .hopping:   pack.prefetch("sit")
         case .perched:
-            if id=="perch" && canRespond && lifeEnabled && pack.hasPoses {pack.prefetch("swing")}
+            if id=="perch" && canRespond && lifeEnabled && pack.hasPoses {
+                pack.prefetch("swing")
+                if pack.hasClip("seattilt") { pack.prefetch("seattilt") }
+            }
             else {pack.prefetch("rise")}
         case .stopWalk, .rising, .action: pack.prefetch("idle")
         case .idle, .falling, .landing: break
@@ -568,10 +571,13 @@ extension Companion3D {
         case .perched:
             if !trackSeat(now: now) { return }
             guard invalidSeatSince == nil else {return}
-            if activeClipID=="swing" || activeClipID=="seatpat" {
+            if activeClipID=="swing" || activeClipID=="seatpat" || activeClipID=="seattilt" {
                 if finished || clipTime >= clip.spec.duration || !canRespond {
                     let complete = canRespond && (finished || clipTime >= clip.spec.duration)
                     if complete { perch.nextSwing = PetRuntime.random(5.5...11) }
+                    if complete && activeClipID == "seattilt" {
+                        perch.nextSeattilt = now + 22
+                    }
                     let phase = CompanionTransitions.perchPhase(
                         completedPat: complete && activeClipID == "seatpat",
                         builtIn: pack.builtInPoses, frames: pack.clip("perch").spec.frames)
@@ -588,6 +594,9 @@ extension Companion3D {
             if exploring && !stayOnSill && now >= standAt { beginRise(then: nil) }
             else if canAutonomous && pack.hasPoses && clipTime >= perch.nextSwing {
                 enterState(.perched,clip:"swing",now:now)
+            }
+            else if canAutonomous && pack.hasClip("seattilt") && now >= perch.nextSeattilt {
+                enterState(.perched,clip:"seattilt",now:now)
             }
 
         case .rising:

@@ -268,8 +268,8 @@ try energyScheduleTest()
 
 check(CompanionStatus.snoozed(.distantFuture).shortTitle == "已收起","manual hide")
 check(CompanionStatus.snoozed(Date(timeIntervalSinceNow:599)).shortTitle == "收起 10 分","timed hide")
-check(p.pack.specCount == 26 && p.pack.stretchLimit == nil && p.pack.clip("stretch").images.count == 69,"full stretch")
-print("PASS manual and timed hide, 26 clips, uncropped 69-frame stretch")
+check(p.pack.specCount == 29 && p.pack.stretchLimit == nil && p.pack.clip("stretch").images.count == 69,"full stretch")
+print("PASS manual and timed hide, 29 clips, uncropped 69-frame stretch")
 func packLimitsTest() throws {
     func rejects(_ test: () throws -> Void) -> Bool {
         do { try test(); return false } catch is PackIssue { return true } catch { return false }
@@ -305,7 +305,7 @@ func packFallbackTest() throws {
     prefs.set(bad.path,forKey:"packPath")
     prefs.set(good.path,forKey:"previousPackPath")
     let recovered = p.initialPack(defaults:prefs, fallback:[])
-    check(recovered?.specCount == 26 && recovered?.stretchLimit == nil && recovered != nil &&
+    check(recovered?.specCount == 29 && recovered?.stretchLimit == nil && recovered != nil &&
           prefs.string(forKey:"packPath") == good.path && prefs.object(forKey:"previousPackPath") == nil,"pack recovery")
     prefs.removeObject(forKey:"packPath")
     prefs.set(good.path,forKey:"previousPackPath")
@@ -319,7 +319,7 @@ func packFallbackTest() throws {
           "unavailable built-in does not erase paths")
     PetRuntime.resources = resources
     prefs.set(bad.path,forKey:"previousPackPath")
-    check(boot.panel == nil && boot.startupBuiltInPack()?.specCount == 26 &&
+    check(boot.panel == nil && boot.startupBuiltInPack()?.specCount == 29 &&
           prefs.object(forKey:"packPath") == nil && prefs.object(forKey:"previousPackPath") == nil &&
           prefs.bool(forKey:"preferBuiltInPack"), "restore before panels exist")
     prefs.removeObject(forKey:"preferBuiltInPack")
