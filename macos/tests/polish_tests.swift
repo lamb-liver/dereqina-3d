@@ -103,6 +103,23 @@ enum PolishTests {
         check(Polish.packPathSafe("/tmp/pack"), "normal pack path allowed")
         check(Polish.packFallbackMessage("資料夾已移動").contains("內建素材"), "fallback copy is actionable")
 
+        check(Rules.morningHour(6) && Rules.morningHour(10) && !Rules.morningHour(11) && !Rules.morningHour(5), "morning hours")
+        check(Rules.sleepyHour(23) && Rules.sleepyHour(5) && !Rules.sleepyHour(6) && !Rules.sleepyHour(22), "sleepy hours")
+        check(Rules.dayPart(7) == .morning && Rules.dayPart(14) == .day && Rules.dayPart(19) == .evening && Rules.dayPart(1) == .night, "day part")
+        var lines = LineMemory()
+        check(lines.allows("加油"), "first line allowed")
+        lines.remember("加油")
+        check(!lines.allows("加油") && !lines.allows("小德蕾琪娜不知道喔～"), "line cooldown")
+        lines.tick(6.0)
+        check(!lines.allows("加油"), "recent line stays blocked")
+        check(lines.allows("小德蕾琪娜不知道喔～"), "fresh line after cooldown")
+        lines.remember("小德蕾琪娜不知道喔～")
+        lines.tick(6.0)
+        lines.remember("今天也一起加油")
+        lines.tick(6.0)
+        check(!lines.allows("加油") && !lines.allows("小德蕾琪娜不知道喔～") && !lines.allows("今天也一起加油"), "last three lines stay blocked")
+        check(lines.allows("回來啦"), "fourth line allowed")
+
         print("PASS polish tests")
     }
 }

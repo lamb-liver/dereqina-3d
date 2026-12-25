@@ -13,7 +13,7 @@ swiftc -O -parse-as-library -target arm64-apple-macos13.0 src/Safety.swift tests
 "$tests"/dereqina-safety-tests
 swiftc -O -parse-as-library -target arm64-apple-macos13.0 src/Product.swift tests/product_tests.swift -o "$tests"/dereqina-product-tests
 "$tests"/dereqina-product-tests
-swiftc -O -parse-as-library -target arm64-apple-macos13.0 src/Polish.swift tests/polish_tests.swift -o "$tests"/dereqina-polish-tests
+swiftc -O -parse-as-library -target arm64-apple-macos13.0 src/Polish.swift src/Rules.swift tests/polish_tests.swift -o "$tests"/dereqina-polish-tests
 "$tests"/dereqina-polish-tests
 swiftc -O -parse-as-library -target arm64-apple-macos13.0 src/Safety.swift src/HoYoLAB.swift tests/hoyolab_tests.swift -o "$tests"/dereqina-hoyolab-tests
 "$tests"/dereqina-hoyolab-tests
@@ -21,4 +21,4 @@ swiftc -O -parse-as-library -target arm64-apple-macos13.0 src/Safety.swift src/H
 "$tests"/dereqina-session-tests
 swiftc -parse -target arm64-apple-macos13.0 src/*.swift
 mkdir -p build
-ditto -c -k --sequesterRsrc --keepParent "$app" "build/Dereqina3D-macOS-arm64-0.8.2.zip"
+ditto -c -k --sequesterRsrc --keepParent "$app" "build/Dereqina3D-macOS-arm64-0.8.4.zip"
