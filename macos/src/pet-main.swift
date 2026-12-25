@@ -300,7 +300,7 @@ final class Companion3D: NSObject, NSApplicationDelegate {
               quietPause: mode == .quiet, systemLowPower: lowPowerMode, reducedMotion: reduceMotionEnabled,
               interactive: status.interactive, responses: responsive, pass: passSources)
     }
-    private var canAutonomous: Bool { Product.effectiveLife(lifeSources) }
+    var canAutonomous: Bool { Product.effectiveLife(lifeSources) }
     @objc func toggleResponses() {
         responsive.toggle()
         social.rest()
