@@ -335,6 +335,7 @@ final class Companion3D: NSObject, NSApplicationDelegate {
     var singleTap: Timer?
     var pendingTap: PetTouch?
     var tapRepeat = TapRepeat()
+    var grabSpeech = GrabSpeech()
     private var candidate: ClickCandidate?
     private var deferredSize: Int?
     var crossfadeElapsed: Double = 1.0
@@ -450,7 +451,7 @@ final class Companion3D: NSObject, NSApplicationDelegate {
         panel.colorSpace = loaded.hasPoses ? .sRGB : nil
         let now = PetRuntime.uptime()
         clearTravel()
-        held = nil; dragged = false; queuedAction = nil
+        held = nil; dragged = false; grabSpeech.end(); queuedAction = nil
         interaction = CompanionInteraction(); facingLeft = false
         view.emote = nil
         view.clearDetail()
@@ -856,9 +857,10 @@ final class Companion3D: NSObject, NSApplicationDelegate {
                                toolbar: hoverPanel?.isVisible == true ? hoverPanel?.frame : nil)
     }
 
-    func speak(_ event: String, notice: String? = nil, full: Bool = false) {
+    @discardableResult
+    func speak(_ event: String, notice: String? = nil, full: Bool = false) -> Bool {
         guard status.interactive, panel?.isVisible == true, hintPanel != nil, hintView != nil,
-              refuge == nil, !screensAsleep else { return }
+              refuge == nil, !screensAsleep else { return false }
         let now = PetRuntime.uptime()
         let hour = PetRuntime.calendar().component(.hour, from: PetRuntime.now())
         if !quiet && !passThrough && !menuOpen && (notice != nil || hoverEnergyHint || now >= hintHideAt),
@@ -869,13 +871,18 @@ final class Companion3D: NSObject, NSApplicationDelegate {
                 showHint(text, glyph: full ? .battery : .heart, seconds: notice == nil ? 3.2 : 6,
                          accent: full ? PetIcons.lime : .systemPink, batteryFraction: full ? 1 : nil, speech: true)
                 dialogue.shown(line, now: now)
-                return
+                return true
             }
         }
         // Functional notices are never subject to dialogue cooldown.
         if let notice {
             showHint(notice, glyph: full ? .battery : .info, seconds: 6, batteryFraction: full ? 1 : nil)
         }
+        return false
+    }
+
+    func speakHeld(now: Double) {
+        if let event = grabSpeech.holdEvent(now) { speak(event) }
     }
     var hoverChromeEnabled = true
     var batteryPillEnabled = PetRuntime.defaults.object(forKey: "pet.hoyolab.hoverPill") as? Bool ?? true
@@ -1795,7 +1802,7 @@ final class Companion3D: NSObject, NSApplicationDelegate {
             visit = nil
             if held != nil {
                 let wasDragged = dragged
-                held = nil; dragged = false
+                held = nil; dragged = false; grabSpeech.end()
                 if wasDragged { dropToFloor(now:now,cause:.release) }
             }
             if hop != nil { dropToFloor(now:now) }
@@ -1827,6 +1834,7 @@ final class Companion3D: NSObject, NSApplicationDelegate {
         if note.name == NSWorkspace.screensDidSleepNotification {
             if held != nil {
                 held = nil
+                grabSpeech.end()
                 view.dragTiltDeg = 0
                 if dragged { dragged = false; dropToFloor(now:PetRuntime.uptime()) }
             }
@@ -1869,6 +1877,7 @@ final class Companion3D: NSObject, NSApplicationDelegate {
         if !PetRuntime.screens().contains(where: { $0 == screen }) {
             held = nil
             dragged = false
+            grabSpeech.end()
             view.dragTiltDeg = 0
             clearPreview()
         }
@@ -1998,7 +2007,7 @@ final class Companion3D: NSObject, NSApplicationDelegate {
             hideHoverChrome()
             hintPanel?.orderOut(nil)
             pack.trimCache(); view.clearDetail()
-            held = nil; dragged = false
+            held = nil; dragged = false; grabSpeech.end()
             if hop != nil || wasResting { dropToFloor(now: now) }
             visit = nil; nextWindowCheck = 0
         } else {
@@ -2031,6 +2040,7 @@ final class Companion3D: NSObject, NSApplicationDelegate {
         interaction.finish(at:now)
         if held != nil {
             held = nil
+            grabSpeech.end()
             view.dragTiltDeg = 0
             if dragged { dragged = false; dropToFloor(now:now) }
         }
@@ -2111,7 +2121,8 @@ final class Companion3D: NSObject, NSApplicationDelegate {
             cancelTap()
             tapRepeat.reset()
             interaction.interrupt()
-            speak("lift")
+            grabSpeech.begin(PetRuntime.uptime())
+            grabSpeech.noteLift(speak("lift"))
             // Abandon support and landing physics without changing the visible grab pose.
             drop = nil
             hop = nil
@@ -2130,7 +2141,7 @@ final class Companion3D: NSObject, NSApplicationDelegate {
             if pack.hasPoses && canRespond && !effectiveLowPower {pack.prefetch("wind")}
             let fromSeat = seat != nil || ["perch","swing","seatpat","sit"].contains(view.sample?.clip.spec.id ?? "")
             // A seated pose cannot stay in the air. Start the held pose at once.
-            liftTime = PetRuntime.uptime() - (fromSeat ? 0.12 : 0)
+            liftTime = PetRuntime.uptime() - (fromSeat ? Rules.heldPoseDelay : 0)
         }
         let now = PetRuntime.uptime()
         lastPointer = point
@@ -2166,6 +2177,7 @@ final class Companion3D: NSObject, NSApplicationDelegate {
 
     private func updateHeldPose(now: Double) {
         updatePreview(now: now, pointer: lastPointer)
+        speakHeld(now: now)
         if reduceMotionEnabled {
             sway = DragSway()
             view.dragTiltDeg = 0
@@ -2173,7 +2185,7 @@ final class Companion3D: NSObject, NSApplicationDelegate {
         }
         // The hand keeps its original offset. Moving limbs never change the
         // capture radius, the preview position or the release impulse.
-        let t = now-liftTime-0.12
+        let t = now-liftTime-Rules.heldPoseDelay
         let v=dragMotion.velocity(at:now)
         let level=effectiveLowPower ? nil : motionResponse.sample(v,time:now,scale:panel.frame.width/144)
         if t >= 0 && canRespond && pack.hasPoses {
@@ -2220,12 +2232,14 @@ final class Companion3D: NSObject, NSApplicationDelegate {
         if dragged, tryPerch(at:sitPoint,shown:shown,pointer:point) {
             respond("♪",.systemTeal)
             dragged = false
+            grabSpeech.end()
             saveRecent()
             return
         }
         if dragged {
             dragged = false
-            speak("drop")
+            if let event = grabSpeech.releaseEvent(perched: false, now: now) { speak(event) }
+            grabSpeech.end()
             let impulse = dragMotion.release(at:now)
             dropToFloor(now:now,cause:.release,downward:impulse.dy,horizontal:impulse.dx)
             saveRecent(at:drop.map { $0.horizontal(at:$0.contactTime) })

@@ -754,6 +754,7 @@ void Companion::applyProtection(bool hide, double now, bool immediate) {
         pack.trimCache();
         held.reset();
         dragged = false;
+        grabSpeech.end();
         queuedAction.reset();
         singleTapUntil = 0;
         tapRepeat.reset();
@@ -1151,17 +1152,7 @@ void Companion::tick() {
         emoteAge += playback;
         if (emoteAge >= emoteDuration) emoteGlyph.clear();
     }
-    if (singleTapUntil > 0 && now >= singleTapUntil) {
-        singleTapUntil = 0;
-        anticipation.reset();
-        if (interactive() && seatedTap == seat.has_value() && !held && !passThrough() && !menuOpen && !dragged) {
-            if (canClick()) {
-                bool tease = tapRepeat.note(Rules::zoneName(grabbedZone), now);
-                speak(tease ? "repeat" : Rules::zoneName(grabbedZone));
-            }
-            if (!seat) trigger(canClick() && pack.hasPoses ? touchReply(grabbedZone) : "greeting");
-        }
-    }
+    if (singleTapUntil > 0 && now >= singleTapUntil) confirmTap();
     if (hoyolabLinked) {
         refreshHoYoLAB(false);
         if (energy) {

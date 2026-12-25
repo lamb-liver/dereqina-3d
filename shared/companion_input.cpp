@@ -25,6 +25,19 @@ void Companion::respond(const std::string& glyph) {
     emoteDrift = 3;
 }
 
+void Companion::confirmTap() {
+    singleTapUntil = 0;
+    anticipation.reset();
+    double now = host->uptime();
+    if (interactive() && seatedTap == seat.has_value() && !held && !passThrough() && !menuOpen && !dragged) {
+        if (canClick()) {
+            bool tease = tapRepeat.note(Rules::zoneName(grabbedZone), now);
+            speak(tease ? "repeat" : Rules::zoneName(grabbedZone));
+        }
+        if (!seat) trigger(canClick() && pack.hasPoses ? touchReply(grabbedZone) : "greeting");
+    }
+}
+
 void Companion::tap(int count) {
     singleTapUntil = 0;
     anticipation.reset();
@@ -130,14 +143,15 @@ void Companion::drag(Pt p) {
     if (!dragged && !Polish::dragExceeded(p.x - grabStart.x, p.y - grabStart.y)) return;
     double now = host->uptime();
     if (!dragged) {
-        speak("lift");
+        grabSpeech.begin(now);
+        grabSpeech.noteLift(speak("lift"));
         tapRepeat.reset();
         pack.prefetch("rise");
         if (pack.hasPoses && canClick() && !lowPower() && !motionReduced()) pack.prefetch("wind");
         bool fromSeat = seat.has_value() || (shown && (shown->spec.id == "perch" || shown->spec.id == "swing" ||
                                                        shown->spec.id == "seatpat" || shown->spec.id == "sit"));
         // A seated pose cannot stay in the air. Start the held pose at once.
-        liftTime = fromSeat ? now - 0.12 : now;
+        liftTime = fromSeat ? now - Rules::kHeldPoseDelay : now;
         singleTapUntil = 0;
         anticipation.reset();
         queuedAction.reset();
@@ -191,7 +205,8 @@ void Companion::updatePreview(double now) {
 
 void Companion::updateHeldPose(double now) {
     updatePreview(now);
-    double t = now - liftTime - 0.12;
+    speakHeld(now);
+    double t = now - liftTime - Rules::kHeldPoseDelay;
     Vec v = dragMotion.velocity(now);
     auto level = lowPower() ? std::optional<int>{} : motion.sample(v, now, panelW() / 144.0);
     if (t >= 0 && canRespond() && pack.hasPoses) {
@@ -244,11 +259,14 @@ void Companion::release(int clicks, Pt p) {
     if (dragged && tryPerch(sitPoint(), std::nullopt, shownPreview ? &*shownPreview : nullptr, p)) {
         respond("♪");
         dragged = false;
+        grabSpeech.end();
         return;
     }
     if (dragged) {
         dragged = false;
-        speak("drop");
+        auto event = grabSpeech.releaseEvent(false, now);
+        if (!event.empty()) speak(event);
+        grabSpeech.end();
         Vec impulse = dragMotion.release(now);
         dropToFloor(now, DropCause::Release, impulse.dy, impulse.dx);
         return;

@@ -40,8 +40,8 @@ int Companion::localHour() const {
     return tm.tm_hour;
 }
 
-void Companion::speak(const std::string& event, const std::string& notice, bool full) {
-    if (!host || !interactive() || refuge) return;
+bool Companion::speak(const std::string& event, const std::string& notice, bool full) {
+    if (!host || !interactive() || refuge) return false;
     const double now = host->uptime();
     if (!quiet() && !passThrough() && !menuOpen) {
         // Dialogue must not consume the motion scheduler's random sequence.
@@ -49,10 +49,16 @@ void Companion::speak(const std::string& event, const std::string& notice, bool 
         auto line = dialogue.candidate(event, localHour(), now, choices());
         if (!line.empty() && host->showDialogue(notice.empty() ? line : notice + " · " + line, !notice.empty(), full)) {
             dialogue.shown(line, now);
-            return;
+            return true;
         }
     }
     if (!notice.empty()) host->showHint(notice, full ? "battery" : "info", 6, full, 1);
+    return false;
+}
+
+void Companion::speakHeld(double now) {
+    auto event = grabSpeech.holdEvent(now);
+    if (!event.empty()) speak(event);
 }
 
 std::string Companion::nextLifeAction() {
