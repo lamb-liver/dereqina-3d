@@ -2086,7 +2086,9 @@ final class Companion3D: NSObject, NSApplicationDelegate {
             }
             pack.prefetch("rise")
             if pack.hasPoses && canRespond && !effectiveLowPower {pack.prefetch("wind")}
-            liftTime = PetRuntime.uptime()
+            let fromSeat = seat != nil || ["perch","swing","seatpat","sit"].contains(view.sample?.clip.spec.id ?? "")
+            // A seated pose cannot stay in the air. Start the held pose at once.
+            liftTime = PetRuntime.uptime() - (fromSeat ? 0.12 : 0)
         }
         let now = PetRuntime.uptime()
         lastPointer = point
@@ -2138,13 +2140,20 @@ final class Companion3D: NSObject, NSApplicationDelegate {
             if c.spec.id == name {
                 let f = min(t,2.4) + max(0,t-2.4)*0.36
                 let index = (level ?? 0)*24 + Int(f*c.spec.fps)%24
-                if !["wind","wriggle"].contains(view.sample?.clip.spec.id ?? "") {
-                    view.previousSample = view.sample
-                    view.prevImage = view.currentImage
-                    view.prevFlipX = view.flipX
+                let switching = !["wind","wriggle"].contains(view.sample?.clip.spec.id ?? "")
+                let fromSeat = switching && ["perch","swing","seatpat","sit"].contains(view.sample?.clip.spec.id ?? "")
+                if switching {
+                    if fromSeat {
+                        // Seat to held is a large pose change. Cut, do not blend two bodies.
+                        view.endBlend()
+                    } else {
+                        view.previousSample = view.sample
+                        view.prevImage = view.currentImage
+                        view.prevFlipX = view.flipX
+                    }
                 }
                 view.setFrameSample(DisplaySample(clip:c,index:index,flipped:false))
-                if t < 0.12 { view.crossfadeAlpha = CGFloat(t/0.12) }
+                if view.prevImage != nil && t < 0.12 { view.crossfadeAlpha = CGFloat(t/0.12) }
                 else { view.endBlend() }
             }
         }
@@ -2419,7 +2428,8 @@ final class Companion3D: NSObject, NSApplicationDelegate {
             let blend = !patCut && interruption != .direct && Polish.allowCrossfade(prevFlip: source.flipped, nextFlip: targetFrame.flipped,
                                               prevClip: source.clip.spec.id, nextClip: c.spec.id,
                                               instantImpact: next == .landing, reduceMotion: reduceMotionEnabled)
-            crossfadeDuration = (!blend || next == .landing || reduceMotionEnabled) ? 0.001 : (gait ? 0.12 : 0.18)
+            let large = Polish.largePoseChange(prevClip: source.clip.spec.id, nextClip: c.spec.id)
+            crossfadeDuration = (!blend || next == .landing || reduceMotionEnabled) ? 0.001 : (large ? 0.06 : (gait ? 0.12 : 0.18))
             if interruption == .briefBlend { crossfadeDuration = min(0.06, crossfadeDuration) }
             if blend {
                 view.previousSample = source

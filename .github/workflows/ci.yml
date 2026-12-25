@@ -29,7 +29,7 @@ jobs:
         run: python3 macos/verification/test.py macos/pack --replay
       - uses: actions/upload-artifact@v4
         with:
-          name: dereqina-macos-0.8.0
+          name: dereqina-macos-0.8.1
           path: macos/build/*.zip
           if-no-files-found: error
 
@@ -60,18 +60,18 @@ jobs:
       - name: Package tarball
         run: |
           set -eu
-          stage=dereqina-pet-linux-0.8.0
+          stage=dereqina-pet-linux-0.8.1
           rm -rf "$stage"
           mkdir -p "$stage"
           cp linux/dereqina-pet linux/install.sh linux/dereqina-pet.desktop linux/dereqina-pet.png linux/README.md "$stage/"
           cp macos/NOTICE.txt "$stage/"
           cp -a macos/pack "$stage/pack"
           cp -a macos/Extras "$stage/Extras"
-          tar -czf dereqina-pet-linux-0.8.0.tar.gz "$stage"
+          tar -czf dereqina-pet-linux-0.8.1.tar.gz "$stage"
       - uses: actions/upload-artifact@v4
         with:
-          name: dereqina-linux-0.8.0
-          path: dereqina-pet-linux-0.8.0.tar.gz
+          name: dereqina-linux-0.8.1
+          path: dereqina-pet-linux-0.8.1.tar.gz
           if-no-files-found: error
 
   windows:
@@ -88,11 +88,11 @@ jobs:
       - name: Host tests, cross-compile, and PE import check
         run: cd windows && sh build_win.sh
       - name: Package zip
-        run: (cd windows/dist && zip -r ../../DereqinaPet-windows-0.8.0.zip .)
+        run: (cd windows/dist && zip -r ../../DereqinaPet-windows-0.8.1.zip .)
       - uses: actions/upload-artifact@v4
         with:
-          name: dereqina-windows-0.8.0
-          path: DereqinaPet-windows-0.8.0.zip
+          name: dereqina-windows-0.8.1
+          path: DereqinaPet-windows-0.8.1.zip
           if-no-files-found: error
 
   release:
@@ -103,20 +103,90 @@ jobs:
     permissions:
       contents: write
     steps:
+      - uses: actions/checkout@v4
       - uses: actions/download-artifact@v4
         with:
           path: artifacts
       - name: Attach build artifacts to the release
         env:
           GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
         run: |
           set -eu
           tag="${GITHUB_REF_NAME}"
           mapfile -d '' files < <(find artifacts -type f -print0)
-          if gh release view "$tag" >/dev/null 2>&1; then
-            gh release upload "$tag" "${files[@]}" --clobber
+          test "${#files[@]}" -gt 0
+          if gh release view "$tag" --repo "$GH_REPO" >/dev/null 2>&1; then
+            gh release upload "$tag" "${files[@]}" --clobber --repo "$GH_REPO"
           else
             gh release create "$tag" "${files[@]}" \
+              --repo "$GH_REPO" \
               --title "$tag" \
               --notes "德蕾琪娜 3D ${tag}：macOS、Linux、Windows 建置產物。"
           fi
+
+  republish:
+    name: Publish missing tag releases
+    if: github.ref == 'refs/heads/main' && github.event_name == 'push'
+    needs: [macos, linux, windows]
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    permissions:
+      contents: write
+      actions: read
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - name: Publish tags that have CI artifacts but no GitHub Release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+        run: |
+          set -eu
+          git fetch --tags --force
+          published=0
+          for tag in $(git tag -l 'v*' | sort -V); do
+            if gh release view "$tag" --repo "$GH_REPO" >/dev/null 2>&1; then
+              echo "already published: $tag"
+              continue
+            fi
+            sha=$(git rev-list -n 1 "$tag")
+            echo "looking for artifacts of $tag ($sha)"
+            run_id=""
+            deadline=$((SECONDS + 480))
+            while [ "$SECONDS" -lt "$deadline" ]; do
+              mapfile -t candidates < <(gh run list --repo "$GH_REPO" --commit "$sha" --limit 20 --json databaseId --jq '.[].databaseId')
+              for id in "${candidates[@]+"${candidates[@]}"}"; do
+                jobs=$(gh run view "$id" --repo "$GH_REPO" --json jobs)
+                mac=$(printf '%s' "$jobs" | jq -r '.jobs[] | select(.name=="macOS") | .conclusion // empty')
+                lin=$(printf '%s' "$jobs" | jq -r '.jobs[] | select(.name=="Linux") | .conclusion // empty')
+                win=$(printf '%s' "$jobs" | jq -r '.jobs[] | select(.name=="Windows (mingw-w64)") | .conclusion // empty')
+                if [ "$mac" = success ] && [ "$lin" = success ] && [ "$win" = success ]; then
+                  run_id=$id
+                  break
+                fi
+              done
+              if [ -n "$run_id" ]; then
+                break
+              fi
+              echo "waiting for successful build jobs of $tag"
+              sleep 20
+            done
+            if [ -z "$run_id" ]; then
+              echo "no successful three-platform artifacts yet for $tag" >&2
+              exit 1
+            fi
+            dest="artifacts-$tag"
+            rm -rf "$dest"
+            mkdir -p "$dest"
+            gh run download "$run_id" --repo "$GH_REPO" -D "$dest"
+            mapfile -d '' files < <(find "$dest" -type f -print0)
+            test "${#files[@]}" -gt 0
+            gh release create "$tag" "${files[@]}" \
+              --repo "$GH_REPO" \
+              --title "$tag" \
+              --notes "德蕾琪娜 3D ${tag}：macOS、Linux、Windows 建置產物。"
+            published=$((published + 1))
+          done
+          echo "published $published missing releases"

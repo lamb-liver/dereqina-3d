@@ -297,7 +297,8 @@ void Companion::enterState(PetState next, const std::string& clip, double now, i
         crossfade = 0;
         crossfadeElapsed = 0;
         bool gait = next == PetState::Walk || next == PetState::StopWalk || next == PetState::StartWalk;
-        crossfadeDuration = motionReduced() ? 0 : crossfadeSeconds(false, gait);
+        bool large = Polish::largePoseChange(prevClip, asset);
+        crossfadeDuration = motionReduced() ? 0 : crossfadeSeconds(false, gait, large);
     } else {
         prevShown = nullptr;
         crossfade = 1;
@@ -489,7 +490,10 @@ void Companion::drag(Pt p) {
     if (!dragged) {
         pack.prefetch("rise");
         if (pack.hasPoses && canClick() && !lowPower() && !motionReduced()) pack.prefetch("wind");
-        liftTime = now;
+        bool fromSeat = seat.has_value() || (shown && (shown->spec.id == "perch" || shown->spec.id == "swing" ||
+                                                       shown->spec.id == "seatpat" || shown->spec.id == "sit"));
+        // A seated pose cannot stay in the air. Start the held pose at once.
+        liftTime = fromSeat ? now - 0.12 : now;
         singleTapUntil = 0;
         anticipation.reset();
         queuedAction.reset();
@@ -552,7 +556,31 @@ void Companion::updateHeldPose(double now) {
         if (c.spec.id == name) {
             double f = std::min(t, 2.4) + std::max(0.0, t - 2.4) * 0.36;
             int index = (level.value_or(0)) * 24 + int(f * c.spec.fps) % 24;
+            if (!shown || (shown->spec.id != "wriggle" && shown->spec.id != "wind")) {
+                bool fromSeat = shown && (shown->spec.id == "perch" || shown->spec.id == "swing" ||
+                                          shown->spec.id == "seatpat" || shown->spec.id == "sit");
+                if (fromSeat) {
+                    prevShown = nullptr;
+                    crossfade = 1;
+                    crossfadeElapsed = crossfadeDuration;
+                } else {
+                    prevShown = shown;
+                    prevIndex = shownIndex;
+                    prevFlip = shownFlip;
+                    crossfade = 0;
+                    crossfadeElapsed = 0;
+                    crossfadeDuration = motionReduced() ? 0 : 0.12;
+                }
+            }
             setSample(c, index, false);
+        }
+    }
+    if (prevShown) {
+        crossfadeElapsed += 1.0 / 30.0;
+        if (crossfadeDuration <= 0 || crossfadeElapsed >= crossfadeDuration) { prevShown = nullptr; crossfade = 1; }
+        else {
+            double u = crossfadeElapsed / crossfadeDuration;
+            crossfade = u * u * (3 - 2 * u);
         }
     }
     double clearance = position.y - floorOrigin(screen.visible);

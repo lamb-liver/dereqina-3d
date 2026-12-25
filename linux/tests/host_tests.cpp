@@ -64,6 +64,9 @@ int main(int argc, char** argv) {
     if (crossfadeSeconds(false) < 0.14 || crossfadeSeconds(false) > 0.22) return fail("crossfade window");
     if (crossfadeSeconds(false, true) < 0.10 || crossfadeSeconds(false, true) > 0.14) return fail("gait crossfade window");
     if (crossfadeSeconds(true) != 0) return fail("instant landing cut");
+    if (std::abs(crossfadeSeconds(false, true, true) - 0.06) > 1e-9) return fail("large pose uses one frame");
+    if (!Polish::largePoseChange("idle", "start") || !Polish::largePoseChange("idle", "sit")) return fail("large pose change");
+    if (Polish::largePoseChange("idle", "look")) return fail("small pose keeps longer blend");
 
     TurnGate gate;
     if (gate.request(true, 0.05)) return fail("turn should settle");
@@ -309,6 +312,7 @@ int main(int argc, char** argv) {
     if (!Polish::allowCrossfade(true, false, "walk", "walk", false, false)) { /* expected block */ }
     else return fail("opposing walk crossfade");
     if (!Polish::allowCrossfade(true, true, "walk", "stop", false, false)) return fail("same facing blend");
+    if (!Polish::largePoseChange("walk", "stop")) return fail("stop is a large pose change");
     if (!Polish::allowCrossfade(true, true, "idle", "start", false, true)) return fail("reduce motion keeps switch record");
     auto tiny = Polish::landingCurve(3, 40, 1);
     if (!tiny.skipDrop) return fail("low drop skip");
@@ -598,6 +602,27 @@ int main(int argc, char** argv) {
         fall.tick();
         if (!fall.drop || fall.drop->pose(fall.clipTime) < 15)
             return fail("ledge fall is half-standing by 0.2s");
+    }
+
+    {
+        Companion lift;
+        if (!lift.loadPack(pack, extras)) return fail("lift pack");
+        StubHost host;
+        lift.host = &host;
+        lift.start(host.now);
+        LoadedClip& perch = lift.pack.clip("perch");
+        lift.shown = &perch;
+        lift.shownIndex = 0;
+        lift.activeClipID = "perch";
+        lift.state = PetState::Perched;
+        lift.seat = Seat{7, 0.5};
+        lift.grab({80, 80});
+        lift.drag({96, 96});
+        host.now += 0.02;
+        lift.tick();
+        if (!lift.shown || lift.shown->spec.id == "perch" || lift.shown->spec.id == "sit")
+            return fail("lift from seat must not keep a seated pose");
+        if (lift.prevShown) return fail("lift from seat must not blend a seated pose");
     }
 
     std::fputs(report.c_str(), stdout);
