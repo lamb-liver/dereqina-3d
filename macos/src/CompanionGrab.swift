@@ -37,7 +37,7 @@ extension Companion3D {
         if canRespond {
             let now = PetRuntime.uptime()
             social.contact(now)
-            let key = pendingDialogue.isEmpty ? zone.name : pendingDialogue
+            let key = pack.characterZones.isEmpty || pendingDialogue.isEmpty ? zone.name : pendingDialogue
             speak(tapRepeat.note(key, now: now) ? "repeat" : key)
         }
         if seat != nil {

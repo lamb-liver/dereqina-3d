@@ -148,8 +148,8 @@ final class Companion3D: NSObject, NSApplicationDelegate {
     var singleTap: Timer?
 
     var pendingTap: PetTouch?
-    var grabbedDialogue = "coat"
-    var pendingDialogue = "coat"
+    var grabbedDialogue = ""
+    var pendingDialogue = ""
 
     var tapRepeat = TapRepeat()
 
