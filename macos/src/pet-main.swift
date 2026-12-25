@@ -199,8 +199,8 @@ final class Companion3D: NSObject, NSApplicationDelegate {
                 text: reminder.kind.glyph,
                 color: reminder.kind.color,
                 duration: 3.2,
-                startXFrac: 0.70,
-                startYFrac: 0.70,
+                startXFrac: 0.78,
+                startYFrac: 0.62,
                 driftX: 4
             )
         }
@@ -742,7 +742,7 @@ final class Companion3D: NSObject, NSApplicationDelegate {
 
     func respond(_ glyph: String, _ color: NSColor) {
         guard emotesEnabled, !quiet, !passThrough, status.interactive else { return }
-        view.emote = EmoteParticle(text:glyph, color:color, startXFrac:0.72, startYFrac:0.69, driftX:3)
+        view.emote = EmoteParticle(text:glyph, color:color, startXFrac:0.78, startYFrac:0.62, driftX:3)
     }
 
     // Temporary pass-through never writes the user's permanent setting.
@@ -1152,7 +1152,7 @@ final class Companion3D: NSObject, NSApplicationDelegate {
         let pending = activeReminder.map { $0.kind == .zzzBattery && $0.fireAt <= Date() } ?? false
         guard let maximum = energy.consumeFullNotice(visible: canPresentReminder && !pending) else { return false }
         if emotesEnabled {
-            view.emote = EmoteParticle(text: "⚡️", color: PetIcons.lime, duration: 3.2, startXFrac: 0.70, startYFrac: 0.70, driftX: 4)
+            view.emote = EmoteParticle(text: "⚡️", color: PetIcons.lime, duration: 3.2, startXFrac: 0.78, startYFrac: 0.62, driftX: 4)
         }
         showHint("絕區零電量已回滿（\(maximum)/\(maximum)）", glyph: .battery, seconds: 6, batteryFraction: 1)
         if state == .idle && seat == nil && !quiet && !passThrough && !reduceMotionEnabled {
@@ -2416,7 +2416,7 @@ final class Companion3D: NSObject, NSApplicationDelegate {
             }
             if (next == .idle || next == .perched) && firstFrame == 0 && c.spec.loop && source.clip.spec.id != id {
                 var best = targetFrame, score = change
-                for i in stride(from:1,to:c.spec.frames,by:max(1,c.spec.frames/30)) {
+                for i in stride(from:1,to:c.spec.frames,by:1) {
                     let candidate=DisplaySample(clip:c,index:i,flipped:flip)
                     let d=candidate.difference(from:source,threshold:pack.manifest.alphaThreshold)
                     if d < score { score=d; best=candidate }
@@ -2428,7 +2428,7 @@ final class Companion3D: NSObject, NSApplicationDelegate {
             let blend = !patCut && interruption != .direct && Polish.allowCrossfade(prevFlip: source.flipped, nextFlip: targetFrame.flipped,
                                               prevClip: source.clip.spec.id, nextClip: c.spec.id,
                                               instantImpact: next == .landing, reduceMotion: reduceMotionEnabled)
-            let large = Polish.largePoseChange(prevClip: source.clip.spec.id, nextClip: c.spec.id)
+            let large = Polish.largePoseChange(prevClip: source.clip.spec.id, nextClip: c.spec.id) || Polish.dissimilarPose(change)
             crossfadeDuration = (!blend || next == .landing || reduceMotionEnabled) ? 0.001 : (large ? 0.06 : (gait ? 0.12 : 0.18))
             if interruption == .briefBlend { crossfadeDuration = min(0.06, crossfadeDuration) }
             if blend {

@@ -132,7 +132,7 @@ struct Companion {
     std::optional<double> clearSince;
     PlaySession playSession;
     std::string emoteGlyph;
-    double emoteAge = 0, emoteDuration = 1.35, emoteX = 0.72, emoteY = 0.69, emoteDrift = 3;
+    double emoteAge = 0, emoteDuration = 1.35, emoteX = 0.78, emoteY = 0.62, emoteDrift = 3;
     mutable double batteryFrac = 1;
     std::string reminderKind;
     double reminderFireAt = 0;

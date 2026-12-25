@@ -67,6 +67,8 @@ int main(int argc, char** argv) {
     if (std::abs(crossfadeSeconds(false, true, true) - 0.06) > 1e-9) return fail("large pose uses one frame");
     if (!Polish::largePoseChange("idle", "start") || !Polish::largePoseChange("idle", "sit")) return fail("large pose change");
     if (Polish::largePoseChange("idle", "look")) return fail("small pose keeps longer blend");
+    if (!Polish::largePoseChange("idle", "tuck") || !Polish::largePoseChange("tuck", "idle")) return fail("tuck return is a head turn");
+    if (!Polish::dissimilarPose(0.017) || Polish::dissimilarPose(0.0006)) return fail("pose diff blend gate");
 
     TurnGate gate;
     if (gate.request(true, 0.05)) return fail("turn should settle");
@@ -75,6 +77,12 @@ int main(int argc, char** argv) {
     if (gaze.observe(0.02) != 0) return fail("gaze deadzone");
     if (gaze.observe(-0.20) != -1) return fail("gaze commit");
     if (gaze.observe(-0.02) != -1) return fail("gaze hysteresis");
+    if (gaze.observe(0.05) != 0) return fail("gaze returns to center past release");
+    SocialState social;
+    int center = social.lookIndex(0, 0, 1.0 / 15.0, 0);
+    if (center != 22) return fail("gaze center pose");
+    for (int i = 0; i < 20; i++) social.lookIndex(0, 0, 1.0 / 15.0, 0);
+    if (social.lookIndex(0, 0, 1.0 / 15.0, 0) != 22) return fail("gaze stays centered");
 
     LandingSquash squash;
     squash.impact(640, 1);
@@ -114,7 +122,8 @@ int main(int argc, char** argv) {
     BehaviorScheduler life;
     std::string a = life.pick(0.1, 14, 4, true, true, 0);
     std::string b = life.pick(0.1, 14, 4, true, true, 0);
-    if (a == b) return fail("scheduler repeat");
+    std::string c = life.pick(0.1, 14, 4, true, true, 0);
+    if (a == b || b == c || a == c) return fail("scheduler repeat");
     life.updateMood(2, 0, 0);
     if (life.mood != Mood::Sleepy) return fail("night sleepy mood");
 
@@ -623,6 +632,30 @@ int main(int argc, char** argv) {
         if (!lift.shown || lift.shown->spec.id == "perch" || lift.shown->spec.id == "sit")
             return fail("lift from seat must not keep a seated pose");
         if (lift.prevShown) return fail("lift from seat must not blend a seated pose");
+    }
+
+    {
+        Companion pose;
+        if (!pose.loadPack(pack, extras)) return fail("pose pack");
+        StubHost host;
+        pose.host = &host;
+        pose.start(host.now);
+        pose.trigger("tuck");
+        for (int i = 0; i < 120 && pose.activeClipID != "idle"; i++) {
+            host.now += 0.05;
+            pose.tick();
+        }
+        if (pose.activeClipID != "idle") return fail("tuck returns to idle");
+        if (std::abs(pose.crossfadeDuration - 0.06) > 1e-9) return fail("tuck return uses one frame blend");
+        pose.trigger("look");
+        for (int i = 0; i < 160 && pose.activeClipID != "idle"; i++) {
+            host.now += 0.05;
+            pose.tick();
+        }
+        if (pose.activeClipID != "idle") return fail("look returns to idle");
+        if (pose.crossfadeDuration < 0.14) return fail("finished look keeps longer blend");
+        if (std::abs(pose.emoteX - 0.78) > 1e-9 || std::abs(pose.emoteY - 0.62) > 1e-9)
+            return fail("emote sits beside the head");
     }
 
     std::fputs(report.c_str(), stdout);

@@ -165,7 +165,7 @@ enum Mood: String { case curious, relaxed, playful, sleepy }
 
 struct BehaviorScheduler {
     var mood: Mood = .relaxed
-    var last = "", prev = ""
+    var last = "", prev = "", older = ""
     var coolLook = 0.0, coolTuck = 0.0, coolStretch = 0.0, coolBoot = 0.0
     var coolNuzzle = 0.0, coolGreet = 0.0, coolDrowsy = 0.0
     var sinceInteract = 1e9
@@ -183,7 +183,7 @@ struct BehaviorScheduler {
         else { mood = .relaxed }
     }
     func weight(_ clip: String, contacts: Int, stretch: Bool, poses: Bool) -> Double {
-        if clip == last || clip == prev { return 0 }
+        if clip == last || clip == prev || clip == older { return 0 }
         if clip == "stretch" && (!stretch || coolStretch > 0) { return 0 }
         if (clip == "boot" || clip == "leftboot") && (!poses || coolBoot > 0) { return 0 }
         if (clip == "nuzzle" || clip == "greeting") && (!poses || contacts < 3) { return 0 }
@@ -211,9 +211,12 @@ struct BehaviorScheduler {
             sum += weights[i]
         }
         if sum <= 0 {
-            last = prev
-            prev = "look"
-            return "look"
+            var fallback = last == "tuck" ? "look" : "tuck"
+            if fallback == last || fallback == prev || fallback == older {
+                fallback = last == "look" ? "stretch" : "look"
+            }
+            remember(fallback)
+            return fallback
         }
         var t = min(0.999999, max(0, rnd01)) * sum
         var chosen = "look"
@@ -225,6 +228,7 @@ struct BehaviorScheduler {
         return chosen
     }
     mutating func remember(_ clip: String) {
+        older = prev
         prev = last
         last = clip
         switch clip {
@@ -309,6 +313,7 @@ func runMotionSelfTest() {
     precondition(gaze.observe(0.02) == 0, "gaze deadzone holds center")
     precondition(gaze.observe(-0.20) == -1, "gaze commits left")
     precondition(gaze.observe(-0.02) == -1, "gaze hysteresis holds left")
+    precondition(gaze.observe(0.05) == 0, "gaze returns to center past release")
     var squash = LandingSquash()
     squash.impact(fallSpeed: 640, scale: 1)
     precondition(squash.scaleY < 0.97 && squash.scaleX > 1.0, "landing squash compresses with feet planted")
@@ -347,5 +352,6 @@ func runMotionSelfTest() {
     var life = BehaviorScheduler()
     let a = life.pick(rnd01: 0.1, hour: 14, contacts: 4, stretch: true, poses: true, idleAway: 0)
     let b = life.pick(rnd01: 0.1, hour: 14, contacts: 4, stretch: true, poses: true, idleAway: 0)
-    precondition(a != b, "scheduler avoids immediate repeats")
+    let c = life.pick(rnd01: 0.1, hour: 14, contacts: 4, stretch: true, poses: true, idleAway: 0)
+    precondition(a != b && b != c && a != c, "scheduler avoids recent repeats")
 }

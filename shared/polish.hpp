@@ -55,7 +55,13 @@ inline bool largePoseChange(const std::string& prevClip, const std::string& next
     if (walkClip(prevClip) || walkClip(nextClip)) return true;
     if (seatedClip(prevClip) != seatedClip(nextClip)) return true;
     if (prevClip == "stretch" || nextClip == "stretch" || prevClip == "rise" || nextClip == "rise") return true;
+    // tuck is rendered 15 degrees off idle. A long blend shows two heads.
+    if (prevClip == "tuck" || nextClip == "tuck") return true;
     return false;
+}
+
+inline bool dissimilarPose(double maskDiff) {
+    return maskDiff > 0.008;
 }
 
 struct LandingCurve {

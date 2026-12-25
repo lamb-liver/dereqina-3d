@@ -192,7 +192,7 @@ enum class Mood { Curious, Relaxed, Playful, Sleepy };
 
 struct BehaviorScheduler {
     Mood mood = Mood::Relaxed;
-    std::string last, prev;
+    std::string last, prev, older;
     double coolLook = 0, coolTuck = 0, coolStretch = 0, coolBoot = 0, coolNuzzle = 0, coolGreet = 0, coolDrowsy = 0;
     double sinceInteract = 1e9;
     void tick(double dt) {
@@ -209,7 +209,7 @@ struct BehaviorScheduler {
         else mood = Mood::Relaxed;
     }
     double weight(const std::string& clip, int contacts, bool stretch, bool poses) const {
-        if (clip == last || clip == prev) return 0;
+        if (clip == last || clip == prev || clip == older) return 0;
         if (clip == "stretch" && (!stretch || coolStretch > 0)) return 0;
         if ((clip == "boot" || clip == "leftboot") && (!poses || coolBoot > 0)) return 0;
         if ((clip == "nuzzle" || clip == "greeting") && (!poses || contacts < 3)) return 0;
@@ -238,9 +238,11 @@ struct BehaviorScheduler {
             sum += weights[i];
         }
         if (sum <= 0) {
-            last = prev;
-            prev = "look";
-            return "look";
+            std::string fallback = last == "tuck" ? "look" : "tuck";
+            if (fallback == last || fallback == prev || fallback == older)
+                fallback = last == "look" ? "stretch" : "look";
+            remember(fallback);
+            return fallback;
         }
         double t = clampd(rnd01, 0, 0.999999) * sum;
         std::string chosen = "look";
@@ -252,6 +254,7 @@ struct BehaviorScheduler {
         return chosen;
     }
     void remember(const std::string& clip) {
+        older = prev;
         prev = last;
         last = clip;
         if (clip == "look") coolLook = 16;

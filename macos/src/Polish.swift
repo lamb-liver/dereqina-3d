@@ -43,7 +43,13 @@ enum Polish {
         if walkClip(prevClip) || walkClip(nextClip) { return true }
         if seatedClip(prevClip) != seatedClip(nextClip) { return true }
         if prevClip == "stretch" || nextClip == "stretch" || prevClip == "rise" || nextClip == "rise" { return true }
+        // tuck is rendered 15 degrees off idle. A long blend shows two heads.
+        if prevClip == "tuck" || nextClip == "tuck" { return true }
         return false
+    }
+
+    static func dissimilarPose(_ maskDiff: Double) -> Bool {
+        maskDiff > 0.008
     }
 
     struct LandingCurve {
