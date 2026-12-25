@@ -31,7 +31,7 @@ final class Companion3D: NSObject, NSApplicationDelegate {
 
     var sizing = PetSizes()
 
-    private(set) var widthPt = 144
+    var widthPt = 144
 
     var sizeSaveTimer:Timer?
 
@@ -49,15 +49,15 @@ final class Companion3D: NSObject, NSApplicationDelegate {
 
     var lastAnnounced = ""
 
-    private(set) var mode: CompanionMode = .free
+    var mode: CompanionMode = .free
 
-    private(set) var ruleQuiet = false
+    var ruleQuiet = false
 
-    private(set) var foregroundRule = AppRule.automatic
+    var foregroundRule = AppRule.automatic
 
     var ruleName: String?
 
-    private(set) var foregroundRuleID: String?
+    var foregroundRuleID: String?
 
     private(set) var temporaryUntil: Date?
 
@@ -85,7 +85,7 @@ final class Companion3D: NSObject, NSApplicationDelegate {
 
     var hotkeyNotice = ""
 
-    private(set) var companionOnly = false
+    var companionOnly = false
 
     var avoidFullscreen = DesktopFlag.avoidFullscreen.read(PetRuntime.defaults)
 
@@ -189,7 +189,7 @@ final class Companion3D: NSObject, NSApplicationDelegate {
 
     var nextVisitAt: Double = 0
 
-    private(set) var drop: DropPlan?
+    var drop: DropPlan?
 
     var dragMotion = DragMotion()
 
@@ -289,7 +289,7 @@ final class Companion3D: NSObject, NSApplicationDelegate {
 
     let desktopMonitor = DesktopMonitor()
 
-    private(set) var appRules = [String:AppRule]()
+    var appRules = [String:AppRule]()
 
     var extraGames = Set<String>()
 
@@ -343,11 +343,11 @@ final class Companion3D: NSObject, NSApplicationDelegate {
         super.init()
     }
 
-    private(set) var hoyolabTimer: Timer?
+    var hoyolabTimer: Timer?
 
     var screensAsleep = false
 
-    private(set) var introReplayPending = false
+    var introReplayPending = false
 
     lazy var introSeen = PetRuntime.defaults.bool(forKey: "pet.seenIntroHint")
 
@@ -421,7 +421,7 @@ final class Companion3D: NSObject, NSApplicationDelegate {
                            name: NSWorkspace.accessibilityDisplayOptionsDidChangeNotification, object: nil)
     }
 
-    @objc private func motionPreferenceChanged() {
+    @objc func motionPreferenceChanged() {
         settingsWindow?.updateMotionNotice()
         let reduced = reduceMotionEnabled
         guard appliedReduceMotion != reduced else { return }
