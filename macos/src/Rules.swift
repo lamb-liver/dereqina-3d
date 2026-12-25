@@ -1,4 +1,5 @@
 import Foundation
+import CoreGraphics
 
 // Same companion rules as shared/rules.hpp. macOS stays standalone Swift and
 // does not compile shared/. Platforms only pass coordinates and, later, draw bubbles.
