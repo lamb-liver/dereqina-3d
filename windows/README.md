@@ -1,6 +1,8 @@
-# 德蕾琪娜 3D 0.7.4 · Windows
+# 德蕾琪娜 3D 0.7.5 · Windows
 
-Win32 x64 分層視窗、系統匣、認證管理員、WinHTTP。版本字串 `0.7.4`。需求：Windows 10 1703 以上或 Windows 11，64 位元。資訊清單宣告 Per-Monitor V2 DPI。
+Win32 x64 分層視窗、系統匣、認證管理員、WinHTTP。版本字串 `0.7.5`。需求：Windows 10 1703 以上或 Windows 11，64 位元。資訊清單宣告 Per-Monitor V2 DPI。
+
+0.7.5 在 `--quit-after` 結束時印出 GDI、USER 與 Handle 的起迄數量，用來看短程有沒有一直變多。這一版沒有改電源計畫，也沒有讓電腦睡眠。八小時長測、真實睡眠、第二個螢幕和真實《絕區零》都還沒有在這台跑完，所以免費測試版還不能標成可公開。
 
 0.7.4 的窗沿改看 `DWMWA_EXTENDED_FRAME_BOUNDS`。這和 `GetWindowRect` 在 Per-Monitor V2 下都是實體像素；延伸框失敗或太小時才退回 `GetWindowRect`。系統匣廣播 `TaskbarCreated` 由角色視窗接收，因為 `HWND_MESSAGE` 收不到廣播。收到後先刪除再重新加入圖示。提示文字只在 Windows 用 GDI 畫進既有底板，共用的 `drawHintPill` 仍不畫字，也沒有改成 Toast。這台只有一個螢幕，沒有重啟 Explorer，也沒有跑《絕區零》。純桌面陪伴、完全離線、收起時停止同步仍只在 macOS。`--quit-after` 結束時不寫回設定，並和 `--hint-check` 使用另一個 mutex，避免叫出已經在跑的個體。
 

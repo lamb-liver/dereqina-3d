@@ -1,4 +1,4 @@
 #pragma once
-#define DEREQINA_VERSION "0.7.4"
+#define DEREQINA_VERSION "0.7.5"
 #define DEREQINA_PRODUCT "德蕾琪娜 3D"
 #define DEREQINA_VERSION_LABEL "德蕾琪娜 3D · " DEREQINA_VERSION

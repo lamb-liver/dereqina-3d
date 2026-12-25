@@ -1,4 +1,4 @@
-// 德蕾琪娜 3D 0.7.4 — Windows x64（Win32 分層視窗、系統匣、認證管理員、WinHTTP）
+// 德蕾琪娜 3D 0.7.5 — Windows x64（Win32 分層視窗、系統匣、認證管理員、WinHTTP）
 #ifndef _WIN32_WINNT
 #define _WIN32_WINNT 0x0A00
 #endif
@@ -265,6 +265,7 @@ bool WinHost::onBattery() {
 }
 
 static int fullPresents = 0, movePresents = 0, skipPresents = 0, trayModifies = 0;
+static int resGdi0 = -1, resUser0 = -1, resHandle0 = -1;
 static int trayAdds = 0, hintTextPx = -1;
 static int lastTray = -1;
 static std::wstring lastTip;
@@ -1142,6 +1143,13 @@ static LRESULT CALLBACK trayProc(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp) {
         static double lastTick = 0;
         static std::vector<double> tickMs;
         double now = mono();
+        if (gApp->quitAfter > 0 && resGdi0 < 0) {
+            DWORD handles = 0;
+            GetProcessHandleCount(GetCurrentProcess(), &handles);
+            resGdi0 = int(GetGuiResources(GetCurrentProcess(), GR_GDIOBJECTS));
+            resUser0 = int(GetGuiResources(GetCurrentProcess(), GR_USEROBJECTS));
+            resHandle0 = int(handles);
+        }
         if (gApp->quitAfter > 0 && lastTick > 0) tickMs.push_back((now - lastTick) * 1000.0);
         lastTick = now;
         gApp->pet.tick();
@@ -1168,6 +1176,12 @@ static LRESULT CALLBACK trayProc(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp) {
                 std::fprintf(stderr, "frame ext=%d rect=%d trayAdd=%d monitors=%d runkey=%d hintpx=%d\n",
                              frameExtended, frameRect, trayAdds, GetSystemMetrics(SM_CMONITORS),
                              runKeyPresent(), hintTextPx);
+                DWORD handles = 0;
+                GetProcessHandleCount(GetCurrentProcess(), &handles);
+                std::fprintf(stderr, "res gdi=%d->%lu user=%d->%lu handles=%d->%lu\n",
+                             resGdi0, GetGuiResources(GetCurrentProcess(), GR_GDIOBJECTS),
+                             resUser0, GetGuiResources(GetCurrentProcess(), GR_USEROBJECTS),
+                             resHandle0, handles);
             }
             PostQuitMessage(0);
         }

@@ -1,5 +1,5 @@
 #!/bin/sh
-# 德蕾琪娜 3D 0.7.4 Windows x64：主機端測試 → 交叉編譯 → PE 相依檢查。
+# 德蕾琪娜 3D 0.7.5 Windows x64：主機端測試 → 交叉編譯 → PE 相依檢查。
 set -eu
 cd "$(dirname "$0")"
 PACK="${PACK:-../macos/pack}"
