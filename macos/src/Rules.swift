@@ -28,16 +28,6 @@ enum Rules {
         if hour >= eveningStart { return .evening }
         return .day
     }
-
-    static func zoneName(_ zone: PetTouch) -> String {
-        switch zone {
-        case .head: return "head"
-        case .shoulder: return "shoulder"
-        case .coat: return "coat"
-        case .leftShoe: return "leftShoe"
-        case .rightShoe: return "rightShoe"
-        }
-    }
 }
 
 // 0.9 dialogue will call this. 0.8.4 only locks the rule: wait, and do not
