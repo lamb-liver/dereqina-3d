@@ -2140,13 +2140,20 @@ final class Companion3D: NSObject, NSApplicationDelegate {
             if c.spec.id == name {
                 let f = min(t,2.4) + max(0,t-2.4)*0.36
                 let index = (level ?? 0)*24 + Int(f*c.spec.fps)%24
-                if !["wind","wriggle"].contains(view.sample?.clip.spec.id ?? "") {
-                    view.previousSample = view.sample
-                    view.prevImage = view.currentImage
-                    view.prevFlipX = view.flipX
+                let switching = !["wind","wriggle"].contains(view.sample?.clip.spec.id ?? "")
+                let fromSeat = switching && ["perch","swing","seatpat","sit"].contains(view.sample?.clip.spec.id ?? "")
+                if switching {
+                    if fromSeat {
+                        // Seat to held is a large pose change. Cut, do not blend two bodies.
+                        view.endBlend()
+                    } else {
+                        view.previousSample = view.sample
+                        view.prevImage = view.currentImage
+                        view.prevFlipX = view.flipX
+                    }
                 }
                 view.setFrameSample(DisplaySample(clip:c,index:index,flipped:false))
-                if t < 0.12 { view.crossfadeAlpha = CGFloat(t/0.12) }
+                if view.prevImage != nil && t < 0.12 { view.crossfadeAlpha = CGFloat(t/0.12) }
                 else { view.endBlend() }
             }
         }

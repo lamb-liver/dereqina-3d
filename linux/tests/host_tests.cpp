@@ -622,6 +622,7 @@ int main(int argc, char** argv) {
         lift.tick();
         if (!lift.shown || lift.shown->spec.id == "perch" || lift.shown->spec.id == "sit")
             return fail("lift from seat must not keep a seated pose");
+        if (lift.prevShown) return fail("lift from seat must not blend a seated pose");
     }
 
     std::fputs(report.c_str(), stdout);

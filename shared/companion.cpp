@@ -557,12 +557,20 @@ void Companion::updateHeldPose(double now) {
             double f = std::min(t, 2.4) + std::max(0.0, t - 2.4) * 0.36;
             int index = (level.value_or(0)) * 24 + int(f * c.spec.fps) % 24;
             if (!shown || (shown->spec.id != "wriggle" && shown->spec.id != "wind")) {
-                prevShown = shown;
-                prevIndex = shownIndex;
-                prevFlip = shownFlip;
-                crossfade = 0;
-                crossfadeElapsed = 0;
-                crossfadeDuration = motionReduced() ? 0 : 0.12;
+                bool fromSeat = shown && (shown->spec.id == "perch" || shown->spec.id == "swing" ||
+                                          shown->spec.id == "seatpat" || shown->spec.id == "sit");
+                if (fromSeat) {
+                    prevShown = nullptr;
+                    crossfade = 1;
+                    crossfadeElapsed = crossfadeDuration;
+                } else {
+                    prevShown = shown;
+                    prevIndex = shownIndex;
+                    prevFlip = shownFlip;
+                    crossfade = 0;
+                    crossfadeElapsed = 0;
+                    crossfadeDuration = motionReduced() ? 0 : 0.12;
+                }
             }
             setSample(c, index, false);
         }
