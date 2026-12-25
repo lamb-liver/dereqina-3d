@@ -20,7 +20,7 @@
 
 ## PR #1 如何符合
 
-[PR #1](https://github.com/lamb-liver/dereqina-3d/pull/1) 只改說明、驗收文件、CI 產物檔名，並刪除現行執行檔不讀取的舊 2D 素材。執行行為與偏好格式維持 `0.7.6`。
+[PR #1](https://github.com/lamb-liver/dereqina-3d/pull/1) 只改說明、驗收文件、CI 產物檔名，並刪除現行執行檔不讀取的舊 2D 素材。執行行為與偏好格式維持 `0.7.6`。這次後續只再收斂文件門檻，仍不升執行檔版號。
 
 回退方式：
 
