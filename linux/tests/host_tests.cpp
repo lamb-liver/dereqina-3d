@@ -87,6 +87,10 @@ int main(int argc, char** argv) {
     if (walkEaseFactor(0.40, 2.0) < 0.98) return fail("easing cruise");
     if (walkEaseFactor(1.2, 0.05) >= 0.30) return fail("easing stop");
     if (std::abs(stridePlaybackRate(25.3, 50.6) - 0.5) > 0.02) return fail("stride sync");
+    for (double speed : {0.16, 0.18, 1.0}) {
+        if (std::abs(stridePlaybackRate(-speed * 50.6, 50.6) - speed) > 1e-9) return fail("slow stride sync");
+    }
+    if (stridePlaybackRate(0, 50.6) != 0.12) return fail("minimum stride rate");
     if (edgeApproachFactor(8, 144) >= 0.55) return fail("edge decelerate");
     if (crossfadeSeconds(false) < 0.14 || crossfadeSeconds(false) > 0.22) return fail("crossfade window");
     if (crossfadeSeconds(false, true) < 0.10 || crossfadeSeconds(false, true) > 0.14) return fail("gait crossfade window");
@@ -348,6 +352,11 @@ int main(int argc, char** argv) {
     if (!Polish::allowCrossfade(true, false, "walk", "walk", false, false)) { /* expected block */ }
     else return fail("opposing walk crossfade");
     if (!Polish::allowCrossfade(true, true, "walk", "stop", false, false)) return fail("same facing blend");
+    if (Polish::allowCrossfade(false, false, "rightwalk", "stop", false, false) ||
+        Polish::allowCrossfade(false, false, "walk", "rightwalk", false, false))
+        return fail("opposite dedicated gait frames must not blend");
+    if (!Polish::allowCrossfade(true, false, "walk", "rightstop", false, false))
+        return fail("mirrored walk and dedicated stop face the same way");
     if (!Polish::largePoseChange("walk", "stop")) return fail("stop is a large pose change");
     if (!Polish::allowCrossfade(true, true, "idle", "start", false, true)) return fail("reduce motion keeps switch record");
     auto tiny = Polish::landingCurve(3, 40, 1);
@@ -529,6 +538,40 @@ int main(int argc, char** argv) {
             done(false, {}, "offline");
         }
     };
+
+    {
+        Companion turn;
+        if (!turn.loadPack(pack, extras)) return fail("turn pack");
+        StubHost host;
+        turn.host = &host;
+        turn.start(host.now);
+        turn.position.x = 700;
+        turn.state = PetState::StopWalk;
+        turn.activeClipID = "stop";
+        turn.clipTime = 0;
+        turn.walkGoal = 1400;
+        turn.deferredWalk = 200;
+        turn.pendingWalkLeft = true;
+        turn.turnWait = 0.22;
+        auto step = [&](double dt) { host.now += dt; turn.tick(); };
+        for (int i = 0; i < 100 && turn.state == PetState::StopWalk; ++i) {
+            step(0.02);
+            if (turn.turnWait != 0.22) return fail("turn countdown overlaps stopping");
+        }
+        if (turn.state != PetState::Idle || turn.position.x >= 800) return fail("turn jumped to old goal");
+        for (int i = 0; i < 10; ++i) step(0.02);
+        if (turn.state != PetState::Idle) return fail("turned too early");
+        step(0.03);
+        if (turn.state != PetState::StartWalk || !turn.facingLeft || turn.deferredWalk)
+            return fail("turn did not start after idle delay");
+        turn.state = PetState::StopWalk;
+        turn.walkGoal = 200;
+        turn.deferredWalk = 1200;
+        turn.turnWait = 0.22;
+        turn.grab({turn.position.midX(), turn.position.midY()});
+        if (turn.deferredWalk || turn.turnWait != 0 || turn.walkGoal)
+            return fail("grab kept a pending turn or abandoned goal");
+    }
 
     {
         Companion recover;

@@ -94,6 +94,10 @@ void Companion::trigger(const std::string& clipID) {
 }
 
 void Companion::grab(Pt p) {
+    if (deferredWalk) {
+        cancelPendingTurn();
+        visit.reset();
+    }
     grabbedZone = touchZone((p.x - position.x) / panelW(), (p.y - position.y) / panelH(), seat.has_value(), pack.hitZones);
     curiosity.reset(5);
     motion = FollowThrough();

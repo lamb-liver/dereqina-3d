@@ -1,6 +1,6 @@
-# 德蕾琪娜 3D 0.8.8 · Linux
+# 德蕾琪娜 3D 0.8.9 · Linux
 
-C++17、GTK 3、Cairo、Xlib（EWMH）。版本字串 `0.8.8`。與 macOS 共用 `macos/pack` 與 `macos/Extras`。
+C++17、GTK 3、Cairo、Xlib（EWMH）。版本字串 `0.8.9`。與 macOS 共用 `macos/pack` 與 `macos/Extras`。
 
 程式啟動時執行 `gdk_set_allowed_backends("x11")`，只走 X11。Wayland 工作階段必須提供 XWayland；沒有 XWayland 時無法啟動。原生 Wayland 的窗沿、全螢幕與全域快捷鍵不在支援範圍。
 
@@ -100,7 +100,7 @@ HoYoLAB 連動入口在「設定 → 提醒」與「提醒與電量」選單。�
 | 游標位置 | 記憶體 | 否 |
 | 前景視窗、幾何、`WM_CLASS`、行程路徑與命令列 | 記憶體，用於避讓與窗沿 | 否 |
 | 視窗標題（`_NET_WM_NAME`／`WM_NAME`） | 記憶體，用於辨識部分遊戲 | 否 |
-| 偏好、熟悉度、提醒 | `settings.json` | 否 |
+| 偏好、互動次數、提醒 | `settings.json` | 否 |
 | 可選 HoYoLAB 憑證 | Secret Service，schema `local.dereqina3d.hoyolab`，標籤 `Dereqina HoYoLAB` | 僅在設定檔已標示連動且密鑰庫有憑證時，請求 HoYoLAB 便箋 API |
 
 沒有遙測、分析，也不會上傳截圖或視窗標題。

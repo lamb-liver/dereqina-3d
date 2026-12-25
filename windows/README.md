@@ -1,6 +1,6 @@
-# 德蕾琪娜 3D 0.8.8 · Windows
+# 德蕾琪娜 3D 0.8.9 · Windows
 
-Win32 x64 分層視窗、系統匣、認證管理員、WinHTTP。版本字串 `0.8.8`。需求：Windows 10 1703 以上或 Windows 11，64 位元。資訊清單宣告 Per-Monitor V2 DPI。
+Win32 x64 分層視窗、系統匣、認證管理員、WinHTTP。版本字串 `0.8.9`。需求：Windows 10 1703 以上或 Windows 11，64 位元。資訊清單宣告 Per-Monitor V2 DPI。
 
 與 macOS 共用 `macos/pack` 與 `macos/Extras`。`DereqinaPet.exe` 必須與 `pack`、`Extras` 放在同一層。
 
@@ -62,7 +62,7 @@ HoYoLAB 連動入口在系統匣「提醒與電量」。需填 UID、伺服器�
 | 游標位置 | 記憶體 | 否 |
 | 前景視窗、幾何、行程映像路徑 | 記憶體，用於避讓與窗沿 | 否 |
 | 視窗標題 | 記憶體，用於辨識部分遊戲 | 否 |
-| 偏好、熟悉度、提醒 | `%APPDATA%\DereqinaPet\settings.json` | 否 |
+| 偏好、互動次數、提醒 | `%APPDATA%\DereqinaPet\settings.json` | 否 |
 | 可選 HoYoLAB 憑證 | Windows 認證管理員，目標 `local.dereqina3d.hoyolab/ltuid_v2`、`local.dereqina3d.hoyolab/ltoken_v2` | 僅在設定檔已標示連動且認證管理員有憑證時，請求 HoYoLAB 便箋 API |
 
 沒有遙測、分析，也不會上傳截圖或視窗標題。

@@ -238,6 +238,7 @@ void Companion::setSample(LoadedClip& clip, int index, bool flip) {
 }
 
 void Companion::enterState(PetState next, const std::string& clip, double now, int firstFrame) {
+    if (next != PetState::StopWalk && next != PetState::Idle) cancelPendingTurn();
     if (next != PetState::Falling && next != PetState::Landing) drop.reset();
     if (next != PetState::Walk && next != PetState::StartWalk && next != PetState::StopWalk) walkGoal.reset();
     if (next != PetState::Hopping) hop.reset();
@@ -679,8 +680,7 @@ bool Companion::planWalk(double x, const Rect& area, double now) {
     }
     facingLeft = wantLeft;
     turnGate.snap(facingLeft);
-    deferredWalk.reset();
-    turnWait = 0;
+    cancelPendingTurn();
     double stride = strideSpeed() * 0.6;
     double edges = facingLeft ? position.x - area.minX() : right - position.x;
     double fixed = strideSpeed() * 36 / 30;
@@ -1035,6 +1035,10 @@ std::string Companion::hoyolabStatus(bool compact) const {
 
 void Companion::tick() {
     if (!host) return;
+    if (deferredWalk && (menuOpen || held || mode != CompanionMode::Free || !canAutonomous())) {
+        cancelPendingTurn();
+        visit.reset();
+    }
     if (shielded && *shielded) {
         host->hideChrome();
         return;
@@ -1055,11 +1059,11 @@ void Companion::tick() {
         if (walking() && mode == CompanionMode::Free) enterState(PetState::StopWalk, "stop", now);
     }
     dragTilt = sway.angle;
-    if (deferredWalk && turnWait > 0) {
+    if (deferredWalk && state == PetState::Idle && turnWait > 0) {
         turnWait -= dt;
         if (turnWait <= 0) {
             double goal = *deferredWalk;
-            deferredWalk.reset();
+            cancelPendingTurn();
             facingLeft = pendingWalkLeft;
             turnGate.snap(facingLeft);
             planWalk(goal, screen.visible, now);
@@ -1188,7 +1192,7 @@ void Companion::tick() {
     bool exploring = canAutonomous() && mode == CompanionMode::Free;
     bool dragExternal = host->buttons() != 0;
     if (auto x = curiosity.observe(cursor, position, area, dt,
-                                   exploring && Polish::approachAllowed(approachCursor, dragExternal, dragExternal, lastCursorSpeed) &&
+                                   exploring && !deferredWalk && Polish::approachAllowed(approachCursor, dragExternal, dragExternal, lastCursorSpeed) &&
                                        state == PetState::Idle && !seat &&
                                        singleTapUntil <= 0 && social.stage < 2 && !strokes.awaitingReturn(now))) {
         double stop = Polish::approachStopX(cursor.x, position.midX(), panelW(), area.minX(), area.maxX());
@@ -1286,7 +1290,8 @@ void Companion::tick() {
                 }
             }
             else {
-                if (walkGoal) position.x = clampd(*walkGoal, area.minX(), area.maxX() - panelW());
+                // A reversal stops here, not at the abandoned destination.
+                if (walkGoal && !deferredWalk) position.x = clampd(*walkGoal, area.minX(), area.maxX() - panelW());
                 host->place(position);
                 rest(now);
             }

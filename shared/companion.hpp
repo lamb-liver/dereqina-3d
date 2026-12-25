@@ -259,6 +259,11 @@ private:
     void finishLanding(const Rect& area, double now, bool keepY = false);
     void advanceDrop(const Rect& area, double now);
     void advanceHop(const Rect& area, double now);
+    void cancelPendingTurn() {
+        if (deferredWalk && state == PetState::StopWalk) walkGoal.reset();
+        deferredWalk.reset();
+        turnWait = 0;
+    }
     bool planWalk(double x, const Rect& area, double now);
     void chooseTarget(const Rect& area);
     void rest(double now);

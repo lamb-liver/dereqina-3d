@@ -34,7 +34,11 @@ inline bool walkClip(const std::string& clip) {
 }
 
 inline bool opposingWalkFacing(bool prevFlip, bool nextFlip, const std::string& prevClip, const std::string& nextClip) {
-    return prevFlip != nextFlip && walkClip(prevClip) && walkClip(nextClip);
+    if (!walkClip(prevClip) || !walkClip(nextClip)) return false;
+    // Dedicated right-facing clips and horizontal mirroring both change direction.
+    const bool prevRight = (prevClip.compare(0, 5, "right") == 0) != prevFlip;
+    const bool nextRight = (nextClip.compare(0, 5, "right") == 0) != nextFlip;
+    return prevRight != nextRight;
 }
 
 inline bool allowCrossfade(bool prevFlip, bool nextFlip, const std::string& prevClip, const std::string& nextClip,

@@ -4,17 +4,25 @@
 
 **[MIT 授權](LICENSE)只涵蓋本專案有權授權的原創程式碼。[美術、角色、預渲染影格等素材明確排除](macos/NOTICE.txt)。**
 
-德蕾琪娜 3D **0.8.8** 是可坐在窗沿、在桌面活動的陪伴角色。角色是《絕區零》的德蕾琪娜・挽晝（Dracaene Sunbringer）。角色由 3D 模型預渲染，以透明影格播放。三平台共用 `macos/pack` 與 `macos/Extras`，內建 26 個動作 ID（含方向及姿勢變體），原始動畫每秒 15 格。
+德蕾琪娜 3D **0.8.9** 是可坐在窗沿、在桌面活動的陪伴角色。角色是《絕區零》的德蕾琪娜・挽晝（Dracaene Sunbringer）。角色由 3D 模型預渲染，以透明影格播放。三平台共用 `macos/pack` 與 `macos/Extras`，內建 26 個動作 ID（含方向及姿勢變體），原始動畫每秒 15 格。
 
 核心陪伴、窗沿坐下、提醒與手動電量估算都可離線使用。HoYoLAB 絕區零電量同步是選用功能。
 
-倉庫目前提供原始碼與開發建置，尚未正式發行安裝包。
+**[下載已發行版本](https://github.com/lamb-liver/dereqina-3d/releases/latest)** · 展開 Assets，選擇符合平台的壓縮檔。檔名中的 `X.Y.Z` 以發行頁為準，可能與本頁原始碼版本不同。更新前請先結束舊行程。
+
+| 平台 | 下載檔名 | 解壓後啟動 | 簽章 |
+| --- | --- | --- | --- |
+| Apple Silicon Mac | `Dereqina3D-macOS-arm64-X.Y.Z.zip` | 將 `德蕾琪娜3D.app` 移到「應用程式」後開啟 | 臨時簽章，未經 Apple 公證 |
+| Linux X11 | `dereqina-pet-linux-X.Y.Z.tar.gz` | 在解壓目錄執行 `./dereqina-pet`，保留同層資源 | 未簽章 |
+| Windows x64 | `DereqinaPet-windows-X.Y.Z.zip` | 解壓整個資料夾，執行 `DereqinaPet.exe`，保留同層的 `pack` 和 `Extras` | 未做 Authenticode 簽章 |
+
+解壓前可用 macOS 的 `shasum -a 256 "檔名"`、Linux 的 `sha256sum "檔名"` 或 PowerShell 的 `Get-FileHash "檔名" -Algorithm SHA256`，對照發行頁該檔案的 SHA-256。若不符請停止。雜湊只能確認檔案一致，仍須確認下載來源。
 
 ## 平台
 
 | | macOS | Linux | Windows |
 | --- | --- | --- | --- |
-| 版本 | 0.8.8 | 0.8.8 | 0.8.8 |
+| 版本 | 0.8.9 | 0.8.9 | 0.8.9 |
 | 系統 | Apple Silicon，macOS 13 以上 | X11；GTK 3／Cairo／Xlib | Win32 x64；Windows 10 1703 以上或 Windows 11 |
 | 建置 | `bash macos/build.sh` | `cd linux && ./build.sh` | 在 Linux 執行 `cd windows && sh build_win.sh` |
 | 產物 | 專案根目錄 `德蕾琪娜3D.app` | `linux/dereqina-pet` | `windows/dist/DereqinaPet.exe`（須與 `pack`、`Extras` 同層） |
@@ -23,9 +31,9 @@
 
 Linux 只走 X11。Wayland 工作階段必須能走 XWayland。細節見各平台說明。
 
-## 開始使用
+## 從原始碼建置
 
-先結束已在執行的舊行程，再依平台建置。
+已下載平台壓縮檔的使用者可略過編譯步驟。
 
 ### macOS
 
@@ -37,8 +45,6 @@ open ./德蕾琪娜3D.app
 ```
 
 建置腳本會做本機臨時簽章。這份簽章無法驗證發行者身分，產物也未經 Apple 公證。
-
-目前沒有正式下載包。若日後提供測試版，會隨下載檔公布 SHA-256。用 `shasum -a 256 "下載的檔案.zip"` 核對原始壓縮檔。雜湊只能核對檔案是否一致，仍須確認來源。
 
 若 macOS 無法驗證開發者，請先核對來源與建置內容。只有在確定信任這份 App 時，才依 [Apple 開啟 App 的說明](https://support.apple.com/zh-tw/102445) 操作。
 
@@ -81,6 +87,8 @@ sh build_win.sh
 - 全域快捷鍵預設未指定。可在設定或選單自行指定或清除。只有已指定且註冊成功的快捷鍵會出現在選單上。
 - 角色被收起、穿透，或工具列與快捷鍵都不可用時，再啟動一次程式會叫出恢復控制。
 
+互動次數沿用本機的 `pet.contacts.v1`。0.9 計畫中的台詞選擇不依互動次數或相處天數分級。
+
 ## HoYoLAB 與隱私
 
 **不連動也能使用桌寵、提醒和手動電量估算。** 這是非官方工具，第三方存取可能涉及服務條款與帳號風險。請勿輸入密碼，或在截圖、Issues、私訊中提供 UID、Cookie 或 Token。
@@ -94,7 +102,7 @@ macOS 可在 **設定 → 桌面 → 純桌面陪伴模式** 停止前景 App、
 | 游標位置與滑鼠按鍵狀態 | 命中、靠近、注視與拖曳，僅在記憶體使用 | 否 |
 | 前景程式、行程路徑、視窗幾何 | 窗沿、避讓和規則判斷。自訂規則會保存程式識別碼與所選規則 | 否 |
 | 視窗標題 | macOS 版不取用。Windows、Linux X11 版會讀取以辨識部分遊戲視窗 | 否 |
-| 偏好、位置、熟悉度、提醒 | 存在各平台的本機偏好檔 | 否 |
+| 偏好、位置、互動次數、提醒 | 存在各平台的本機偏好檔 | 否 |
 | 角色 UID、伺服器、電量快照 | 永久連動存於本機偏好，macOS 僅本次連動留在記憶體 | 只送 UID 和伺服器 |
 | 兩項 Cookie 憑證 | 永久連動使用 macOS 鑰匙圈、Linux Secret Service 或 Windows 認證管理員 | 主動驗證或同步時送出 |
 

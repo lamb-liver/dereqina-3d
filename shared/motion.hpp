@@ -27,7 +27,7 @@ inline double walkEaseFactor(double elapsed, double remaining, double easeSec = 
 
 inline double stridePlaybackRate(double horizontalSpeed, double cruiseSpeed) {
     double cruise = std::max(8.0, cruiseSpeed);
-    return clampd(std::abs(horizontalSpeed) / cruise, 0.42, 1.14);
+    return clampd(std::abs(horizontalSpeed) / cruise, 0.12, 1.14);
 }
 
 inline double edgeApproachFactor(double remainingToEdge, double panelW) {

@@ -1,6 +1,6 @@
-# 德蕾琪娜 3D 0.8.8 · macOS
+# 德蕾琪娜 3D 0.8.9 · macOS
 
-Apple Silicon，macOS 13 以上。版本號 `0.8.8`，Bundle ID `local.dereqina.pet3d.companion`。建置目標為 `arm64-apple-macos13.0`。Intel Mac 不在此版支援範圍。
+Apple Silicon，macOS 13 以上。版本號 `0.8.9`，Bundle ID `local.dereqina.pet3d.companion`。建置目標為 `arm64-apple-macos13.0`。Intel Mac 不在此版支援範圍。
 
 本機產物以 `codesign --sign -` 做臨時簽章，未經公證。若系統無法驗證開發者，先確認來源，參閱[根目錄的開啟說明](../README.md#macos)及 [Apple 安全指引](https://support.apple.com/zh-tw/102445)。
 
@@ -156,7 +156,7 @@ macOS 版不要求螢幕錄製權限，也不取用其他 App 的視窗標題。
 | 視窗編號、位置、大小、圖層與透明度 | 避讓、尋找窗沿、拖曳預覽和坐姿追蹤 | 關閉主動找窗沿仍可手動拖放。純桌面陪伴模式會停止後兩列的查詢 |
 
 - 影格包路徑存於本機偏好的 `packPath`、`previousPackPath`。
-- 偏好、位置、熟悉度、提醒和永久連動的角色資料存於 `~/Library/Preferences/local.dereqina.pet3d.companion.plist`。舊版或手動放置的備用包可能存在 `~/Library/Application Support/Dereqina3D/`。
+- 偏好、位置、互動次數、提醒和永久連動的角色資料存於 `~/Library/Preferences/local.dereqina.pet3d.companion.plist`。舊版或手動放置的備用包可能存在 `~/Library/Application Support/Dereqina3D/`。
 - 沒有遙測或自動上傳截圖的功能。
 
 ## 疑難排解
