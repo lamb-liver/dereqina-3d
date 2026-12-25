@@ -13,7 +13,7 @@ command -v "$WINDRES" >/dev/null 2>&1 || WINDRES=windres
 OBJDUMP="${OBJDUMP:-x86_64-w64-mingw32-objdump}"
 command -v "$OBJDUMP" >/dev/null 2>&1 || OBJDUMP=objdump
 mkdir -p "$OUT" tests
-SRC="../shared/pack.cpp ../shared/energy.cpp ../shared/draw.cpp ../shared/companion_rng.cpp ../shared/companion.cpp ../shared/companion_input.cpp ../shared/companion_life.cpp ../shared/companion_shell.cpp"
+SRC="../shared/pack.cpp ../shared/energy.cpp ../shared/draw.cpp ../shared/companion_rng.cpp ../shared/companion.cpp ../shared/companion_pack.cpp ../shared/companion_prefs.cpp ../shared/companion_motion.cpp ../shared/companion_activity.cpp ../shared/companion_render.cpp ../shared/companion_hoyolab.cpp ../shared/companion_tick.cpp ../shared/companion_recovery.cpp ../shared/companion_input.cpp ../shared/companion_life.cpp ../shared/companion_shell.cpp"
 
 echo "== 主機端測試"
 g++ -std=c++17 -O2 -Wall -Wextra -I../shared -o tests/host_tests tests/host_tests.cpp $SRC -lm -lpthread
@@ -24,7 +24,7 @@ echo "== 資源檔"
 
 echo "== 交叉編譯 DereqinaPet.exe"
 "$CXX" -std=c++17 -O2 -Wall -Wextra -municode -mwindows -DNDEBUG -I../shared \
-  -o "$OUT/DereqinaPet.exe" src/main_win.cpp $SRC "$OUT/DereqinaPet.res.o" \
+  -o "$OUT/DereqinaPet.exe" src/main_win.cpp src/win_globals.cpp src/win_host.cpp src/win_dialog.cpp src/win_menu.cpp src/win_input.cpp $SRC "$OUT/DereqinaPet.res.o" \
   -static -static-libgcc -static-libstdc++ -s \
   -ldwmapi -lshell32 -lcomdlg32 -lgdi32 -luser32 -lkernel32 -ladvapi32 -lole32 -lshcore -lwinhttp -lwinpthread
 rm -f "$OUT/DereqinaPet.res.o"
