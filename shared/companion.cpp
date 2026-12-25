@@ -1167,6 +1167,7 @@ void Companion::tick() {
         }
     }
     checkReminders(now);
+    maybeMorningGreet(now);
     host->setPassThrough(!interactive() || passThrough() || (held == std::nullopt && !menuOpen && !hitTest(cursor)));
     host->syncChrome();
     // Idle frames are 15 fps. Redrawing every 33 ms tick wastes CPU when the pose did not change.
@@ -1338,13 +1339,18 @@ void Companion::tick() {
                 bool returning = social.stage >= 2;
                 social.rest();
                 if (returning && !queuedAction && singleTapUntil <= 0) {
-                    std::string reply = social.contacts >= 8 && pack.hasPoses ? "nuzzle" : social.contacts >= 3 ? "greeting" : "look";
+                    if (reminderHoldsSpeech()) {
+                        social.rest();
+                        return;
+                    }
+                    std::string reply = Rules::returnClip(social.contacts, pack.hasPoses);
                     enterState(PetState::Action, reply, now);
+                    speak("return");
                     respond(social.contacts >= 3 ? "♥" : "♪");
                     return;
                 }
             }
-            if (social.away >= 120 && social.stage < 2) {
+            if (social.away >= Rules::awayDrowsyAfter(localHour()) && social.stage < 2) {
                 social.stage = 2;
                 enterState(PetState::Action, "drowsy", now);
                 respond("zZ");
@@ -1411,11 +1417,13 @@ bool Companion::handleWelcome(Pt cursor, double now, double dt) {
     bool welcome = inactivity.observe(now, moved || host->buttons() != 0);
     if (!welcome || !canAutonomous()) return false;
     if (state != PetState::Idle || seat || refuge) return false;
-    std::string reply = social.contacts >= 3 && pack.hasPoses ? "greeting" : "look";
+    if (reminderHoldsSpeech()) return false;
+    std::string reply = Rules::returnClip(social.contacts, pack.hasPoses);
     previousLife = reply;
     life.remember(reply);
     life.noteInteraction();
     enterState(PetState::Action, reply, now);
+    speak("return");
     respond(social.contacts >= 3 ? "♥" : "♪");
     (void)dt;
     return true;

@@ -1,22 +1,44 @@
 import Foundation
 
 extension Companion3D {
-    func nextLifeAction() -> String {
-        let nowDate = PetRuntime.now()
-        let comps = PetRuntime.calendar().dateComponents([.year, .month, .day, .hour], from: nowDate)
-        let hour = comps.hour ?? 12
+    func localClock() -> (year: Int, month: Int, day: Int, hour: Int, minute: Int) {
+        let comps = PetRuntime.calendar().dateComponents([.year, .month, .day, .hour, .minute], from: PetRuntime.now())
+        return (comps.year ?? 0, comps.month ?? 0, comps.day ?? 0, comps.hour ?? 12, comps.minute ?? 0)
+    }
 
-        // Morning (06:00-10:59): greet once on first morning appearance of the day.
-        if Rules.morningHour(hour) {
-            let dayKey = String(format: "%04d-%02d-%02d", comps.year ?? 0, comps.month ?? 0, comps.day ?? 0)
-            if PetRuntime.defaults.string(forKey: "pet.lastMorningGreetDay") != dayKey {
-                PetRuntime.defaults.set(dayKey, forKey: "pet.lastMorningGreetDay")
-                speak("morning")
-                life.remember("greeting")
-                return "greeting"
-            }
+    func localDayKey() -> String {
+        let clock = localClock()
+        return String(format: "%04d-%02d-%02d", clock.year, clock.month, clock.day)
+    }
+
+    func reminderHoldsSpeech() -> Bool {
+        let due = activeReminder.map { PetRuntime.now() >= $0.fireAt } ?? false
+        return Rules.reminderHoldsSpeech(due: due, bannerVisible: reminderBanner != nil)
+    }
+
+    @discardableResult
+    func maybeMorningGreet(now: Double) -> Bool {
+        if reminderHoldsSpeech() || !status.interactive || refuge != nil { return false }
+        let clock = localClock()
+        let day = localDayKey()
+        let last = PetRuntime.defaults.string(forKey: "pet.lastMorningGreetDay") ?? ""
+        guard Rules.morningGreetDue(hour: clock.hour, minute: clock.minute, today: day, lastGreeted: last) else {
+            return false
         }
+        // Keep the day unmarked until the line actually appears, so cooldown
+        // or a missing bubble can retry later the same morning.
+        guard speak("morning") else { return false }
+        PetRuntime.defaults.set(day, forKey: "pet.lastMorningGreetDay")
+        life.remember("greeting")
+        if state == .idle && seat == nil && canAutonomous {
+            enterState(.action, clip: "greeting", now: now, autonomous: true)
+        }
+        return true
+    }
 
+    func nextLifeAction() -> String {
+        let hour = localClock().hour
+        if maybeMorningGreet(now: PetRuntime.uptime()) { return "greeting" }
         return life.pick(rnd01: PetRuntime.random(0...1), hour: hour, contacts: social.contacts,
                              stretch: pack.stretchEnabled, poses: pack.hasPoses, idleAway: social.away)
     }

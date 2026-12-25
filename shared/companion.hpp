@@ -178,6 +178,11 @@ struct Companion {
     bool seenIntro = false;
     double introAt = 0;
     bool menuOpen = false;
+    // Tests pin the local clock. Production leaves this empty and reads the host.
+    struct LocalClock {
+        int year = 0, month = 0, day = 0, hour = 12, minute = 0;
+    };
+    std::optional<LocalClock> fakeClock;
 
     bool loadPack(const std::string& pack, const std::string& extras);
     bool tryExternalPack(const std::string& pack, const std::string& extras);
@@ -300,7 +305,12 @@ private:
     bool walking() const { return state == PetState::StartWalk || state == PetState::Walk || state == PetState::StopWalk; }
     ScreenInfo* screenFor(Pt p, std::vector<ScreenInfo>& screens);
     SpriteXform spriteXform() const;
+    LocalClock localClock() const;
     int localHour() const;
+    int localMinute() const;
+    std::string localDayKey() const;
+    bool reminderHoldsSpeech() const;
+    bool maybeMorningGreet(double now);
     bool speak(const std::string& event, const std::string& notice = {}, bool full = false);
     void speakHeld(double now);
     void confirmTap();

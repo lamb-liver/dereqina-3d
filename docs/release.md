@@ -29,8 +29,11 @@
 | 0.9.1 | `v0.9.1` | 精修 63 句內建台詞，支援本機自訂、停用、重載與恢復內建台詞。 |
 | 0.9.2 | `v0.9.2` | 新增貝雷帽點擊區與同區連續點擊回應。舊影格包缺少帽區時沿用原本頭部判定。 |
 | 0.9.3 | `v0.9.3` | 抓起、掙扎、抓久了與放下分情境選一句。動作仍用原本的掙扎與放下影格。 |
+| 0.9.4 | `v0.9.4` | 時段邊界對齊，早安每天一次，離開後回來會打招呼。提醒優先於回來與早安。 |
 
-0.9.3 回退至 [v0.9.2](https://github.com/lamb-liver/dereqina-3d/releases/tag/v0.9.2)（`255b46d`）。結束桌寵後換回完整發行檔。舊版會忽略自訂檔裡多出來的 `struggle` 與 `hold` 事件；若整份因此無法載入，會改用該版內建台詞。保留偏好目錄中的 `dialogue.txt` 與 `pet.dialogue.builtin`。連動、憑證與登入項目不變。合併後才打 `v0.9.3` 標籤。
+0.9.4 回退至 [v0.9.3](https://github.com/lamb-liver/dereqina-3d/releases/tag/v0.9.3)（`47e5ed2`）。結束桌寵後換回完整發行檔。舊版會忽略自訂檔裡多出來的 `return` 事件；若整份因此無法載入，會改用該版內建台詞。保留偏好目錄中的 `dialogue.txt`、`pet.dialogue.builtin` 與 `pet.lastMorningGreetDay`。連動、憑證與登入項目不變。合併後才打 `v0.9.4` 標籤。
+
+0.9.3 回退至 [v0.9.2](https://github.com/lamb-liver/dereqina-3d/releases/tag/v0.9.2)（`255b46d`）。結束桌寵後換回完整發行檔。舊版會忽略自訂檔裡多出來的 `struggle` 與 `hold` 事件；若整份因此無法載入，會改用該版內建台詞。保留偏好目錄中的 `dialogue.txt` 與 `pet.dialogue.builtin`。連動、憑證與登入項目不變。
 
 0.9.2 回退至 [v0.9.1](https://github.com/lamb-liver/dereqina-3d/releases/tag/v0.9.1)（`d7201c7`）。結束桌寵後換回完整發行檔。舊版會忽略 `character.json` 多出來的貝雷帽區，點帽子仍算頭部。保留偏好目錄中的 `dialogue.txt` 與 `pet.dialogue.builtin`。連動、憑證與登入項目不變。
 
