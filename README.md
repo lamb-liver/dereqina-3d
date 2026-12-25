@@ -135,6 +135,7 @@ macOS 版不要求螢幕錄製權限。桌寵沒有遙測或自動上傳截圖�
 - [第三方元件](macos/NOTICE.txt)
 - [發行與回退規則](docs/release.md)
 - [路線圖](docs/roadmap.md)
+- [動作合理性檢查](docs/audit-motion.md)
 - [0.7.7 計畫](docs/plan-0.7.7.md)
 - [0.8.0 計畫](docs/plan-0.8.0.md)
 - 回退到指定版本見 [docs/release.md](docs/release.md)
