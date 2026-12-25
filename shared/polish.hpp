@@ -45,6 +45,19 @@ inline bool allowCrossfade(bool prevFlip, bool nextFlip, const std::string& prev
     return true;
 }
 
+inline bool seatedClip(const std::string& clip) {
+    return clip == "sit" || clip == "perch" || clip == "rise" || clip == "swing" ||
+           clip == "seatpat" || clip == "settle" || clip == "flight";
+}
+
+inline bool largePoseChange(const std::string& prevClip, const std::string& nextClip) {
+    if (prevClip == nextClip) return false;
+    if (walkClip(prevClip) || walkClip(nextClip)) return true;
+    if (seatedClip(prevClip) != seatedClip(nextClip)) return true;
+    if (prevClip == "stretch" || nextClip == "stretch" || prevClip == "rise" || nextClip == "rise") return true;
+    return false;
+}
+
 struct LandingCurve {
     double impact = 0;
     double crouch = 0;

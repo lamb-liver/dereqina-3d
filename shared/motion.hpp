@@ -45,6 +45,12 @@ inline double crossfadeSeconds(bool instantImpact, bool gait) {
     return gait ? 0.12 : 0.18;
 }
 
+inline double crossfadeSeconds(bool instantImpact, bool gait, bool largePose) {
+    if (instantImpact) return 0.0;
+    if (largePose) return 0.06;
+    return gait ? 0.12 : 0.18;
+}
+
 struct TurnGate {
     bool facingLeft = false;
     bool pending = false;

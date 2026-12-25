@@ -2086,7 +2086,9 @@ final class Companion3D: NSObject, NSApplicationDelegate {
             }
             pack.prefetch("rise")
             if pack.hasPoses && canRespond && !effectiveLowPower {pack.prefetch("wind")}
-            liftTime = PetRuntime.uptime()
+            let fromSeat = seat != nil || ["perch","swing","seatpat","sit"].contains(view.sample?.clip.spec.id ?? "")
+            // A seated pose cannot stay in the air. Start the held pose at once.
+            liftTime = PetRuntime.uptime() - (fromSeat ? 0.12 : 0)
         }
         let now = PetRuntime.uptime()
         lastPointer = point
@@ -2419,7 +2421,8 @@ final class Companion3D: NSObject, NSApplicationDelegate {
             let blend = !patCut && interruption != .direct && Polish.allowCrossfade(prevFlip: source.flipped, nextFlip: targetFrame.flipped,
                                               prevClip: source.clip.spec.id, nextClip: c.spec.id,
                                               instantImpact: next == .landing, reduceMotion: reduceMotionEnabled)
-            crossfadeDuration = (!blend || next == .landing || reduceMotionEnabled) ? 0.001 : (gait ? 0.12 : 0.18)
+            let large = Polish.largePoseChange(prevClip: source.clip.spec.id, nextClip: c.spec.id)
+            crossfadeDuration = (!blend || next == .landing || reduceMotionEnabled) ? 0.001 : (large ? 0.06 : (gait ? 0.12 : 0.18))
             if interruption == .briefBlend { crossfadeDuration = min(0.06, crossfadeDuration) }
             if blend {
                 view.previousSample = source

@@ -2,7 +2,7 @@ import Foundation
 
 // Shared natural-motion helpers mirrored from shared/motion.hpp so macOS
 // stays aligned with the Linux/Windows companion engine.
-// Action-to-idle blends use 0.18 s; gait blends stay near 0.12 s.
+// Small pose changes may blend for 0.18 s. Large changes use one frame, about 0.06 s.
 
 func smooth01(_ u: Double) -> Double {
     let t = min(1, max(0, u))

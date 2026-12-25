@@ -34,6 +34,18 @@ enum Polish {
         return true
     }
 
+    static func seatedClip(_ clip: String) -> Bool {
+        ["sit", "perch", "rise", "swing", "seatpat", "settle", "flight"].contains(clip)
+    }
+
+    static func largePoseChange(prevClip: String, nextClip: String) -> Bool {
+        if prevClip == nextClip { return false }
+        if walkClip(prevClip) || walkClip(nextClip) { return true }
+        if seatedClip(prevClip) != seatedClip(nextClip) { return true }
+        if prevClip == "stretch" || nextClip == "stretch" || prevClip == "rise" || nextClip == "rise" { return true }
+        return false
+    }
+
     struct LandingCurve {
         var impact = 0.0, crouch = 0.0, squash = 0.0, flightBlend = 0.0
         var skipDrop = false
