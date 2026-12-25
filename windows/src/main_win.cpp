@@ -1,4 +1,4 @@
-// 德蕾琪娜 3D 0.7.2 — Windows x64（Win32 分層視窗、系統匣、認證管理員、WinHTTP）
+// 德蕾琪娜 3D 0.7.3 — Windows x64（Win32 分層視窗、系統匣、認證管理員、WinHTTP）
 #ifndef _WIN32_WINNT
 #define _WIN32_WINNT 0x0A00
 #endif
@@ -19,7 +19,10 @@
 #include <algorithm>
 #include <chrono>
 #include <cmath>
+#include <cstdint>
 #include <cstdio>
+#include <cstring>
+#include <map>
 #include <string>
 #include <thread>
 #include <vector>
@@ -95,14 +98,25 @@ struct WinHost : Host {
                      const std::string& token, std::function<void(bool, ZZZNote, std::string)> done) override;
 };
 
+struct Surface {
+    HBITMAP dib = nullptr;
+    HDC screen = nullptr;
+    HDC mem = nullptr;
+    void* bits = nullptr;
+    int w = 0, h = 0;
+    int x = 0, y = 0;
+    bool placed = false;
+    std::vector<uint8_t> pixels;
+};
+
 struct WinApp {
     WinHost host;
     Companion pet;
     HWND panel = nullptr, hover = nullptr, hint = nullptr, trayWnd = nullptr;
     Canvas canvas;
-    HBITMAP dib = nullptr;
-    void* bits = nullptr;
-    int dibW = 0, dibH = 0;
+    Surface panelSurf, hoverSurf, hintSurf;
+    std::vector<ActivityWindow> cachedWins;
+    double winsAt = -1;
     NOTIFYICONDATAW nid{};
     bool pass = false;
     std::string hintText;
@@ -168,7 +182,8 @@ static bool looksLikeGame(const std::string& path, const std::string& title) {
 }
 
 static BOOL CALLBACK enumWins(HWND hwnd, LPARAM lp) {
-    auto* out = reinterpret_cast<std::vector<ActivityWindow>*>(lp);
+    auto* pack = reinterpret_cast<std::pair<std::vector<ActivityWindow>*, std::map<DWORD, std::string>>*>(lp);
+    auto* out = pack->first;
     if (!IsWindowVisible(hwnd) || hwnd == gApp->panel || hwnd == gApp->hover || hwnd == gApp->hint) return TRUE;
     RECT r{};
     if (!GetWindowRect(hwnd, &r)) return TRUE;
@@ -185,12 +200,17 @@ static BOOL CALLBACK enumWins(HWND hwnd, LPARAM lp) {
     w.opaque = w.layer == 0;
     wchar_t title[512]; GetWindowTextW(hwnd, title, 512);
     std::string windowTitle = U(title);
-    HANDLE proc = OpenProcess(PROCESS_QUERY_LIMITED_INFORMATION, FALSE, pid);
     std::string path;
-    if (proc) {
-        wchar_t buf[MAX_PATH]; DWORD n = MAX_PATH;
-        if (QueryFullProcessImageNameW(proc, 0, buf, &n)) path = U(buf);
-        CloseHandle(proc);
+    auto known = pack->second.find(pid);
+    if (known != pack->second.end()) path = known->second;
+    else {
+        HANDLE proc = OpenProcess(PROCESS_QUERY_LIMITED_INFORMATION, FALSE, pid);
+        if (proc) {
+            wchar_t buf[MAX_PATH]; DWORD n = MAX_PATH;
+            if (QueryFullProcessImageNameW(proc, 0, buf, &n)) path = U(buf);
+            CloseHandle(proc);
+        }
+        pack->second[pid] = path;
     }
     w.game = looksLikeGame(path, windowTitle);
     out->push_back(w);
@@ -198,8 +218,13 @@ static BOOL CALLBACK enumWins(HWND hwnd, LPARAM lp) {
 }
 
 std::vector<ActivityWindow> WinHost::windows() {
+    double now = uptime();
+    if (app->winsAt >= 0 && now - app->winsAt < 0.25) return app->cachedWins;
     std::vector<ActivityWindow> out;
-    EnumWindows(enumWins, reinterpret_cast<LPARAM>(&out));
+    std::pair<std::vector<ActivityWindow>*, std::map<DWORD, std::string>> pack{&out, {}};
+    EnumWindows(enumWins, reinterpret_cast<LPARAM>(&pack));
+    app->cachedWins = out;
+    app->winsAt = now;
     return out;
 }
 std::optional<int> WinHost::frontPid() {
@@ -222,9 +247,19 @@ bool WinHost::onBattery() {
     return st.ACLineStatus == 0;
 }
 
-static void ensureDib(WinApp* app, int w, int h) {
-    if (app->dib && app->dibW == w && app->dibH == h) return;
-    if (app->dib) DeleteObject(app->dib);
+static int fullPresents = 0, movePresents = 0, skipPresents = 0, trayModifies = 0;
+
+static Surface* surfaceFor(WinApp* app, HWND hwnd) {
+    if (hwnd == app->hover) return &app->hoverSurf;
+    if (hwnd == app->hint) return &app->hintSurf;
+    return &app->panelSurf;
+}
+
+static void ensureSurface(Surface& s, int w, int h) {
+    if (s.dib && s.mem && s.w == w && s.h == h) return;
+    if (s.mem) { DeleteDC(s.mem); s.mem = nullptr; }
+    if (s.dib) { DeleteObject(s.dib); s.dib = nullptr; }
+    if (s.screen) { ReleaseDC(nullptr, s.screen); s.screen = nullptr; }
     BITMAPINFO bi{};
     bi.bmiHeader.biSize = sizeof(BITMAPINFOHEADER);
     bi.bmiHeader.biWidth = w;
@@ -232,26 +267,37 @@ static void ensureDib(WinApp* app, int w, int h) {
     bi.bmiHeader.biPlanes = 1;
     bi.bmiHeader.biBitCount = 32;
     bi.bmiHeader.biCompression = BI_RGB;
-    HDC dc = GetDC(nullptr);
-    app->dib = CreateDIBSection(dc, &bi, DIB_RGB_COLORS, &app->bits, nullptr, 0);
-    ReleaseDC(nullptr, dc);
-    app->dibW = w; app->dibH = h;
+    s.screen = GetDC(nullptr);
+    s.dib = CreateDIBSection(s.screen, &bi, DIB_RGB_COLORS, &s.bits, nullptr, 0);
+    s.mem = CreateCompatibleDC(s.screen);
+    SelectObject(s.mem, s.dib);
+    s.w = w;
+    s.h = h;
+    s.pixels.clear();
+    s.placed = false;
 }
 
 static void present(WinApp* app, HWND hwnd, const Canvas& c, int x, int y) {
-    ensureDib(app, c.w, c.h);
-    memcpy(app->bits, c.px.data(), c.px.size());
+    Surface& s = *surfaceFor(app, hwnd);
+    bool samePx = s.w == c.w && s.h == c.h && s.pixels.size() == c.px.size()
+        && std::memcmp(s.pixels.data(), c.px.data(), c.px.size()) == 0;
+    if (samePx && s.placed && s.x == x && s.y == y) { skipPresents++; return; }
+    if (samePx && s.placed && s.w == c.w && s.h == c.h) {
+        SetWindowPos(hwnd, nullptr, x, y, 0, 0, SWP_NOSIZE | SWP_NOZORDER | SWP_NOACTIVATE);
+        s.x = x; s.y = y;
+        movePresents++;
+        return;
+    }
+    ensureSurface(s, c.w, c.h);
+    std::memcpy(s.bits, c.px.data(), c.px.size());
+    s.pixels = c.px;
     POINT pt{ x, y };
     SIZE sz{ c.w, c.h };
     POINT src{0, 0};
     BLENDFUNCTION bf{AC_SRC_OVER, 0, 255, AC_SRC_ALPHA};
-    HDC screen = GetDC(nullptr);
-    HDC mem = CreateCompatibleDC(screen);
-    HGDIOBJ old = SelectObject(mem, app->dib);
-    UpdateLayeredWindow(hwnd, screen, &pt, &sz, mem, &src, 0, &bf, ULW_ALPHA);
-    SelectObject(mem, old);
-    DeleteDC(mem);
-    ReleaseDC(nullptr, screen);
+    UpdateLayeredWindow(hwnd, s.screen, &pt, &sz, s.mem, &src, 0, &bf, ULW_ALPHA);
+    s.x = x; s.y = y; s.placed = true;
+    fullPresents++;
 }
 
 void WinHost::place(Rect frame) {
@@ -273,9 +319,8 @@ void WinHost::setVisible(bool visible) {
 static void setTransparent(HWND hwnd, bool pass) {
     if (!hwnd) return;
     LONG ex = GetWindowLongW(hwnd, GWL_EXSTYLE);
-    if (pass) ex |= WS_EX_TRANSPARENT;
-    else ex &= ~WS_EX_TRANSPARENT;
-    SetWindowLongW(hwnd, GWL_EXSTYLE, ex);
+    LONG next = pass ? (ex | WS_EX_TRANSPARENT) : (ex & ~WS_EX_TRANSPARENT);
+    if (next != ex) SetWindowLongW(hwnd, GWL_EXSTYLE, next);
 }
 void WinHost::setPassThrough(bool pass) {
     app->pass = pass;
@@ -332,16 +377,30 @@ void WinHost::syncChrome() {
     bool show = Product::updateHover(app->pet.hoverMachine, sample);
     setTransparent(app->hint, true);
     if (!app->pet.interactive()) hideChrome();
+    static bool hoverShown = false;
+    static bool hoverPass = false;
+    static int hoverX = 0, hoverY = 0;
     if (show && app->hover) {
-        setTransparent(app->hover, overlay.hoverIgnoresMouse);
-        Canvas c; c.resize(Product::kHoverBarWidth, Product::kHoverBarHeight);
-        drawHoverBar(c, -1, app->pet.passThrough());
-        present(app, app->hover, c, hx, hy);
-        ShowWindow(app->hover, SW_SHOWNOACTIVATE);
-    } else if (app->hover) ShowWindow(app->hover, SW_HIDE);
+        bool pass = overlay.hoverIgnoresMouse;
+        if (!hoverShown || hoverPass != pass || hoverX != hx || hoverY != hy) {
+            setTransparent(app->hover, pass);
+            Canvas c; c.resize(Product::kHoverBarWidth, Product::kHoverBarHeight);
+            drawHoverBar(c, -1, app->pet.passThrough());
+            present(app, app->hover, c, hx, hy);
+            ShowWindow(app->hover, SW_SHOWNOACTIVATE);
+            hoverShown = true; hoverPass = pass; hoverX = hx; hoverY = hy;
+        }
+    } else if (app->hover) {
+        if (hoverShown) ShowWindow(app->hover, SW_HIDE);
+        hoverShown = false;
+    }
+    static int lastTray = -1;
+    static std::wstring lastTip;
+    int ind = app->pet.trayIndicator();
+    std::wstring tip = W(std::string(DEREQINA_VERSION_LABEL) + " · " + app->pet.activityName());
+    if (ind == lastTray && tip == lastTip) return;
     Canvas icon; icon.resize(19, 18);
-    drawTrayIcon(icon, app->pet.trayIndicator());
-    HICON hi = nullptr;
+    drawTrayIcon(icon, ind);
     ICONINFO ii{};
     HDC dc = GetDC(nullptr);
     BITMAPINFO bi{};
@@ -353,13 +412,15 @@ void WinHost::syncChrome() {
     memcpy(bits, icon.px.data(), icon.px.size());
     HBITMAP mask = CreateBitmap(19, 18, 1, 1, nullptr);
     ii.fIcon = TRUE; ii.hbmColor = color; ii.hbmMask = mask;
-    hi = CreateIconIndirect(&ii);
+    HICON hi = CreateIconIndirect(&ii);
     DeleteObject(color); DeleteObject(mask); ReleaseDC(nullptr, dc);
     app->nid.hIcon = hi;
-    std::wstring tip = W(std::string(DEREQINA_VERSION_LABEL) + " · " + app->pet.activityName());
     wcsncpy(app->nid.szTip, tip.c_str(), 127);
     Shell_NotifyIconW(NIM_MODIFY, &app->nid);
     if (hi) DestroyIcon(hi);
+    lastTray = ind;
+    lastTip = tip;
+    trayModifies++;
 }
 
 std::string WinHost::configDir() {
@@ -974,6 +1035,8 @@ static LRESULT CALLBACK trayProc(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp) {
                 };
                 std::fprintf(stderr, "tick ms n=%zu p50=%.1f p95=%.1f p99=%.1f max=%.1f\n",
                              gaps.size(), at(0.50), at(0.95), at(0.99), gaps.back());
+                std::fprintf(stderr, "present full=%d move=%d skip=%d tray=%d\n",
+                             fullPresents, movePresents, skipPresents, trayModifies);
             }
             PostQuitMessage(0);
         }
