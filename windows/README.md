@@ -2,19 +2,11 @@
 
 Win32 x64 分層視窗、系統匣、認證管理員、WinHTTP。版本字串 `0.7.6`。需求：Windows 10 1703 以上或 Windows 11，64 位元。資訊清單宣告 Per-Monitor V2 DPI。
 
-0.7.6 把略過、只移動、整張提交、提示寬度與秒數、桌面 Y 軸換算、外框最小尺寸、系統匣是否要更新，收進 `win_decide.hpp`。Windows 建置的主機測試會核對這些判斷。角色動作、計時器週期與 Mac、Linux 的繪製沒有改。沒有把主程式再拆成沒有新行為的空檔。
-
-0.7.5 在 `--quit-after` 結束時印出 GDI、USER 與 Handle 的起迄數量，用來看短程有沒有一直變多。這一版沒有改電源計畫，也沒有讓電腦睡眠。八小時長測、真實睡眠、第二個螢幕和真實《絕區零》都還沒有在這台跑完，所以免費測試版還不能標成可公開。
-
-0.7.4 的窗沿改看 `DWMWA_EXTENDED_FRAME_BOUNDS`。這和 `GetWindowRect` 在 Per-Monitor V2 下都是實體像素；延伸框失敗或太小時才退回 `GetWindowRect`。系統匣廣播 `TaskbarCreated` 由角色視窗接收，因為 `HWND_MESSAGE` 收不到廣播。收到後先刪除再重新加入圖示。提示文字只在 Windows 用 GDI 畫進既有底板，共用的 `drawHintPill` 仍不畫字，也沒有改成 Toast。這台只有一個螢幕，沒有重啟 Explorer，也沒有跑《絕區零》。純桌面陪伴、完全離線、收起時停止同步仍只在 macOS。`--quit-after` 結束時不寫回設定，並和 `--hint-check` 使用另一個 mutex，避免叫出已經在跑的個體。
-
-0.7.3 在 Windows 上分開保存角色、懸停列與提示的畫面。像素和位置都沒變就不再呼叫 `UpdateLayeredWindow`；只有位置變了就只移動視窗。系統匣圖示與提示文字沒變就不再重建、不再 `NIM_MODIFY`。視窗列舉在 0.25 秒內重用，同一個行程的路徑只讀一次。Mac 與 Linux 的繪製路徑沒有改。
-
-0.7.2 把 Windows 的視窗、畫布、滑鼠與碰撞放在同一套實體像素。螢幕倍率是 DPI ÷ 96，144 pt 在 100% 是 144×156，在 150% 是 216×234。畫布不再把這個尺寸乘第二次。Mac 用邏輯點，Linux 的縮放另計，所以這段不改那兩個平台。三平台目前的版本號見檔首。`--quit-after` 會在標準錯誤印出計時器間隔的 p50、p95、p99 與最大值；這一版沒有改計時器週期，也沒有呼叫 `timeBeginPeriod`。
-
 與 macOS 共用 `macos/pack` 與 `macos/Extras`。`DereqinaPet.exe` 必須與 `pack`、`Extras` 放在同一層。
 
 交叉編譯產物以 `-static` 連結，執行期只依賴系統 DLL。產物未做 Authenticode 簽章。SmartScreen 可能顯示「Windows 已保護您的電腦」；確認來源後選「其他資訊」再執行。
+
+純桌面陪伴、完全離線、收起時停止同步目前只在 macOS。
 
 ## 開啟已建置的資料夾
 
@@ -45,7 +37,7 @@ sh build_win.sh
 - 全域快捷鍵預設未指定。用「設定穿透快捷鍵…」「設定收起快捷鍵…」「清除快捷鍵」管理。註冊失敗時會提示，且選單不顯示該快捷鍵。
 - 設定檔：`%APPDATA%\DereqinaPet\settings.json`。
 
-HoYoLAB 連動入口在系統匣「提醒與電量」：「連動 HoYoLAB 即時電量…」／「解除 HoYoLAB 連動」。需填 UID、伺服器（含歐服 `prod_gf_eu`）、`ltuid_v2` 與 `ltoken_v2`。核心陪伴、窗沿、提醒與手動電量估算不需帳號，可離線使用。
+HoYoLAB 連動入口在系統匣「提醒與電量」。需填 UID、伺服器（含歐服 `prod_gf_eu`）、`ltuid_v2` 與 `ltoken_v2`。核心陪伴、窗沿、提醒與手動電量估算不需帳號。
 
 ## 恢復控制
 
@@ -59,7 +51,7 @@ HoYoLAB 連動入口在系統匣「提醒與電量」：「連動 HoYoLAB 即時
 
 ## 影格包
 
-系統匣 →「提醒與電量」→「選擇影格包…」或「回到內建素材」。自備包須符合 `dereqina-3d-pack-v1` 與必要片段。載入失敗時保留目前角色，並提示可回到內建素材。
+系統匣 →「提醒與電量」→「選擇影格包…」或「回到內建素材」。自備包須符合 `dereqina-3d-pack-v1` 與必要片段。載入失敗時保留目前角色。
 
 只有與內建包 manifest 完全相同時，才會再載入同層的 `Extras`。
 
@@ -101,8 +93,6 @@ cmdkey /list | findstr dereqina
 cmdkey /delete:local.dereqina3d.hoyolab/ltuid_v2
 cmdkey /delete:local.dereqina3d.hoyolab/ltoken_v2
 ```
-
-`cmdkey /list` 不再列出上述目標，即表示已刪除。
 
 3. 本版不會寫入開機啟動。若你曾自行把捷徑放到啟動資料夾，請一併刪除。
 4. 刪除程式資料夾，以及：
