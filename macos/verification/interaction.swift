@@ -250,6 +250,14 @@ func checkDialogue() throws {
     check(dialogue.candidate("repeat", hour: 12, now: 72) != nil, "repeat lines")
     check(dialogue.candidate("struggle", hour: 12, now: 72) != nil, "struggle lines")
     check(dialogue.candidate("hold", hour: 12, now: 72) != nil, "hold lines")
+    check(dialogue.candidate("return", hour: 8, now: 72) != nil, "morning return lines")
+    check(dialogue.candidate("return", hour: 23, now: 72) != nil, "night return lines")
+    check(dialogue.candidate("rest", hour: 12, now: 72) != nil, "serious rest lines")
+    dialogue.restore()
+    let legacy = "head|*|午安\ngeneral|*|在呢\n"
+    try Data(legacy.utf8).write(to: url)
+    check(dialogue.load(url) && dialogue.candidate("return", hour: 12, now: 80) == "在呢", "legacy custom falls back")
+    dialogue.restore()
     var grab = GrabSpeech()
     grab.begin(0)
     grab.noteLift(true)
@@ -320,3 +328,69 @@ func checkDialogue() throws {
     print("PASS speech, recent lines, clock, size, edges, touch and reminder priority")
 }
 try checkDialogue()
+
+func checkTimeAndReturn() throws {
+    func stamp(_ year:Int,_ month:Int,_ day:Int,_ hour:Int,_ minute:Int) -> Date {
+        var parts = DateComponents()
+        parts.year = year; parts.month = month; parts.day = day
+        parts.hour = hour; parts.minute = minute
+        return PetRuntime.calendar().date(from: parts)!
+    }
+    let oldNow = PetRuntime.now
+    let oldUptime = PetRuntime.uptime
+    var clock = oldUptime()
+    PetRuntime.uptime = { clock }
+    defer {
+        PetRuntime.now = oldNow
+        PetRuntime.uptime = oldUptime
+        PetRuntime.defaults.removeObject(forKey: "pet.lastMorningGreetDay")
+        p.hideHoverChrome()
+    }
+    PetRuntime.defaults.removeObject(forKey: "pet.lastMorningGreetDay")
+    PetRuntime.now = { stamp(2026, 12, 25, 8, 0) }
+    resetPose()
+    p.setupDiscoverabilityChrome()
+    p.panel.alphaValue = 0
+    p.panel.orderFrontRegardless()
+    check(p.maybeMorningGreet(now: clock), "first morning meeting greets")
+    check(PetRuntime.defaults.string(forKey: "pet.lastMorningGreetDay") == "2026-12-25", "morning day persisted")
+    let first = p.hintView?.text ?? ""
+    check(["早安，昨晚睡得好嗎？","早呀，今天有什麼安排嗎？","早安，又見面了呢。","早安，今天想先做哪件事？"].contains(first),
+          "morning line")
+    check(!p.maybeMorningGreet(now: clock + 1), "same session does not replay morning")
+    PetRuntime.now = { stamp(2026, 12, 25, 9, 30) }
+    check(!p.maybeMorningGreet(now: clock + 2), "same day relaunch stays quiet")
+    PetRuntime.now = { stamp(2026, 12, 26, 6, 0) }
+    clock += 6
+    check(p.maybeMorningGreet(now: clock), "next morning greets again")
+
+    PetRuntime.now = { stamp(2026, 12, 25, 15, 0) }
+    PetRuntime.defaults.removeObject(forKey: "pet.lastMorningGreetDay")
+    resetPose()
+    p.setupDiscoverabilityChrome()
+    p.panel.orderFrontRegardless()
+    mockCursor = CGPoint(x: -9000, y: -9000)
+    _ = p.handleWelcome(at: mockCursor, now: clock)
+    clock += 901
+    _ = p.handleWelcome(at: mockCursor, now: clock)
+    mockCursor = CGPoint(x: p.panel.frame.midX, y: p.panel.frame.midY)
+    clock += 0.05
+    check(p.handleWelcome(at: mockCursor, now: clock), "return after leaving")
+    check(["look","greeting","nuzzle"].contains(p.activeClipID), "return clip")
+    let back = p.hintView?.text ?? ""
+    check(["你回來了。我在這裡。","你回來了。","我在這裡。","嗯，看到你了。","嗯，我在這裡呢。"].contains(back),
+          "return line")
+
+    resetPose()
+    p.setupDiscoverabilityChrome()
+    p.panel.orderFrontRegardless()
+    PetRuntime.now = { stamp(2026, 12, 25, 8, 10) }
+    PetRuntime.defaults.removeObject(forKey: "pet.lastMorningGreetDay")
+    p.activeReminder = LocalReminder(kind: .rest, fireAt: PetRuntime.now().addingTimeInterval(-1))
+    clock += 1
+    p.checkReminders(now: clock, at: PetRuntime.now())
+    check(!p.maybeMorningGreet(now: clock), "morning waits for reminder")
+    check((p.hintView?.text ?? "").contains("該起來休息一下囉"), "reminder keeps the banner")
+    print("PASS morning once, return greeting and reminder priority")
+}
+try checkTimeAndReturn()

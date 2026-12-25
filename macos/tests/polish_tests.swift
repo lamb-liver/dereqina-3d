@@ -106,6 +106,23 @@ enum PolishTests {
         check(Rules.morningHour(6) && Rules.morningHour(10) && !Rules.morningHour(11) && !Rules.morningHour(5), "morning hours")
         check(Rules.sleepyHour(23) && Rules.sleepyHour(5) && !Rules.sleepyHour(6) && !Rules.sleepyHour(22), "sleepy hours")
         check(Rules.dayPart(7) == .morning && Rules.dayPart(14) == .day && Rules.dayPart(19) == .evening && Rules.dayPart(1) == .night, "day part")
+        check(Rules.dayPart(5, minute: 59) == .night && Rules.dayPart(6, minute: 0) == .morning, "night morning boundary")
+        check(Rules.dayPart(10, minute: 59) == .morning && Rules.dayPart(11, minute: 0) == .day, "morning day boundary")
+        check(Rules.dayPart(17, minute: 59) == .day && Rules.dayPart(18, minute: 0) == .evening, "day evening boundary")
+        check(Rules.dayPart(22, minute: 59) == .evening && Rules.dayPart(23, minute: 0) == .night, "evening night boundary")
+        check(Rules.morningGreetDue(hour: 6, minute: 0, today: "2026-12-25", lastGreeted: ""), "first morning greet")
+        check(!Rules.morningGreetDue(hour: 6, minute: 0, today: "2026-12-25", lastGreeted: "2026-12-25"), "same day silent")
+        check(Rules.morningGreetDue(hour: 10, minute: 59, today: "2026-12-26", lastGreeted: "2026-12-25"), "next morning greet")
+        check(!Rules.morningGreetDue(hour: 11, minute: 0, today: "2026-12-26", lastGreeted: "2026-12-25"), "daytime skips morning")
+        check(Rules.reminderHoldsSpeech(due: true, bannerVisible: false) &&
+              Rules.reminderHoldsSpeech(due: false, bannerVisible: true) &&
+              !Rules.reminderHoldsSpeech(due: false, bannerVisible: false), "reminder holds speech")
+        check(Rules.awayDrowsyAfter(hour: 23) == 90 && Rules.awayDrowsyAfter(hour: 5) == 90 &&
+              Rules.awayDrowsyAfter(hour: 14) == 120, "night drowsy sooner")
+        check(Rules.returnClip(contacts: 0, poses: true) == "look" &&
+              Rules.returnClip(contacts: 3, poses: true) == "greeting" &&
+              Rules.returnClip(contacts: 8, poses: true) == "nuzzle" &&
+              Rules.returnClip(contacts: 8, poses: false) == "look", "return clips")
         var lines = LineMemory()
         check(lines.allows("加油"), "first line allowed")
         lines.remember("加油")

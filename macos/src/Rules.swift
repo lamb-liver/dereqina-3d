@@ -26,12 +26,26 @@ enum Rules {
         return groups
     }
 
+    static func validClock(_ hour: Int, _ minute: Int) -> Bool {
+        (0...23).contains(hour) && (0...59).contains(minute)
+    }
+
     static func morningHour(_ hour: Int) -> Bool {
         hour >= morningStart && hour <= morningEnd
     }
 
+    // 06:00–10:59. Minutes only document the inclusive clock; the hour still decides.
+    static func morningHour(_ hour: Int, minute: Int) -> Bool {
+        validClock(hour, minute) && morningHour(hour)
+    }
+
     static func sleepyHour(_ hour: Int) -> Bool {
         hour >= sleepyStart || hour < sleepyEnd
+    }
+
+    // 23:00–05:59.
+    static func sleepyHour(_ hour: Int, minute: Int) -> Bool {
+        validClock(hour, minute) && sleepyHour(hour)
     }
 
     static func dayPart(_ hour: Int) -> DayPart {
@@ -39,6 +53,32 @@ enum Rules {
         if morningHour(hour) { return .morning }
         if hour >= eveningStart { return .evening }
         return .day
+    }
+
+    static func dayPart(_ hour: Int, minute: Int) -> DayPart {
+        validClock(hour, minute) ? dayPart(hour) : .day
+    }
+
+    // First morning meeting of the local calendar day. Same-day relaunch stays quiet.
+    static func morningGreetDue(hour: Int, minute: Int, today: String, lastGreeted: String) -> Bool {
+        morningHour(hour, minute: minute) && !today.isEmpty && today != lastGreeted
+    }
+
+    // Reminder occupies the bubble. Return and morning greetings wait.
+    static func reminderHoldsSpeech(due: Bool, bannerVisible: Bool) -> Bool {
+        due || bannerVisible
+    }
+
+    // Night uses the existing drowsy and stretch clips; no new sleep pose.
+    static func awayDrowsyAfter(hour: Int) -> Double {
+        sleepyHour(hour) ? 90 : 120
+    }
+
+    static func returnClip(contacts: Int, poses: Bool) -> String {
+        if !poses { return "look" }
+        if contacts >= 8 { return "nuzzle" }
+        if contacts >= 3 { return "greeting" }
+        return "look"
     }
 }
 

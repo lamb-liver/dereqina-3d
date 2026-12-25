@@ -136,7 +136,7 @@ final class Companion3D: NSObject, NSApplicationDelegate {
         didSet { if activeReminder != oldValue { refreshingReminder = nil } }
     }
     private var refreshingReminder: LocalReminder?
-    private var reminderBanner: (text: String, until: Double)?
+    var reminderBanner: (text: String, until: Double)?
 
     @objc func toggleAvoidFullscreen() {
         avoidFullscreen.toggle()
@@ -862,7 +862,7 @@ final class Companion3D: NSObject, NSApplicationDelegate {
         guard status.interactive, panel?.isVisible == true, hintPanel != nil, hintView != nil,
               refuge == nil, !screensAsleep else { return false }
         let now = PetRuntime.uptime()
-        let hour = PetRuntime.calendar().component(.hour, from: PetRuntime.now())
+        let hour = localClock().hour
         if !quiet && !passThrough && !menuOpen && (notice != nil || hoverEnergyHint || now >= hintHideAt),
            let line = dialogue.candidate(event, hour: hour, now: now) {
             let text = notice.map { $0 + " · " + line } ?? line
@@ -2749,10 +2749,12 @@ final class Companion3D: NSObject, NSApplicationDelegate {
         let welcome = inactivity.observe(now: now, userMoved: moved || PetRuntime.buttons() != 0)
         guard welcome, canAutonomous else { return false }
         guard state == .idle, seat == nil, refuge == nil else { return false }
-        let reply = social.contacts >= 3 && pack.hasPoses ? "greeting" : "look"
+        if reminderHoldsSpeech() { return false }
+        let reply = Rules.returnClip(contacts: social.contacts, poses: pack.hasPoses)
         life.remember(reply)
         life.noteInteraction()
         enterState(.action, clip: reply, now: now, autonomous:true)
+        speak("return")
         respond(social.contacts >= 3 ? "♥" : "♪", .systemPink)
         return true
     }
@@ -2958,6 +2960,8 @@ final class Companion3D: NSObject, NSApplicationDelegate {
                 approaching=nil
             }
         }
+        checkReminders(now: now, at: PetRuntime.now())
+        if maybeMorningGreet(now: now) { return true }
         if handleWelcome(at: cursor, now: now) { return true }
         if handleStroke(at:cursor,now:now) { return true }
         if canAutonomous {
@@ -2969,8 +2973,10 @@ final class Companion3D: NSObject, NSApplicationDelegate {
                 social.rest()
                 if returning && queuedAction == nil && singleTap == nil && !interaction.awaitingReturn(at:now)
                     && (state == .idle || (state == .action && activeClipID == "drowsy")) {
-                    let reply = social.contacts >= 8 && pack.hasPoses ? "nuzzle" : (social.contacts >= 3 ? "greeting" : "look")
+                    if reminderHoldsSpeech() { return true }
+                    let reply = Rules.returnClip(contacts: social.contacts, poses: pack.hasPoses)
                     enterState(.action,clip:reply,now:now, autonomous:true)
+                    speak("return")
                     respond(social.contacts >= 3 ? "♥" : "♪",.systemPink)
                     return true
                 }
@@ -3114,7 +3120,7 @@ final class Companion3D: NSObject, NSApplicationDelegate {
     private func advanceIdle(in rect: CGRect, now: Double, dt: Double) {
         if deferredWalk != nil || turnWait > 0 { return }
         if !canAutonomous || singleTap != nil || interaction.awaitingReturn(at:now) { return }
-        if social.away >= 120 && social.stage < 2 {
+        if social.away >= Rules.awayDrowsyAfter(hour: localClock().hour) && social.stage < 2 {
             social.stage=2
             enterState(.action,clip:"drowsy",now:now, autonomous:true)
             respond("zZ",.systemIndigo)

@@ -29,15 +29,46 @@ void Companion::selectDialogue(bool builtin) {
         dialogue.custom.empty() ? "台詞檔缺少或格式有誤，已改用內建台詞" : "已載入自訂台詞", "info", 5, false, 1);
 }
 
-int Companion::localHour() const {
-    std::time_t t = std::time(nullptr);
+Companion::LocalClock Companion::localClock() const {
+    if (fakeClock) return *fakeClock;
+    std::time_t t = host ? std::time_t(host->unixNow()) : std::time(nullptr);
     std::tm tm{};
 #ifdef _WIN32
     localtime_s(&tm, &t);
 #else
     localtime_r(&t, &tm);
 #endif
-    return tm.tm_hour;
+    return {tm.tm_year + 1900, tm.tm_mon + 1, tm.tm_mday, tm.tm_hour, tm.tm_min};
+}
+
+int Companion::localHour() const { return localClock().hour; }
+
+int Companion::localMinute() const { return localClock().minute; }
+
+std::string Companion::localDayKey() const {
+    auto clock = localClock();
+    char day[32];
+    std::snprintf(day, sizeof day, "%04d-%02d-%02d", clock.year, clock.month, clock.day);
+    return day;
+}
+
+bool Companion::reminderHoldsSpeech() const {
+    return Rules::reminderHoldsSpeech(reminderDue, !reminderBanner.empty());
+}
+
+bool Companion::maybeMorningGreet(double now) {
+    if (reminderHoldsSpeech() || !interactive() || refuge) return false;
+    auto clock = localClock();
+    auto day = localDayKey();
+    if (!Rules::morningGreetDue(clock.hour, clock.minute, day, lastMorning)) return false;
+    lastMorning = day;
+    savePrefs();
+    speak("morning");
+    previousLife = "greeting";
+    life.remember("greeting");
+    if (state == PetState::Idle && !seat && canAutonomous())
+        enterState(PetState::Action, "greeting", now);
+    return true;
 }
 
 bool Companion::speak(const std::string& event, const std::string& notice, bool full) {
@@ -63,25 +94,7 @@ void Companion::speakHeld(double now) {
 
 std::string Companion::nextLifeAction() {
     int hour = localHour();
-    if (Rules::morningHour(hour)) {
-        std::time_t t = std::time(nullptr);
-        std::tm tm{};
-#ifdef _WIN32
-        localtime_s(&tm, &t);
-#else
-        localtime_r(&t, &tm);
-#endif
-        char day[32];
-        std::snprintf(day, sizeof day, "%04d-%02d-%02d", tm.tm_year + 1900, tm.tm_mon + 1, tm.tm_mday);
-        if (lastMorning != day) {
-            lastMorning = day;
-            speak("morning");
-            savePrefs();
-            previousLife = "greeting";
-            life.remember("greeting");
-            return "greeting";
-        }
-    }
+    if (maybeMorningGreet(host ? host->uptime() : 0)) return "greeting";
     std::string pick = life.pick(companionRnd(0, 1), hour, social.contacts, pack.stretchEnabled(), pack.hasPoses, social.away);
     previousLife = pick;
     return pick;

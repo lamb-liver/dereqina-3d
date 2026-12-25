@@ -24,12 +24,26 @@ inline constexpr double kHeldPoseDelay = 0.12;
 
 enum class DayPart { Night, Morning, Day, Evening };
 
+inline bool validClock(int hour, int minute) {
+    return hour >= 0 && hour <= 23 && minute >= 0 && minute <= 59;
+}
+
 inline bool morningHour(int hour) {
     return hour >= kMorningStart && hour <= kMorningEnd;
 }
 
+// 06:00–10:59. Minutes only document the inclusive clock; the hour still decides.
+inline bool morningHour(int hour, int minute) {
+    return validClock(hour, minute) && morningHour(hour);
+}
+
 inline bool sleepyHour(int hour) {
     return hour >= kSleepyStart || hour < kSleepyEnd;
+}
+
+// 23:00–05:59.
+inline bool sleepyHour(int hour, int minute) {
+    return validClock(hour, minute) && sleepyHour(hour);
 }
 
 inline DayPart dayPart(int hour) {
@@ -37,6 +51,43 @@ inline DayPart dayPart(int hour) {
     if (morningHour(hour)) return DayPart::Morning;
     if (hour >= kEveningStart) return DayPart::Evening;
     return DayPart::Day;
+}
+
+inline DayPart dayPart(int hour, int minute) {
+    if (!validClock(hour, minute)) return DayPart::Day;
+    return dayPart(hour);
+}
+
+inline const char* dayPartName(DayPart part) {
+    switch (part) {
+    case DayPart::Night: return "night";
+    case DayPart::Morning: return "morning";
+    case DayPart::Evening: return "evening";
+    case DayPart::Day: return "day";
+    }
+    return "day";
+}
+
+// First morning meeting of the local calendar day. Same-day relaunch stays quiet.
+inline bool morningGreetDue(int hour, int minute, const std::string& today, const std::string& lastGreeted) {
+    return morningHour(hour, minute) && !today.empty() && today != lastGreeted;
+}
+
+// Reminder occupies the bubble. Return and morning greetings wait.
+inline bool reminderHoldsSpeech(bool reminderDue, bool bannerVisible) {
+    return reminderDue || bannerVisible;
+}
+
+// Night uses the existing drowsy and stretch clips; no new sleep pose.
+inline double awayDrowsyAfter(int hour) {
+    return sleepyHour(hour) ? 90.0 : 120.0;
+}
+
+inline const char* returnClip(int contacts, bool poses) {
+    if (!poses) return "look";
+    if (contacts >= 8) return "nuzzle";
+    if (contacts >= 3) return "greeting";
+    return "look";
 }
 
 inline PetTouch zoneAt(double x, double y, bool seated, const HitZones& zones = {}) {

@@ -104,6 +104,25 @@ int main(int argc, char** argv) {
     if (Rules::dayPart(7) != Rules::DayPart::Morning || Rules::dayPart(14) != Rules::DayPart::Day ||
         Rules::dayPart(19) != Rules::DayPart::Evening || Rules::dayPart(1) != Rules::DayPart::Night)
         return fail("day part");
+    if (Rules::dayPart(5, 59) != Rules::DayPart::Night || Rules::dayPart(6, 0) != Rules::DayPart::Morning)
+        return fail("night morning boundary");
+    if (Rules::dayPart(10, 59) != Rules::DayPart::Morning || Rules::dayPart(11, 0) != Rules::DayPart::Day)
+        return fail("morning day boundary");
+    if (Rules::dayPart(17, 59) != Rules::DayPart::Day || Rules::dayPart(18, 0) != Rules::DayPart::Evening)
+        return fail("day evening boundary");
+    if (Rules::dayPart(22, 59) != Rules::DayPart::Evening || Rules::dayPart(23, 0) != Rules::DayPart::Night)
+        return fail("evening night boundary");
+    if (!Rules::morningGreetDue(6, 0, "2026-12-25", "") || Rules::morningGreetDue(6, 0, "2026-12-25", "2026-12-25") ||
+        !Rules::morningGreetDue(10, 59, "2026-12-26", "2026-12-25") || Rules::morningGreetDue(11, 0, "2026-12-26", "2026-12-25"))
+        return fail("morning greet once per day");
+    if (!Rules::reminderHoldsSpeech(true, false) || !Rules::reminderHoldsSpeech(false, true) ||
+        Rules::reminderHoldsSpeech(false, false))
+        return fail("reminder holds speech");
+    if (Rules::awayDrowsyAfter(23) != 90.0 || Rules::awayDrowsyAfter(5) != 90.0 || Rules::awayDrowsyAfter(14) != 120.0)
+        return fail("night drowsy sooner");
+    if (std::string(Rules::returnClip(0, true)) != "look" || std::string(Rules::returnClip(3, true)) != "greeting" ||
+        std::string(Rules::returnClip(8, true)) != "nuzzle" || std::string(Rules::returnClip(8, false)) != "look")
+        return fail("return clips");
     {
         Rules::LineMemory lines;
         if (!lines.allows("加油")) return fail("first line allowed");
@@ -567,7 +586,8 @@ int main(int argc, char** argv) {
         std::optional<int> front;
         double uptime() override { return now; }
         double unixNow() override { return unix; }
-        Pt cursor() override { return {40, 40}; }
+        Pt pointer{40, 40};
+        Pt cursor() override { return pointer; }
         int buttons() override { return 0; }
         std::vector<ScreenInfo> screens() override {
             std::vector<ScreenInfo> out{ScreenInfo{"0", "螢幕", {0, 0, 1920, 1080}, {0, 0, 1920, 1040}, 1}};
@@ -646,6 +666,10 @@ int main(int argc, char** argv) {
             return fail("beret and repeat lines");
         if (lines.candidate("struggle", 12, 72, 0).empty() || lines.candidate("hold", 12, 72, 0).empty())
             return fail("struggle and hold lines");
+        if (lines.candidate("return", 8, 72, 0).empty() || lines.candidate("return", 23, 72, 0).empty())
+            return fail("return lines");
+        if (lines.candidate("rest", 12, 72, 0).empty() || lines.candidate("water", 12, 72, 0).empty())
+            return fail("reminder lines");
         {
             Rules::Dialogue fresh;
             auto a = fresh.candidate("beret", 12, 0, 1);
@@ -1094,6 +1118,143 @@ int main(int argc, char** argv) {
         if (pose.crossfadeDuration < 0.14) return fail("finished look keeps longer blend");
         if (std::abs(pose.emoteX - 0.78) > 1e-9 || std::abs(pose.emoteY - 0.62) > 1e-9)
             return fail("emote sits beside the head");
+    }
+
+    {
+        auto morningLine = [](const std::string& line) {
+            return line == "早安，昨晚睡得好嗎？" || line == "早呀，今天有什麼安排嗎？" ||
+                   line == "早安，又見面了呢。" || line == "早安，今天想先做哪件事？";
+        };
+        auto returnLine = [](const std::string& line) {
+            return line == "早，你回來了。" || line == "你回來了。我在這裡。" ||
+                   line == "回來了。今天還順利嗎？" || line == "你回來了。先歇一下吧。" ||
+                   line == "你回來了。" || line == "我在這裡。" || line == "嗯，看到你了。" ||
+                   line == "嗯，我在這裡呢。" || line == "今天也請多指教啦。" ||
+                   line == "忙了一天，辛苦了。" || line == "這麼晚了，別太勉強自己。";
+        };
+        auto restLine = [](const std::string& line) {
+            return line.find("先停一下，活動肩膀。") != std::string::npos ||
+                   line.find("眼睛也該休息了。") != std::string::npos ||
+                   line.find("起來走幾步再繼續。") != std::string::npos ||
+                   line.find("這段先放下。") != std::string::npos;
+        };
+
+        auto prefs = std::filesystem::temp_directory_path() /
+            ("dereqina-morning-" + std::to_string(std::chrono::steady_clock::now().time_since_epoch().count()) + ".json");
+        Companion morning;
+        StubHost morningHost;
+        if (!morning.loadPack(pack, extras)) return fail("morning pack");
+        morning.host = &morningHost;
+        morning.prefs.path = prefs.string();
+        morning.fakeClock = Companion::LocalClock{2026, 12, 25, 8, 0};
+        morning.start(morningHost.now);
+        morning.nextLifeAt = 1e18;
+        morning.nextVisitAt = 1e18;
+        morningHost.now += 0.05;
+        morning.tick();
+        if (morningHost.lines.size() != 1 || !morningLine(morningHost.lines.back()))
+            return fail("first morning meeting greets");
+        if (morning.lastMorning != "2026-12-25") return fail("morning day persisted in memory");
+        morningHost.now += 0.05;
+        morning.tick();
+        if (morningHost.lines.size() != 1) return fail("same session does not replay morning");
+
+        Companion relaunch;
+        StubHost relaunchHost;
+        if (!relaunch.loadPack(pack, extras)) return fail("relaunch pack");
+        relaunch.host = &relaunchHost;
+        relaunch.loadPrefs(prefs.string());
+        relaunch.fakeClock = Companion::LocalClock{2026, 12, 25, 9, 30};
+        relaunch.start(relaunchHost.now);
+        relaunch.nextLifeAt = 1e18;
+        relaunch.nextVisitAt = 1e18;
+        relaunchHost.now += 0.05;
+        relaunch.tick();
+        if (!relaunchHost.lines.empty()) return fail("same day relaunch stays quiet");
+
+        relaunch.fakeClock = Companion::LocalClock{2026, 12, 26, 6, 0};
+        relaunch.dialogue.memory.cooldown = 0;
+        relaunch.dialogue.lastShown = -1e9;
+        relaunchHost.now += 0.05;
+        relaunch.tick();
+        if (relaunchHost.lines.size() != 1 || !morningLine(relaunchHost.lines.back()))
+            return fail("next morning greets again");
+        std::filesystem::remove(prefs);
+
+        Companion noon;
+        StubHost noonHost;
+        if (!noon.loadPack(pack, extras)) return fail("noon pack");
+        noon.host = &noonHost;
+        noon.fakeClock = Companion::LocalClock{2026, 12, 25, 11, 0};
+        noon.start(noonHost.now);
+        noon.nextLifeAt = 1e18;
+        noon.nextVisitAt = 1e18;
+        noonHost.now += 0.05;
+        noon.tick();
+        if (!noonHost.lines.empty()) return fail("daytime does not morning greet");
+
+        Companion welcome;
+        StubHost welcomeHost;
+        if (!welcome.loadPack(pack, extras)) return fail("return pack");
+        welcome.host = &welcomeHost;
+        welcome.fakeClock = Companion::LocalClock{2026, 12, 25, 15, 0};
+        welcome.start(welcomeHost.now);
+        welcome.nextLifeAt = 1e18;
+        welcome.nextVisitAt = 1e18;
+        welcomeHost.now += 0.05;
+        welcome.tick();
+        welcomeHost.now += 901;
+        welcome.tick();
+        welcomeHost.pointer = {80, 80};
+        welcomeHost.now += 0.05;
+        welcome.tick();
+        if (welcomeHost.lines.size() != 1 || !returnLine(welcomeHost.lines.back()))
+            return fail("return speaks");
+        if (welcome.activeClipID != "look" && welcome.activeClipID != "greeting" && welcome.activeClipID != "nuzzle")
+            return fail("return uses look greeting or nuzzle");
+        if (!welcome.dialogue.candidate("return", 15, welcomeHost.now + 5.99, 0).empty())
+            return fail("return cooldown 6s");
+        if (welcome.dialogue.candidate("return", 15, welcomeHost.now + 6.00, 0).empty())
+            return fail("return cooldown ends at 6.00");
+
+        Companion busy;
+        StubHost busyHost;
+        if (!busy.loadPack(pack, extras)) return fail("reminder priority pack");
+        busy.host = &busyHost;
+        busy.fakeClock = Companion::LocalClock{2026, 12, 25, 8, 10};
+        busy.start(busyHost.now);
+        busy.nextLifeAt = 1e18;
+        busy.nextVisitAt = 1e18;
+        busy.reminderKind = "rest";
+        busy.reminderFireAt = busyHost.unix - 1;
+        busyHost.now += 0.05;
+        busy.tick();
+        if (busyHost.lines.empty() || busyHost.lines.back().find("該起來休息一下囉") == std::string::npos)
+            return fail("due reminder speaks first");
+        if (morningLine(busyHost.lines.back())) return fail("morning waits for reminder");
+        if (!restLine(busyHost.lines.back()) && busyHost.lines.back().find("該起來休息一下囉") == std::string::npos)
+            return fail("reminder stays serious");
+
+        Rules::Dialogue recent;
+        std::vector<std::string> seen;
+        for (int i = 0; i < 8; ++i) {
+            double now = i * 6;
+            auto line = recent.candidate("return", 15, now, unsigned(i));
+            if (line.empty() || recent.memory.recent(line)) return fail("return recent lines");
+            recent.shown(line, now);
+            seen.push_back(line);
+        }
+
+        Rules::Dialogue legacy;
+        auto dir = std::filesystem::temp_directory_path() /
+            ("dereqina-return-" + std::to_string(std::chrono::steady_clock::now().time_since_epoch().count()));
+        if (!std::filesystem::create_directory(dir)) return fail("return temp");
+        auto path = dir / "dialogue.txt";
+        std::ofstream(path, std::ios::binary) << "head|*|午安\ngeneral|*|在呢\n";
+        if (!DialogueFile::load(legacy, path) || legacy.candidate("return", 12, 0, 0) != "在呢")
+            return fail("legacy custom falls back for return");
+        std::filesystem::remove(path);
+        std::filesystem::remove(dir);
     }
 
     std::fputs(report.c_str(), stdout);
