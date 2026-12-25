@@ -54,7 +54,7 @@ final class PetHoverBarView: NSView {
     var hoverIndex = -1 { didSet { if oldValue != hoverIndex { needsDisplay = true } } }
     static let buttonWidth: CGFloat = 34
     static let barSize = NSSize(width: Product.hoverBarWidth, height: Product.hoverBarHeight)
-    var machine = Product.HoverMachine()
+    private var machine = Product.HoverMachine()
     var isPressingButton: Bool { machine.pressed >= 0 }
     var tracking: Bool { Product.hoverVisible(machine) }
 
@@ -69,7 +69,7 @@ final class PetHoverBarView: NSView {
 
     override func acceptsFirstMouse(for event: NSEvent?) -> Bool { true }
 
-    func index(at point: NSPoint) -> Int {
+    private func index(at point: NSPoint) -> Int {
         guard bounds.contains(point), window?.ignoresMouseEvents == false else { return -1 }
         let x = point.x - 4
         guard x >= 0 else { return -1 }
@@ -103,7 +103,7 @@ final class PetHoverBarView: NSView {
     var canActivate: Bool {
         window?.isVisible == true && window?.ignoresMouseEvents == false && owner?.canOpenPetMenu == true
     }
-    lazy var buttons = (0..<Product.hoverButtonCount).map {
+    private lazy var buttons = (0..<Product.hoverButtonCount).map {
         ToolbarButton(bar: self, index: $0, label: buttonLabel($0))
     }
     override func accessibilityChildren() -> [Any]? { canActivate ? buttons : [] }

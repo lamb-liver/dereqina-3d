@@ -67,7 +67,7 @@ enum PetIcons {
     static let ink = NSColor(srgbRed: 0.075, green: 0.082, blue: 0.07, alpha: 0.92)
     static let inkEdge = NSColor(srgbRed: 0.30, green: 0.32, blue: 0.27, alpha: 1)
 
-    static var cache: [String: NSImage] = [:]
+    private static var cache: [String: NSImage] = [:]
 
     /// 24×24 設計格座標 → 目標矩形（y 由上往下書寫，內部翻轉）。
     private struct Pen {
