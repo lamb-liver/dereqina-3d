@@ -134,6 +134,21 @@ enum PolishTests {
         streak.reset()
         check(streak.count == 0, "drag clears repeat")
         check(Rules.repeatTapWindow == 3 && Rules.repeatTapCount == 3 && Rules.lineCooldown == 6, "shared tap numbers")
+        check(Rules.holdResigned == 6 && Rules.heldPoseDelay == 0.12, "shared grab numbers")
+        check(Rules.lineGroups("leftShoe") == ["leftShoe", "shoe", "general"], "shoe fallback groups")
+
+        var grab = GrabSpeech()
+        grab.begin(10)
+        check(grab.shortGrab(15.99) && grab.holdEvent(10.05) == nil, "short grab stays lift")
+        grab.noteLift(true)
+        check(grab.holdEvent(12) == nil, "lift spoken skips struggle")
+        check(grab.holdEvent(16) == "hold", "long grab becomes resigned")
+        check(grab.releaseEvent(perched: false, now: 16) == "drop", "air release drops")
+        check(grab.releaseEvent(perched: true, now: 16) == "perch", "sill release prefers perch")
+        grab.end()
+        grab.begin(20)
+        check(grab.holdEvent(20.20) == "struggle", "unspoken lift can struggle")
+        check(grab.releaseEvent(perched: false, now: 21) == "drop", "short release is drop")
 
         print("PASS polish tests")
     }

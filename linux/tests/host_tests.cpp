@@ -120,6 +120,23 @@ int main(int argc, char** argv) {
             return fail("last three lines stay blocked");
         if (!lines.allows("回來啦")) return fail("fourth line allowed");
     }
+    {
+        Rules::GrabSpeech grab;
+        grab.begin(10);
+        if (!grab.shortGrab(15.99) || grab.holdEvent(10.05) != "") return fail("short grab stays lift");
+        grab.noteLift(true);
+        if (!grab.holdEvent(12).empty()) return fail("lift spoken skips struggle");
+        if (grab.holdEvent(16) != "hold") return fail("long grab becomes resigned");
+        if (grab.releaseEvent(false, 16) != "drop") return fail("air release drops");
+        if (grab.releaseEvent(true, 16) != "perch") return fail("sill release prefers perch");
+        grab.end();
+        grab.begin(20);
+        if (grab.holdEvent(20.20) != "struggle") return fail("unspoken lift can struggle");
+        if (grab.releaseEvent(false, 21) != "drop") return fail("short release is drop");
+        if (Rules::kHoldResigned != 6.0 || Rules::kLineCooldown != 6.0) return fail("grab numbers");
+        if (Rules::lineGroups("struggle").front() != "struggle" || Rules::lineGroups("hold").back() != "general")
+            return fail("grab line groups");
+    }
     if (pet.pack.characterId != "dereqina") return fail("character id");
     if (std::abs(pet.pack.hitZones.standHeadY - 0.765) > 1e-9) return fail("character hit zones");
     if (!pet.pack.hitZones.hasBeret() || std::abs(pet.pack.hitZones.standBeretY - 0.80) > 1e-9 ||
@@ -627,6 +644,8 @@ int main(int argc, char** argv) {
             return fail("dialogue filters");
         if (lines.candidate("beret", 12, 72, 0).empty() || lines.candidate("repeat", 12, 72, 0).empty())
             return fail("beret and repeat lines");
+        if (lines.candidate("struggle", 12, 72, 0).empty() || lines.candidate("hold", 12, 72, 0).empty())
+            return fail("struggle and hold lines");
         {
             Rules::Dialogue fresh;
             auto a = fresh.candidate("beret", 12, 0, 1);
@@ -731,6 +750,142 @@ int main(int argc, char** argv) {
         hat.drag({dragFrom.x + 40, dragFrom.y + 20});
         hat.release(1, {dragFrom.x + 40, dragFrom.y + 20});
         if (hat.tapRepeat.count != 0) return fail("drag clears repeat");
+    }
+
+    {
+        auto liftLine = [](const std::string& line) {
+            return line == "嗯？要帶我去哪裡呀？" || line == "慢一點，讓我看看。" ||
+                   line == "從這裡看，原來是這樣啊。" || line == "想幫我換個位置嗎？";
+        };
+        auto struggleLine = [](const std::string& line) {
+            return line == "先讓我站穩一下。" || line == "這樣晃，我有點跟不上。" ||
+                   line == "等一下，讓我調整一下。" || line == "我還在這裡，慢慢來。";
+        };
+        auto holdLine = [](const std::string& line) {
+            return line == "好吧，你先抱著也行。" || line == "嗯，我等你決定位置。" ||
+                   line == "那就先這樣待一會兒吧。" || line == "不急，你想好了再放下。";
+        };
+        auto dropLine = [](const std::string& line) {
+            return line == "好啦，接下來我自己來。" || line == "嗯，這裡就很好。" ||
+                   line == "原來是這裡呀。" || line == "謝謝你送我過來。";
+        };
+        auto perchLine = [](const std::string& line) {
+            return line == "坐在這裡，正好能看見遠處。" || line == "你慢慢忙，我在這兒陪你。" ||
+                   line == "正好，讓我坐著歇一會兒。" || line == "我喜歡這個位置。";
+        };
+
+        Companion brief;
+        StubHost briefHost;
+        if (!brief.loadPack(pack, extras)) return fail("short grab pack");
+        brief.host = &briefHost;
+        brief.start(briefHost.now);
+        Pt from{brief.position.midX(), brief.position.midY()};
+        brief.grab(from);
+        brief.drag({from.x + 40, from.y + 80});
+        brief.release(1, {from.x + 40, from.y + 80});
+        if (briefHost.lines.size() != 1 || !liftLine(briefHost.lines.back()))
+            return fail("short grab speaks lift only");
+        for (auto& line : briefHost.lines)
+            if (holdLine(line) || struggleLine(line) || dropLine(line))
+                return fail("short grab has no long-hold or queued lines");
+
+        Companion linger;
+        StubHost lingerHost;
+        if (!linger.loadPack(pack, extras)) return fail("long grab pack");
+        linger.host = &lingerHost;
+        linger.start(lingerHost.now);
+        Pt holdFrom{linger.position.midX(), linger.position.midY()};
+        linger.grab(holdFrom);
+        linger.drag({holdFrom.x + 36, holdFrom.y + 90});
+        if (lingerHost.lines.size() != 1 || !liftLine(lingerHost.lines.back()))
+            return fail("long grab starts with lift");
+        lingerHost.now = linger.dialogue.lastShown + 5.99;
+        linger.tick();
+        if (lingerHost.lines.size() != 1) return fail("lift spoken does not add struggle");
+        lingerHost.now = linger.dialogue.lastShown + 6.01;
+        linger.tick();
+        if (lingerHost.lines.size() != 2 || !holdLine(lingerHost.lines.back()))
+            return fail("long grab speaks resigned");
+        linger.release(1, {holdFrom.x + 36, holdFrom.y + 90});
+        if (lingerHost.lines.size() != 2) return fail("release does not queue drop after hold");
+        for (auto& line : lingerHost.lines)
+            if (struggleLine(line) || dropLine(line)) return fail("long grab does not queue four lines");
+
+        Companion blocked;
+        StubHost blockedHost;
+        if (!blocked.loadPack(pack, extras)) return fail("struggle pack");
+        blocked.host = &blockedHost;
+        blocked.start(blockedHost.now);
+        Pt tapAt{blocked.position.midX(), blocked.position.midY()};
+        blocked.grab(tapAt);
+        blocked.release(1, tapAt);
+        blockedHost.now += 0.40;
+        blocked.tick();
+        if (blockedHost.lines.size() != 1) return fail("tap before blocked lift");
+        blockedHost.now += 3.0;
+        Pt grabAt{blocked.position.midX(), blocked.position.midY()};
+        blocked.grab(grabAt);
+        blocked.drag({grabAt.x + 30, grabAt.y + 70});
+        if (blockedHost.lines.size() != 1) return fail("cooldown blocks lift");
+        blockedHost.now = blocked.dialogue.lastShown + 6.01;
+        blocked.tick();
+        if (blockedHost.lines.size() != 2 || !struggleLine(blockedHost.lines.back()))
+            return fail("blocked lift can struggle");
+        if (holdLine(blockedHost.lines.back())) return fail("struggle is not resigned");
+
+        Companion cool;
+        StubHost coolHost;
+        if (!cool.loadPack(pack, extras)) return fail("grab cooldown pack");
+        cool.host = &coolHost;
+        cool.start(coolHost.now);
+        Pt coolFrom{cool.position.midX(), cool.position.midY()};
+        cool.grab(coolFrom);
+        cool.drag({coolFrom.x + 28, coolFrom.y + 60});
+        const std::string first = coolHost.lines.back();
+        cool.dialogue.memory.cooldown = 0;
+        cool.dialogue.lastShown = -1e9;
+        coolHost.now += 6.0;
+        cool.tick();
+        if (coolHost.lines.size() != 2 || !holdLine(coolHost.lines.back()) || coolHost.lines.back() == first)
+            return fail("recent lines stay unique across grab");
+        if (!cool.dialogue.candidate("drop", 12, coolHost.now + 5.99, 0).empty())
+            return fail("grab cooldown still 6s");
+        if (cool.dialogue.candidate("drop", 12, coolHost.now + 6.00, 0).empty())
+            return fail("grab cooldown ends at 6.00");
+
+        Companion seat;
+        StubHost seatHost;
+        if (!seat.loadPack(pack, extras)) return fail("perch speech pack");
+        seat.host = &seatHost;
+        seat.start(seatHost.now);
+        ActivityWindow sill;
+        sill.pid = 3;
+        sill.id = 7;
+        sill.bounds = {200, 360, 640, 280};
+        sill.onScreen = true;
+        sill.layer = 0;
+        seatHost.wins = {sill};
+        Pt seatFrom{seat.position.midX(), seat.position.midY()};
+        seat.grab(seatFrom);
+        double targetX = 420;
+        double targetY = 640 - seat.panelH() * seat.pack.manifest.seatYFrac;
+        Pt grabOffset{seatFrom.x - seat.position.x, seatFrom.y - seat.position.y};
+        Pt seatPointer{targetX - seat.panelW() * seat.pack.manifest.sitXFrac + grabOffset.x,
+                       targetY + grabOffset.y};
+        seat.drag(seatPointer);
+        seatHost.now += 0.05;
+        seat.tick();
+        seat.release(1, seatPointer);
+        for (int i = 0; i < 80 && seat.state != PetState::Perched; i++) {
+            seatHost.now += 0.05;
+            seat.tick();
+        }
+        if (seat.state != PetState::Perched) return fail("drag to sill sits");
+        for (auto& line : seatHost.lines)
+            if (dropLine(line)) return fail("sill sit does not speak drop");
+        bool sawPerch = false;
+        for (auto& line : seatHost.lines) if (perchLine(line)) sawPerch = true;
+        if (seatHost.lines.size() > 1 && !sawPerch) return fail("sill sit prefers perch lines");
     }
 
     {

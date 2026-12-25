@@ -16,6 +16,15 @@ enum Rules {
     static let lineCooldown = 6.0
     static let repeatTapWindow = 3.0
     static let repeatTapCount = 3
+    static let holdResigned = 6.0
+    static let heldPoseDelay = 0.12
+
+    static func lineGroups(_ event: String) -> [String] {
+        var groups = [event]
+        if event == "leftShoe" || event == "rightShoe" { groups.append("shoe") }
+        groups.append("general")
+        return groups
+    }
 
     static func morningHour(_ hour: Int) -> Bool {
         hour >= morningStart && hour <= morningEnd
@@ -30,6 +39,47 @@ enum Rules {
         if morningHour(hour) { return .morning }
         if hour >= eveningStart { return .evening }
         return .day
+    }
+}
+
+// One grab session picks a single event from the current situation.
+// Lift already spoken skips a second line. Perch wins over drop.
+struct GrabSpeech {
+    var began = -Double.infinity
+    var active = false
+    var liftSpoken = false
+
+    mutating func begin(_ now: Double) {
+        began = now
+        active = true
+        liftSpoken = false
+    }
+
+    mutating func noteLift(_ spoken: Bool) {
+        if spoken { liftSpoken = true }
+    }
+
+    mutating func end() {
+        active = false
+        liftSpoken = false
+        began = -Double.infinity
+    }
+
+    func heldFor(_ now: Double) -> Double { active ? now - began : 0 }
+    func resigned(_ now: Double) -> Bool { active && heldFor(now) >= Rules.holdResigned }
+    func shortGrab(_ now: Double) -> Bool { !resigned(now) }
+
+    func holdEvent(_ now: Double) -> String? {
+        guard active else { return nil }
+        if resigned(now) { return "hold" }
+        if !liftSpoken && heldFor(now) >= Rules.heldPoseDelay { return "struggle" }
+        return nil
+    }
+
+    func releaseEvent(perched: Bool, now: Double) -> String? {
+        guard active else { return nil }
+        _ = now
+        return perched ? "perch" : "drop"
     }
 }
 
@@ -134,10 +184,7 @@ struct Dialogue {
     func candidate(_ event: String, hour: Int, now: Double) -> String? {
         guard now - lastShown >= Rules.lineCooldown else { return nil }
         let period = Rules.dayPart(hour).rawValue
-        var groups = [event]
-        if event == "leftShoe" || event == "rightShoe" { groups.append("shoe") }
-        groups.append("general")
-        for group in groups {
+        for group in Rules.lineGroups(event) {
             let choices = rows.filter {
                 $0[0] == group && ($0[1] == "*" || $0[1] == period) && !memory.recent($0[2])
             }

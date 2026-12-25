@@ -18,6 +18,9 @@ inline constexpr int kEveningStart = 18;
 inline constexpr double kLineCooldown = 6.0;
 inline constexpr double kRepeatTapWindow = 3.0;
 inline constexpr int kRepeatTapCount = 3;
+// Held this long, the current grab situation becomes resigned rather than a short lift.
+inline constexpr double kHoldResigned = 6.0;
+inline constexpr double kHeldPoseDelay = 0.12;
 
 enum class DayPart { Night, Morning, Day, Evening };
 
@@ -74,6 +77,49 @@ struct TapRepeat {
     }
 };
 
+inline std::vector<std::string> lineGroups(const std::string& event) {
+    std::vector<std::string> groups{event};
+    if (event == "leftShoe" || event == "rightShoe") groups.push_back("shoe");
+    groups.push_back("general");
+    return groups;
+}
+
+// One grab session picks a single event from the current situation.
+// Lift already spoken skips a second line. Perch wins over drop.
+struct GrabSpeech {
+    double began = -std::numeric_limits<double>::infinity();
+    bool active = false;
+    bool liftSpoken = false;
+
+    void begin(double now) {
+        began = now;
+        active = true;
+        liftSpoken = false;
+    }
+    void noteLift(bool spoken) { if (spoken) liftSpoken = true; }
+    void end() {
+        active = false;
+        liftSpoken = false;
+        began = -std::numeric_limits<double>::infinity();
+    }
+    double heldFor(double now) const { return active ? now - began : 0; }
+    bool resigned(double now) const { return active && heldFor(now) >= kHoldResigned; }
+    bool shortGrab(double now) const { return !resigned(now); }
+
+    std::string holdEvent(double now) const {
+        if (!active) return {};
+        if (resigned(now)) return "hold";
+        if (!liftSpoken && heldFor(now) >= kHeldPoseDelay) return "struggle";
+        return {};
+    }
+    std::string releaseEvent(bool perched, double now) const {
+        if (!active) return {};
+        if (perched) return "perch";
+        (void)now;
+        return "drop";
+    }
+};
+
 // Wait between lines and do not
 // repeat any of the last three lines. pet.contacts.v1 is not consulted.
 struct LineMemory {
@@ -107,7 +153,8 @@ struct Dialogue {
         static const char* periods[] = {"night", "morning", "day", "evening"};
         const char* period = periods[static_cast<int>(dayPart(hour))];
         std::istringstream input(custom.empty() ? builtIn : custom);
-        std::vector<std::string> direct, shoes, general;
+        const auto groups = lineGroups(event);
+        std::vector<std::vector<std::string>> buckets(groups.size());
         for (std::string row; std::getline(input, row); ) {
             auto a = row.find('|');
             if (a == std::string::npos) continue;
@@ -117,12 +164,14 @@ struct Dialogue {
             if (part != "*" && part != period) continue;
             auto group = row.substr(0, a), line = row.substr(b + 1);
             if (line.empty() || memory.recent(line)) continue;
-            if (group == event) direct.push_back(line);
-            else if (group == "shoe" && (event == "leftShoe" || event == "rightShoe")) shoes.push_back(line);
-            else if (group == "general") general.push_back(line);
+            for (size_t i = 0; i < groups.size(); ++i) {
+                if (group == groups[i]) { buckets[i].push_back(line); break; }
+            }
         }
-        const auto& choices = !direct.empty() ? direct : !shoes.empty() ? shoes : general;
-        return choices.empty() ? std::string() : choices[pick % choices.size()];
+        for (const auto& choices : buckets) {
+            if (!choices.empty()) return choices[pick % choices.size()];
+        }
+        return {};
     }
     void shown(const std::string& line, double now) {
         memory.remember(line);

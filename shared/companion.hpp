@@ -115,6 +115,7 @@ struct Companion {
     std::optional<std::pair<std::string, double>> anticipation;
     Rules::Dialogue dialogue;
     Rules::TapRepeat tapRepeat;
+    Rules::GrabSpeech grabSpeech;
     double singleTapUntil = 0;
     bool seatedTap = false;
     int pendingClicks = 0;
@@ -300,7 +301,9 @@ private:
     ScreenInfo* screenFor(Pt p, std::vector<ScreenInfo>& screens);
     SpriteXform spriteXform() const;
     int localHour() const;
-    void speak(const std::string& event, const std::string& notice = {}, bool full = false);
+    bool speak(const std::string& event, const std::string& notice = {}, bool full = false);
+    void speakHeld(double now);
+    void confirmTap();
     bool handlePetting(Pt cursor, double now);
     bool handleWelcome(Pt cursor, double now, double dt);
     bool titlebarBlocksHit(Pt cursor) const;
