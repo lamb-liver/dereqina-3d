@@ -10,11 +10,7 @@
 #include <sstream>
 #include <utility>
 
-static std::mt19937 rng{std::random_device{}()};
-static double rnd(double a, double b) {
-    if (b <= a) return a;
-    return std::uniform_real_distribution<double>(a, b)(rng);
-}
+#include "companion_rng.hpp"
 
 bool Companion::loadPack(const std::string& packPath, const std::string& extras) {
     if (builtinPackDir.empty()) {
@@ -349,8 +345,8 @@ void Companion::enterState(PetState next, const std::string& clip, double now, i
 
 void Companion::start(double now) {
     previousTime = now;
-    nextLifeAt = now + rnd(14, 28);
-    nextVisitAt = now + rnd(12, 24);
+    nextLifeAt = now + companionRnd(14, 28);
+    nextVisitAt = now + companionRnd(12, 24);
     introAt = now + 1.2;
     auto screens = host->screens();
     if (!screens.empty()) screen = screens.front();
@@ -391,241 +387,6 @@ void Companion::maybeShowIntro(double now) {
     introAt = 1e18;
 }
 
-void Companion::respond(const std::string& glyph) {
-    if (!emotesEnabled || passThrough() || !interactive()) return;
-    if (motionReduced()) {
-        emoteGlyph = glyph;
-        emoteAge = 0;
-        emoteDuration = 1.35;
-        emoteDrift = 0;
-        return;
-    }
-    emoteGlyph = glyph;
-    emoteAge = 0;
-    emoteDuration = 1.35;
-    emoteDrift = 3;
-}
-
-void Companion::tap(int count) {
-    singleTapUntil = 0;
-    anticipation.reset();
-    double now = host->uptime();
-    if (canClick() && count == 1 && social.contact(now)) savePrefs();
-    inactivity.note(now);
-    life.noteInteraction();
-    if (count >= 2) {
-        if (count == 2 && pack.stretchEnabled()) {
-            trigger("stretch");
-            respond("✦");
-        }
-        return;
-    }
-    PetTouch zone = canClick() && pack.hasPoses ? grabbedZone : PetTouch::Coat;
-    switch (zone) {
-    case PetTouch::Head: respond("♥"); break;
-    case PetTouch::LeftShoe:
-    case PetTouch::RightShoe: respond("!"); break;
-    case PetTouch::Shoulder: respond("✦"); break;
-    case PetTouch::Coat: respond("♪"); break;
-    }
-    if (seat) {
-        standAt = std::max(standAt, now + 6);
-        if (state == PetState::Perched && canClick() && pack.hasPoses) {
-            std::string id = (zone == PetTouch::LeftShoe || zone == PetTouch::RightShoe) ? "swing" : "seatpat";
-            if (activeClipID != id) enterState(PetState::Perched, id, now);
-        }
-        return;
-    }
-    if (state == PetState::Idle && canClick() && pack.hasPoses) {
-        anticipation = {"look", now};
-        pack.prefetch("look");
-    }
-    pendingClicks = 1;
-    singleTapUntil = now + 0.35;
-}
-
-void Companion::trigger(const std::string& clipID) {
-    singleTapUntil = 0;
-    if (refuge || (shielded && *shielded) || (clipID == "stretch" && !pack.stretchEnabled())) return;
-    double now = host->uptime();
-    social.rest();
-    if (state == PetState::Action) {
-        if (activeClipID != clipID) queuedAction = clipID;
-        return;
-    }
-    if (walking()) {
-        visit.reset();
-        queuedAction = clipID;
-        if (state != PetState::StopWalk) enterState(PetState::StopWalk, "stop", now);
-        return;
-    }
-    if (drop || state == PetState::Rising) {
-        queuedAction = clipID;
-        return;
-    }
-    if (seat) {
-        stayOnSill = false;
-        queuedAction = clipID;
-        enterState(PetState::Rising, "rise", now);
-        return;
-    }
-    visit.reset();
-    facingLeft = false;
-    enterState(PetState::Action, clipID, now);
-}
-
-void Companion::grab(Pt p) {
-    grabbedZone = touchZone((p.x - position.x) / panelW(), (p.y - position.y) / panelH(), seat.has_value(), pack.hitZones);
-    curiosity.reset(5);
-    motion = FollowThrough();
-    social.rest();
-    if (canClick() && pack.hasPoses) pack.prefetch("look");
-    emoteGlyph.clear();
-    strokes.interrupt();
-    singleTapUntil = 0;
-    anticipation.reset();
-    queuedAction.reset();
-    preview.reset();
-    sillGuide.reset();
-    if (hop) dropToFloor(host->uptime());
-    held = Pt{p.x - position.x, p.y - position.y};
-    grabPanelW = panelW();
-    grabPanelH = panelH();
-    sizeAppliedThisDrag = false;
-    hop.reset();
-    dragMotion.begin(p, host->uptime());
-    grabStart = p;
-    lastPointer = p;
-    dragged = false;
-}
-
-void Companion::drag(Pt p) {
-    if (!held) return;
-    if (!dragged && !Polish::dragExceeded(p.x - grabStart.x, p.y - grabStart.y)) return;
-    double now = host->uptime();
-    if (!dragged) {
-        pack.prefetch("rise");
-        if (pack.hasPoses && canClick() && !lowPower() && !motionReduced()) pack.prefetch("wind");
-        bool fromSeat = seat.has_value() || (shown && (shown->spec.id == "perch" || shown->spec.id == "swing" ||
-                                                       shown->spec.id == "seatpat" || shown->spec.id == "sit"));
-        // A seated pose cannot stay in the air. Start the held pose at once.
-        liftTime = fromSeat ? now - 0.12 : now;
-        singleTapUntil = 0;
-        anticipation.reset();
-        queuedAction.reset();
-    }
-    lastPointer = p;
-    dragMotion.sample(p, now);
-    dragged = true;
-    inactivity.note(now);
-    life.noteInteraction();
-    visit.reset();
-    seat.reset();
-    queuedAction.reset();
-    invalidSeatSince = -1;
-    insideShelf = false;
-    auto screens = host->screens();
-    ScreenInfo* next = nullptr;
-    for (auto& s : screens) {
-        if (s.visible.w < 32 || s.visible.h < 32) continue;
-        if (s.frame.contains(p.x, p.y)) { next = &s; break; }
-    }
-    if (next && next->key != screen.key) {
-        screen = *next;
-        if (!sizeAppliedThisDrag && (std::abs(screen.scale - 1) > 0.01 || std::abs(panelW() - grabPanelW) > 0.5)) {
-            Polish::GrabAnchor grab{held->x, held->y, grabPanelW, grabPanelH};
-            grab = Polish::rescaleGrab(grab, panelW(), panelH());
-            held = Pt{grab.x, grab.y};
-            sizeAppliedThisDrag = true;
-        }
-    }
-    Rect rect = screen.visible;
-    position.x = clampd(p.x - held->x, rect.minX(), rect.maxX() - panelW());
-    position.y = clampd(p.y - held->y, rect.minY(), rect.maxY() - panelH());
-    position.w = panelW();
-    position.h = panelH();
-    host->place(position);
-    updateHeldPose(now);
-}
-
-void Companion::updatePreview(double now) {
-    if (!dragged || !held || !interactive() || passThrough()) {
-        preview.reset();
-        sillGuide.reset();
-        return;
-    }
-    auto hit = sill(sitPoint(), lastPointer);
-    if (!hit) { preview.reset(); sillGuide.reset(); return; }
-    preview = hit;
-    sillGuide = hit->line.offsetBy(-position.x, -position.y);
-    (void)now;
-}
-
-void Companion::updateHeldPose(double now) {
-    updatePreview(now);
-    double t = now - liftTime - 0.12;
-    Vec v = dragMotion.velocity(now);
-    auto level = lowPower() ? std::optional<int>{} : motion.sample(v, now, panelW() / 144.0);
-    if (t >= 0 && canRespond() && pack.hasPoses) {
-        std::string name = level ? "wind" : "wriggle";
-        LoadedClip& c = pack.clip(name);
-        if (c.spec.id == name) {
-            double f = std::min(t, 2.4) + std::max(0.0, t - 2.4) * 0.36;
-            int index = (level.value_or(0)) * 24 + int(f * c.spec.fps) % 24;
-            if (!shown || (shown->spec.id != "wriggle" && shown->spec.id != "wind")) {
-                bool fromSeat = shown && (shown->spec.id == "perch" || shown->spec.id == "swing" ||
-                                          shown->spec.id == "seatpat" || shown->spec.id == "sit");
-                if (fromSeat) {
-                    prevShown = nullptr;
-                    crossfade = 1;
-                    crossfadeElapsed = crossfadeDuration;
-                } else {
-                    prevShown = shown;
-                    prevIndex = shownIndex;
-                    prevFlip = shownFlip;
-                    crossfade = 0;
-                    crossfadeElapsed = 0;
-                    crossfadeDuration = motionReduced() ? 0 : 0.12;
-                }
-            }
-            setSample(c, index, false);
-        }
-    }
-    if (prevShown) {
-        crossfadeElapsed += 1.0 / 30.0;
-        if (crossfadeDuration <= 0 || crossfadeElapsed >= crossfadeDuration) { prevShown = nullptr; crossfade = 1; }
-        else {
-            double u = crossfadeElapsed / crossfadeDuration;
-            crossfade = u * u * (3 - 2 * u);
-        }
-    }
-    double clearance = position.y - floorOrigin(screen.visible);
-    double freedom = clampd(clearance / 32, 0, 1);
-    double dt = 1.0 / 30.0;
-    sway.advance(v.dx, dt, true, preview ? 0 : freedom);
-    dragTilt = sway.angle;
-}
-
-void Companion::release(int clicks, Pt p) {
-    if (!held) return;
-    auto shownPreview = preview;
-    if (p.x != lastPointer.x || p.y != lastPointer.y) drag(p);
-    held.reset();
-    double now = host->uptime();
-    previousTime = now;
-    if (dragged && tryPerch(sitPoint(), std::nullopt, shownPreview ? &*shownPreview : nullptr, p)) {
-        respond("♪");
-        dragged = false;
-        return;
-    }
-    if (dragged) {
-        dragged = false;
-        Vec impulse = dragMotion.release(now);
-        dropToFloor(now, DropCause::Release, impulse.dy, impulse.dx);
-        return;
-    }
-    if (!drop) tap(clicks);
-}
 
 void Companion::dropToFloor(double now, DropCause cause, double downward, double horizontal) {
     curiosity.reset();
@@ -637,7 +398,7 @@ void Companion::dropToFloor(double now, DropCause cause, double downward, double
     visit.reset();
     hop.reset();
     insideShelf = false;
-    nextVisitAt = now + rnd(35, 70);
+    nextVisitAt = now + companionRnd(35, 70);
     Rect area = screen.visible;
     position.x = clampd(position.x, area.minX(), area.maxX() - panelW());
     if (freeRoamDesktop) {
@@ -687,7 +448,7 @@ void Companion::finishLanding(const Rect& area, double now, bool keepY) {
     auto pending = queuedAction;
     queuedAction.reset();
     facingLeft = false;
-    stateTimeLeft = rnd(1.5, 3.5);
+    stateTimeLeft = companionRnd(1.5, 3.5);
     if (pending) enterState(PetState::Action, *pending, now);
     else enterState(PetState::Idle, "idle", now);
 }
@@ -772,13 +533,13 @@ bool Companion::tryPerch(Pt point, std::optional<unsigned long long> expected, c
     if (!land(target->box, target->x)) return false;
     double now = host->uptime();
     seat = Seat{target->id, (target->x - target->box.minX()) / target->box.w};
-    nextSwing = rnd(1.2, 2.8);
+    nextSwing = companionRnd(1.2, 2.8);
     trackedWindow = target->box;
     visit.reset();
     hop.reset();
     invalidSeatSince = -1;
     stableSince = now;
-    standAt = now + rnd(24, 45);
+    standAt = now + companionRnd(24, 45);
     facingLeft = false;
     enterState(PetState::SitDown, "sit", now);
     return true;
@@ -939,7 +700,7 @@ bool Companion::planWalk(double x, const Rect& area, double now) {
 }
 
 void Companion::chooseTarget(const Rect& area) {
-    double reach = std::min(area.w * 0.6, strideSpeed() * rnd(3, 7));
+    double reach = std::min(area.w * 0.6, strideSpeed() * companionRnd(3, 7));
     double left = position.x - area.minX();
     double right = area.maxX() - panelW() - position.x;
     double minimumWalk = strideSpeed() * 36 / 30 + 2;
@@ -947,8 +708,8 @@ void Companion::chooseTarget(const Rect& area) {
     if (left >= minimumWalk) dirs.push_back({-1, left});
     if (right >= minimumWalk) dirs.push_back({1, right});
     if (dirs.empty()) { stateTimeLeft = 5; return; }
-    auto direction = dirs[rng() % dirs.size()];
-    double length = rnd(minimumWalk, std::max(minimumWalk, std::min(reach, direction.second)));
+    auto direction = dirs[companionRng() % dirs.size()];
+    double length = companionRnd(minimumWalk, std::max(minimumWalk, std::min(reach, direction.second)));
     if (!planWalk(position.x + direction.first * length, area, host->uptime())) stateTimeLeft = 3;
 }
 
@@ -956,7 +717,7 @@ void Companion::rest(double now) {
     visit.reset();
     facingLeft = false;
     enterState(PetState::Idle, "idle", now);
-    stateTimeLeft = rnd(2.5, 5);
+    stateTimeLeft = companionRnd(2.5, 5);
 }
 
 void Companion::advanceGait(const std::string& clip, const Rect& area) {
@@ -975,233 +736,7 @@ void Companion::advanceGait(const std::string& clip, const Rect& area) {
     host->place(position);
 }
 
-int Companion::localHour() const {
-    std::time_t t = std::time(nullptr);
-    std::tm tm{};
-#ifdef _WIN32
-    localtime_s(&tm, &t);
-#else
-    localtime_r(&t, &tm);
-#endif
-    return tm.tm_hour;
-}
 
-std::string Companion::nextLifeAction() {
-    int hour = localHour();
-    if (Rules::morningHour(hour)) {
-        std::time_t t = std::time(nullptr);
-        std::tm tm{};
-#ifdef _WIN32
-        localtime_s(&tm, &t);
-#else
-        localtime_r(&t, &tm);
-#endif
-        char day[32];
-        std::snprintf(day, sizeof day, "%04d-%02d-%02d", tm.tm_year + 1900, tm.tm_mon + 1, tm.tm_mday);
-        if (lastMorning != day) {
-            lastMorning = day;
-            savePrefs();
-            previousLife = "greeting";
-            life.remember("greeting");
-            return "greeting";
-        }
-    }
-    std::string pick = life.pick(rnd(0, 1), hour, social.contacts, pack.stretchEnabled(), pack.hasPoses, social.away);
-    previousLife = pick;
-    return pick;
-}
-
-void Companion::checkReminders(double now) {
-    if (!reminderBanner.empty() && now >= reminderBannerUntil) reminderBanner.clear();
-    if (reminderKind.empty() || !host) return;
-    double overdue = host->unixNow() - reminderFireAt;
-    if (overdue < 0) return;
-    bool blocked = !interactive() || refuge.has_value() || (shielded && *shielded);
-    auto policy = Polish::missedReminderPolicy(reminderKind, overdue, blocked, reminderDelivered);
-    if (policy == Polish::MissedReminder::Hold) {
-        reminderDue = true;
-        reminderBanner = reminderKind == "rest" ? "休息提醒已到" : reminderKind == "water" ? "喝水提醒已到" : "電量提醒已到";
-        return;
-    }
-    if (policy == Polish::MissedReminder::SkipStale) {
-        reminderKind.clear();
-        reminderFireAt = 0;
-        reminderDue = false;
-        reminderDelivered = false;
-        savePrefs();
-        return;
-    }
-    if (policy == Polish::MissedReminder::RefreshEnergyFirst) {
-        if (hoyolabLinked) refreshHoYoLAB(true);
-        auto freshness = energyFreshness();
-        if (!energy || !Polish::mayAnnounceFull(*energy, host->unixNow(), freshness, energyAnnouncedFull)) {
-            reminderDue = true;
-            reminderBanner = "電量提醒待確認 · " + energyFreshnessLine();
-            return;
-        }
-    }
-    std::string kind = reminderKind;
-    reminderDelivered = true;
-    reminderDue = true;
-    reminderKind.clear();
-    reminderFireAt = 0;
-    savePrefs();
-    reminderBanner = kind == "rest" ? "該起來休息一下囉" : kind == "water" ? "記得補充水分" : "絕區零電量已回滿（240/240）";
-    reminderBannerUntil = now + 60;
-    if (emotesEnabled) {
-        respond(kind == "rest" ? "coffee" : kind == "water" ? "drop" : "battery");
-        emoteDuration = 3.2;
-    }
-    if (state == PetState::Idle && !seat && canClick())
-        enterState(PetState::Action, kind == "zzzBattery" ? "greeting" : "look", now);
-    host->showHint(reminderBanner, kind == "zzzBattery" ? "battery" : "info", 6, kind == "zzzBattery", 1);
-    reminderDue = false;
-}
-
-bool Companion::remind(const std::string& kind, double minutes, bool confirmedReplace) {
-    if (!reminderKind.empty() && !confirmedReplace) {
-        pendingReminderKind = kind;
-        pendingReminderMinutes = minutes;
-        return false;
-    }
-    reminderKind = kind;
-    reminderFireAt = host->unixNow() + std::max(1.0, minutes * 60);
-    reminderDue = false;
-    reminderDelivered = false;
-    pendingReminderKind.clear();
-    savePrefs();
-    respond(kind == "rest" ? "coffee" : kind == "water" ? "drop" : "battery");
-    return true;
-}
-
-void Companion::cancelReminder() {
-    reminderKind.clear();
-    reminderFireAt = 0;
-    reminderBanner.clear();
-    reminderDue = false;
-    reminderDelivered = false;
-    pendingReminderKind.clear();
-    savePrefs();
-}
-
-std::string Companion::reminderStatus() const {
-    if (reminderDue && !reminderBanner.empty()) return reminderBanner;
-    if (reminderKind.empty() || !host) return "";
-    int left = std::max(0, int(std::ceil((reminderFireAt - host->unixNow()) / 60.0)));
-    return Polish::reminderTitle(reminderKind) + " · 約 " + std::to_string(std::max(1, left)) + " 分後";
-}
-
-Polish::ManualEnergyCheck Companion::previewManualEnergy(const std::string& text, bool cancelled) const {
-    return Polish::validateManualEnergy(text, cancelled);
-}
-
-bool Companion::applyManualEnergy(const std::string& text) {
-    auto check = Polish::validateManualEnergy(text, false);
-    if (!check.ok) return false;
-    return remind("zzzBattery", check.minutesToFull, true);
-}
-
-void Companion::togglePass() {
-    if (temporaryUntil) temporaryUntil.reset();
-    else lockClickThrough = !lockClickThrough;
-    savePrefs();
-    host->announcePass(passThrough());
-}
-
-void Companion::toggleHide() {
-    if (snoozeUntil) cancelHide();
-    else { snoozeUntil = 1e18; refreshActivity(); }
-}
-
-void Companion::hideFor(double minutes) {
-    snoozeUntil = host->unixNow() + minutes * 60;
-    refreshActivity();
-}
-
-void Companion::cancelHide() {
-    snoozeUntil.reset();
-    refreshActivity();
-}
-
-void Companion::setMode(CompanionMode m) {
-    mode = m;
-    savePrefs();
-}
-
-void Companion::setWidth(int pt) {
-    widthPt = std::min(216, std::max(108, pt));
-    position.w = panelW();
-    position.h = panelH();
-    if (!seat && !freeRoamDesktop) position.y = floorOrigin(screen.visible);
-    host->place(position);
-    savePrefs();
-}
-
-void Companion::toggleFreeRoam() {
-    freeRoamDesktop = !freeRoamDesktop;
-    savePrefs();
-    if (!freeRoamDesktop && !seat && !refuge && position.y > floorOrigin(screen.visible) + 3)
-        dropToFloor(host->uptime(), DropCause::Interrupted);
-}
-
-void Companion::toggleApproachCursor() {
-    approachCursor = !approachCursor;
-    exploreEnabled = approachCursor || seekSill;
-    if (!approachCursor) {
-        curiosity.reset();
-        if (walking() && !visit) enterState(PetState::StopWalk, "stop", host ? host->uptime() : 0);
-    }
-    savePrefs();
-}
-
-void Companion::toggleSeekSill() {
-    seekSill = !seekSill;
-    exploreEnabled = approachCursor || seekSill;
-    if (!seekSill) visit.reset();
-    savePrefs();
-}
-
-void Companion::togglePinned() {
-    pinned = !pinned;
-    savePrefs();
-    if (host) host->syncChrome();
-}
-
-void Companion::stayHereOnSill() {
-    if (!seat) return;
-    stayOnSill = true;
-    mode = CompanionMode::Stay;
-    savePrefs();
-}
-
-void Companion::resetToDefaults() {
-    mode = CompanionMode::Free;
-    pinned = true;
-    lockClickThrough = false;
-    followAllSpaces = true;
-    approachCursor = true;
-    seekSill = true;
-    exploreEnabled = true;
-    lifeEnabled = true;
-    strokesEnabled = true;
-    responsive = true;
-    hoverChrome = true;
-    reduceMotion = false;
-    widthPt = 144;
-    lastFraction = 0.82;
-    stayOnSill = false;
-    passHotkey = {};
-    hideHotkey = {};
-    reminderKind.clear();
-    reminderFireAt = 0;
-    savePrefs();
-}
-
-void Companion::returnToFloor() {
-    if (seat || refuge) return;
-    position.y = floorOrigin(screen.visible);
-    host->place(position);
-}
 
 void Companion::applyProtection(bool hide, double now, bool immediate) {
     if (hide || immediate) clearSince.reset();
@@ -1692,7 +1227,7 @@ void Companion::tick() {
         if (activeClipID == "swing" || activeClipID == "seatpat") {
             if (finished || clipTime >= dur || !canClick()) {
                 bool complete = canClick() && (finished || clipTime >= dur);
-                if (complete) nextSwing = rnd(5.5, 11);
+                if (complete) nextSwing = companionRnd(5.5, 11);
                 int phase = 0;
                 LoadedClip& perch = pack.clip("perch");
                 if (complete && activeClipID == "seatpat" && pack.hasPoses && perch.spec.frames > 24) phase = 24;
@@ -1718,7 +1253,7 @@ void Companion::tick() {
             } else {
                 previousLife = activeClipID;
                 enterState(PetState::Idle, "idle", now);
-                stateTimeLeft = rnd(2, 4.5);
+                stateTimeLeft = companionRnd(2, 4.5);
                 nextLifeAt = std::max(nextLifeAt, now + 8);
             }
         }
@@ -1746,7 +1281,7 @@ void Companion::tick() {
                 midWalkPaused = false;
                 rest(now);
                 if (canAutonomous()) {
-                    enterState(PetState::Action, rnd(0, 1) < 0.55 ? "look" : "tuck", now);
+                    enterState(PetState::Action, companionRnd(0, 1) < 0.55 ? "look" : "tuck", now);
                     respond("?");
                 }
             }
@@ -1777,7 +1312,7 @@ void Companion::tick() {
         walkCyclesDone = int(walkElapsed / 0.6);
         int cyclesLeft = std::max(0, walkCycles - walkCyclesDone);
         if (!midWalkPaused && !visit && walkCyclesDone >= 1 && cyclesLeft >= 1 &&
-            rnd(0, 1) < midWalkPauseChance(life.mood, walkCyclesDone, cyclesLeft) * dt * 1.8) {
+            companionRnd(0, 1) < midWalkPauseChance(life.mood, walkCyclesDone, cyclesLeft) * dt * 1.8) {
             midWalkPaused = true;
             enterState(PetState::StopWalk, "stop", now);
             break;
@@ -1824,11 +1359,11 @@ void Companion::tick() {
         } else { social.rest(); social.lastCursor.reset(); }
         stateTimeLeft -= dt;
         if (exploring && seekSill && !visit && now >= nextVisitAt) {
-            nextVisitAt = now + rnd(18, 36);
+            nextVisitAt = now + companionRnd(18, 36);
             if (auto sillHit = nearbySill(area)) { startVisit(*sillHit, area, now); return; }
         }
         if (canAutonomous() && now >= nextLifeAt) {
-            nextLifeAt = now + rnd(18, 38);
+            nextLifeAt = now + companionRnd(18, 38);
             facingLeft = false;
             enterState(PetState::Action, nextLifeAction(), now);
             return;

@@ -1,0 +1,138 @@
+#include "companion.hpp"
+#include "companion_rng.hpp"
+#include "motion.hpp"
+#include "rules.hpp"
+#include "version.hpp"
+#include <algorithm>
+#include <cmath>
+#include <cstdio>
+#include <ctime>
+#include <random>
+#include <sstream>
+#include <utility>
+
+int Companion::localHour() const {
+    std::time_t t = std::time(nullptr);
+    std::tm tm{};
+#ifdef _WIN32
+    localtime_s(&tm, &t);
+#else
+    localtime_r(&t, &tm);
+#endif
+    return tm.tm_hour;
+}
+
+std::string Companion::nextLifeAction() {
+    int hour = localHour();
+    if (Rules::morningHour(hour)) {
+        std::time_t t = std::time(nullptr);
+        std::tm tm{};
+#ifdef _WIN32
+        localtime_s(&tm, &t);
+#else
+        localtime_r(&t, &tm);
+#endif
+        char day[32];
+        std::snprintf(day, sizeof day, "%04d-%02d-%02d", tm.tm_year + 1900, tm.tm_mon + 1, tm.tm_mday);
+        if (lastMorning != day) {
+            lastMorning = day;
+            savePrefs();
+            previousLife = "greeting";
+            life.remember("greeting");
+            return "greeting";
+        }
+    }
+    std::string pick = life.pick(companionRnd(0, 1), hour, social.contacts, pack.stretchEnabled(), pack.hasPoses, social.away);
+    previousLife = pick;
+    return pick;
+}
+
+void Companion::checkReminders(double now) {
+    if (!reminderBanner.empty() && now >= reminderBannerUntil) reminderBanner.clear();
+    if (reminderKind.empty() || !host) return;
+    double overdue = host->unixNow() - reminderFireAt;
+    if (overdue < 0) return;
+    bool blocked = !interactive() || refuge.has_value() || (shielded && *shielded);
+    auto policy = Polish::missedReminderPolicy(reminderKind, overdue, blocked, reminderDelivered);
+    if (policy == Polish::MissedReminder::Hold) {
+        reminderDue = true;
+        reminderBanner = reminderKind == "rest" ? "休息提醒已到" : reminderKind == "water" ? "喝水提醒已到" : "電量提醒已到";
+        return;
+    }
+    if (policy == Polish::MissedReminder::SkipStale) {
+        reminderKind.clear();
+        reminderFireAt = 0;
+        reminderDue = false;
+        reminderDelivered = false;
+        savePrefs();
+        return;
+    }
+    if (policy == Polish::MissedReminder::RefreshEnergyFirst) {
+        if (hoyolabLinked) refreshHoYoLAB(true);
+        auto freshness = energyFreshness();
+        if (!energy || !Polish::mayAnnounceFull(*energy, host->unixNow(), freshness, energyAnnouncedFull)) {
+            reminderDue = true;
+            reminderBanner = "電量提醒待確認 · " + energyFreshnessLine();
+            return;
+        }
+    }
+    std::string kind = reminderKind;
+    reminderDelivered = true;
+    reminderDue = true;
+    reminderKind.clear();
+    reminderFireAt = 0;
+    savePrefs();
+    reminderBanner = kind == "rest" ? "該起來休息一下囉" : kind == "water" ? "記得補充水分" : "絕區零電量已回滿（240/240）";
+    reminderBannerUntil = now + 60;
+    if (emotesEnabled) {
+        respond(kind == "rest" ? "coffee" : kind == "water" ? "drop" : "battery");
+        emoteDuration = 3.2;
+    }
+    if (state == PetState::Idle && !seat && canClick())
+        enterState(PetState::Action, kind == "zzzBattery" ? "greeting" : "look", now);
+    host->showHint(reminderBanner, kind == "zzzBattery" ? "battery" : "info", 6, kind == "zzzBattery", 1);
+    reminderDue = false;
+}
+
+bool Companion::remind(const std::string& kind, double minutes, bool confirmedReplace) {
+    if (!reminderKind.empty() && !confirmedReplace) {
+        pendingReminderKind = kind;
+        pendingReminderMinutes = minutes;
+        return false;
+    }
+    reminderKind = kind;
+    reminderFireAt = host->unixNow() + std::max(1.0, minutes * 60);
+    reminderDue = false;
+    reminderDelivered = false;
+    pendingReminderKind.clear();
+    savePrefs();
+    respond(kind == "rest" ? "coffee" : kind == "water" ? "drop" : "battery");
+    return true;
+}
+
+void Companion::cancelReminder() {
+    reminderKind.clear();
+    reminderFireAt = 0;
+    reminderBanner.clear();
+    reminderDue = false;
+    reminderDelivered = false;
+    pendingReminderKind.clear();
+    savePrefs();
+}
+
+std::string Companion::reminderStatus() const {
+    if (reminderDue && !reminderBanner.empty()) return reminderBanner;
+    if (reminderKind.empty() || !host) return "";
+    int left = std::max(0, int(std::ceil((reminderFireAt - host->unixNow()) / 60.0)));
+    return Polish::reminderTitle(reminderKind) + " · 約 " + std::to_string(std::max(1, left)) + " 分後";
+}
+
+Polish::ManualEnergyCheck Companion::previewManualEnergy(const std::string& text, bool cancelled) const {
+    return Polish::validateManualEnergy(text, cancelled);
+}
+
+bool Companion::applyManualEnergy(const std::string& text) {
+    auto check = Polish::validateManualEnergy(text, false);
+    if (!check.ok) return false;
+    return remind("zzzBattery", check.minutesToFull, true);
+}

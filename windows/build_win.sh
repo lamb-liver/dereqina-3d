@@ -1,5 +1,5 @@
 #!/bin/sh
-# 德蕾琪娜 3D 0.8.5 Windows x64：主機端測試 → 交叉編譯 → PE 相依檢查。
+# 德蕾琪娜 3D 0.8.6 Windows x64：主機端測試 → 交叉編譯 → PE 相依檢查。
 set -eu
 cd "$(dirname "$0")"
 PACK="${PACK:-../macos/pack}"
@@ -13,7 +13,7 @@ command -v "$WINDRES" >/dev/null 2>&1 || WINDRES=windres
 OBJDUMP="${OBJDUMP:-x86_64-w64-mingw32-objdump}"
 command -v "$OBJDUMP" >/dev/null 2>&1 || OBJDUMP=objdump
 mkdir -p "$OUT" tests
-SRC="../shared/pack.cpp ../shared/energy.cpp ../shared/draw.cpp ../shared/companion.cpp"
+SRC="../shared/pack.cpp ../shared/energy.cpp ../shared/draw.cpp ../shared/companion_rng.cpp ../shared/companion.cpp ../shared/companion_input.cpp ../shared/companion_life.cpp ../shared/companion_shell.cpp"
 
 echo "== 主機端測試"
 g++ -std=c++17 -O2 -Wall -Wextra -I../shared -o tests/host_tests tests/host_tests.cpp $SRC -lm -lpthread
