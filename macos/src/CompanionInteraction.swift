@@ -104,7 +104,7 @@ enum PetTouch: String {
     var reply:String {
         switch self {
         case .head: return "nuzzle"
-        case .beret: return "look"
+        case .beret: return "nuzzle"
         case .coat: return "greeting"
         case .shoulder: return "tuck"
         case .leftShoe: return "boot"

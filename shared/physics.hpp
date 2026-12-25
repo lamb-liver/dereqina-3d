@@ -229,7 +229,7 @@ inline PetTouch touchZone(double x, double y, bool seated, const HitZones& zones
 inline const char* touchReply(PetTouch z) {
     switch (z) {
     case PetTouch::Head: return "nuzzle";
-    case PetTouch::Beret: return "look";
+    case PetTouch::Beret: return "nuzzle";
     case PetTouch::Coat: return "greeting";
     case PetTouch::Shoulder: return "tuck";
     case PetTouch::LeftShoe: return "boot";

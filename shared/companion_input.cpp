@@ -42,8 +42,8 @@ void Companion::tap(int count) {
     }
     PetTouch zone = canClick() && pack.hasPoses ? grabbedZone : PetTouch::Coat;
     switch (zone) {
-    case PetTouch::Head: respond("♥"); break;
-    case PetTouch::Beret: respond("✦"); break;
+    case PetTouch::Head:
+    case PetTouch::Beret: respond("♥"); break;
     case PetTouch::LeftShoe:
     case PetTouch::RightShoe: respond("!"); break;
     case PetTouch::Shoulder: respond("✦"); break;
