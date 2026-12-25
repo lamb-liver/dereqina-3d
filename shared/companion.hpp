@@ -215,8 +215,21 @@ struct Companion {
     bool canAutonomous() const;
     bool motionReduced() const;
     bool lowPower() const;
-    double panelW() const { return widthPt; }
-    double panelH() const { return panelHeight(widthPt); }
+    double panelW() const {
+#ifdef _WIN32
+        double s = screen.scale > 0.01 ? screen.scale : 1;
+        return widthPt * s;
+#else
+        return widthPt;
+#endif
+    }
+    double panelH() const {
+#ifdef _WIN32
+        return panelHeight(int(std::lround(panelW())));
+#else
+        return panelHeight(widthPt);
+#endif
+    }
     double floorOrigin(const Rect& area) const;
     Pt sitPoint() const;
     std::string selfTest();

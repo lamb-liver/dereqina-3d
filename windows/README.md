@@ -1,6 +1,8 @@
-# 德蕾琪娜 3D 0.7.1 · Windows
+# 德蕾琪娜 3D 0.7.2 · Windows
 
-Win32 x64 分層視窗、系統匣、認證管理員、WinHTTP。版本字串 `0.7.1`。需求：Windows 10 1703 以上或 Windows 11，64 位元。資訊清單宣告 Per-Monitor V2 DPI。
+Win32 x64 分層視窗、系統匣、認證管理員、WinHTTP。版本字串 `0.7.2`。需求：Windows 10 1703 以上或 Windows 11，64 位元。資訊清單宣告 Per-Monitor V2 DPI。
+
+0.7.2 把 Windows 的視窗、畫布、滑鼠與碰撞放在同一套實體像素。螢幕倍率是 DPI ÷ 96，144 pt 在 100% 是 144×156，在 150% 是 216×234。畫布不再把這個尺寸乘第二次。Mac 用邏輯點，Linux 的縮放另計，所以這段不改那兩個平台。版本號仍是三平台共用的 0.7.2。`--quit-after` 會在標準錯誤印出計時器間隔的 p50、p95、p99 與最大值；這一版沒有改計時器週期，也沒有呼叫 `timeBeginPeriod`。
 
 與 macOS 共用 `macos/pack` 與 `macos/Extras`。`DereqinaPet.exe` 必須與 `pack`、`Extras` 放在同一層。
 

@@ -326,3 +326,7 @@ inline double gaitTravel(const std::string& clip, double frame) {
 }
 
 inline double panelHeight(int widthPt) { return std::round(widthPt * 13.0 / 12.0); }
+inline int physicalWidthPx(int widthPt, unsigned dpi) {
+    unsigned used = dpi < 48 ? 96u : dpi;
+    return int(std::lround(double(widthPt) * double(used) / 96.0));
+}

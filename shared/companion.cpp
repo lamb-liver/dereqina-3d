@@ -1243,7 +1243,11 @@ bool Companion::hitTest(Pt cursor) const {
 }
 
 void Companion::render(Canvas& canvas) {
+#ifdef _WIN32
+    canvas.resize(int(std::lround(panelW())), int(std::lround(panelH())));
+#else
     canvas.resize(int(std::lround(panelW() * screen.scale)), int(std::lround(panelH() * screen.scale)));
+#endif
     canvas.clear();
     double clearance = std::max(0.0, position.y - floorOrigin(screen.visible));
     ShadowPose shadow = contactShadowPose(clearance, panelH(), std::abs(walkSpeed), squash.scaleY, seat.has_value() || refuge.has_value());

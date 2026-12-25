@@ -268,6 +268,11 @@ int main(int argc, char** argv) {
 
     if (Product::bundledVersionLabel() != std::string(DEREQINA_PRODUCT) + " · " + DEREQINA_VERSION)
         return fail("version without build suffix");
+    if (physicalWidthPx(144, 96) != 144 || int(panelHeight(144)) != 156) return fail("100 percent panel");
+    if (physicalWidthPx(144, 120) != 180 || int(panelHeight(180)) != 195) return fail("125 percent panel");
+    if (physicalWidthPx(144, 144) != 216 || int(panelHeight(216)) != 234) return fail("150 percent panel");
+    if (physicalWidthPx(144, 192) != 288 || int(panelHeight(288)) != 312) return fail("200 percent panel");
+    if (physicalWidthPx(108, 120) != 135 || int(panelHeight(135)) != 146) return fail("108 pt at 125 percent");
     if (Product::resetConfirmationText().find("永遠置頂") == std::string::npos) return fail("reset lists pin");
     if (Product::missingScreenMessage() != "原螢幕未連接，移至主螢幕") return fail("actionable missing screen");
     if (Product::loginStatusLabel(Product::LoginKind::RequiresApproval) != "待系統批准") return fail("login approval");

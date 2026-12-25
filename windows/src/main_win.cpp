@@ -1,4 +1,4 @@
-// 德蕾琪娜 3D 0.7.1 — Windows x64（Win32 分層視窗、系統匣、認證管理員、WinHTTP）
+// 德蕾琪娜 3D 0.7.2 — Windows x64（Win32 分層視窗、系統匣、認證管理員、WinHTTP）
 #ifndef _WIN32_WINNT
 #define _WIN32_WINNT 0x0A00
 #endif
@@ -15,6 +15,8 @@
 #include <wincred.h>
 #include <winhttp.h>
 #include <dwmapi.h>
+#include <shellscalingapi.h>
+#include <algorithm>
 #include <chrono>
 #include <cmath>
 #include <cstdio>
@@ -142,7 +144,9 @@ static BOOL CALLBACK monitorEnum(HMONITOR mon, HDC, LPRECT, LPARAM lp) {
     };
     s.frame = conv(mi.rcMonitor);
     s.visible = conv(mi.rcWork);
-    s.scale = 1;
+    UINT dpiX = 96, dpiY = 96;
+    if (GetDpiForMonitor(mon, MDT_EFFECTIVE_DPI, &dpiX, &dpiY) != S_OK || dpiX < 48) dpiX = 96;
+    s.scale = double(dpiX) / 96.0;
     out->push_back(s);
     return TRUE;
 }
@@ -409,7 +413,8 @@ void WinHost::httpGetNote(const std::string& role, const std::string& server, co
                           const std::string& token, std::function<void(bool, ZZZNote, std::string)> done) {
     std::thread([=] {
         std::wstring path = L"/event/game_record_zzz/api/zzz/note?server=" + W(server) + L"&role_id=" + W(role);
-        HINTERNET ses = WinHttpOpen(L"Dereqina3D/0.7.1", WINHTTP_ACCESS_TYPE_DEFAULT_PROXY, nullptr, nullptr, 0);
+        std::wstring agent = W(std::string("Dereqina3D/") + DEREQINA_VERSION);
+        HINTERNET ses = WinHttpOpen(agent.c_str(), WINHTTP_ACCESS_TYPE_DEFAULT_PROXY, nullptr, nullptr, 0);
         HINTERNET con = WinHttpConnect(ses, L"sg-act-public-api.hoyolab.com", INTERNET_DEFAULT_HTTPS_PORT, 0);
         HINTERNET req = WinHttpOpenRequest(con, L"GET", path.c_str(), nullptr, WINHTTP_NO_REFERER, WINHTTP_DEFAULT_ACCEPT_TYPES, WINHTTP_FLAG_SECURE);
         std::wstring headers = L"Cookie: ltuid_v2=" + W(uid) + L"; ltoken_v2=" + W(token) +
@@ -950,11 +955,28 @@ static LRESULT CALLBACK trayProc(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp) {
         return 0;
     }
     if (msg == WM_TIMER) {
+        static double lastTick = 0;
+        static std::vector<double> tickMs;
+        double now = mono();
+        if (gApp->quitAfter > 0 && lastTick > 0) tickMs.push_back((now - lastTick) * 1000.0);
+        lastTick = now;
         gApp->pet.tick();
         if (wp == 2) gApp->pet.refreshActivity();
         if (gApp->recoverEvent && WaitForSingleObject(gApp->recoverEvent, 0) == WAIT_OBJECT_0)
             showRecovery(gApp);
-        if (gApp->quitAfter > 0 && mono() - gApp->start >= gApp->quitAfter) PostQuitMessage(0);
+        if (gApp->quitAfter > 0 && now - gApp->start >= gApp->quitAfter) {
+            if (!tickMs.empty()) {
+                auto gaps = tickMs;
+                std::sort(gaps.begin(), gaps.end());
+                auto at = [&](double p) {
+                    size_t i = size_t(p * double(gaps.size() - 1));
+                    return gaps[i];
+                };
+                std::fprintf(stderr, "tick ms n=%zu p50=%.1f p95=%.1f p99=%.1f max=%.1f\n",
+                             gaps.size(), at(0.50), at(0.95), at(0.99), gaps.back());
+            }
+            PostQuitMessage(0);
+        }
         return 0;
     }
     return DefWindowProcW(hwnd, msg, wp, lp);
