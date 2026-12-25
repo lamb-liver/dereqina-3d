@@ -164,7 +164,9 @@ struct Companion {
     LoadedClip* prevShown = nullptr;
     int shownIndex = 0, prevIndex = 0;
     bool shownFlip = false, prevFlip = false;
-    double crossfade = 1, crossfadeElapsed = 1, crossfadeDuration = 0.13;
+    double crossfade = 1, crossfadeElapsed = 1, crossfadeDuration = 0.18;
+    int lastDrawnIndex = -1, lastDrawnFade = -1, lastDrawnTilt = 0, lastDrawnSquash = -1;
+    bool lastDrawnFlip = false;
     std::optional<Rect> sillGuide;
     std::string lastMorning;
     bool seenIntro = false;

@@ -1,46 +1,73 @@
 # 發行、版號與回退
 
-本規則從寫入本檔之後的每一次更新開始適用。
+每次更新都要升版號，並保留該版的標籤與產物。回退目標可以是任何一個已發行的版本號，不限上一版。
 
 ## 每次更新都要做的事
 
-1. **升高版本號。** 三平台使用同一個版本字串。至少更新：
-   - `shared/version.hpp`
-   - `macos/src/Info-pet.plist` 的 `CFBundleShortVersionString` 與 `CFBundleVersion`
-   - `macos/build.sh` 覆寫既有 App 時核對的版本
-   - `macos/build_p0.sh` 與 `.github/workflows/ci.yml` 的產物名稱
-   - `windows/res/DereqinaPet.rc` 的 FILEVERSION／PRODUCTVERSION
-   - `linux/dereqina-pet.desktop` 的說明文字
-   - 根目錄與三平台 README、`macos/NOTICE.txt` 的版本標示
-2. **附上回退方法。** 發行說明或本檔必須寫清楚：如何回到上一版、偏好／鑰匙圈或密鑰庫／登入項目／本機資料會怎樣、哪些資料不會自動還原。
-3. **先結束舊行程再換版。** 同一時間只應留下一個角色行程。
-4. **回退不得默默恢復已解除的連動。** 若新版清過憑證，舊版重開後仍應維持未連動，或明確要求重新連動。
+1. 三平台升到同一個版本號。
+2. 合併後打標籤 `vX.Y.Z`，並保留該次 CI 產物。
+3. 寫下這一版的偏好、憑證、登入項目是否與舊版相容。
+4. 先結束舊行程再換版。
+5. 回退不得讓已解除的連動自己恢復。
 
-文件修正、測試與未改執行行為的清理，若專案擁有者同意，可以不升執行檔版號，但仍要寫回退方法。
+## 已保留的回退點
 
-## PR #1 如何符合
+| 版本 | 標籤 | 說明 |
+| --- | --- | --- |
+| 0.7.6 | `v0.7.6` | PR #1 合併後的 main。偏好與憑證格式與 0.7.7 相同。 |
+| 0.7.7 | 合併後再打 `v0.7.7` | 動作銜接、閒置重繪、連動表單不回填。 |
 
-[PR #1](https://github.com/lamb-liver/dereqina-3d/pull/1) 只改說明、驗收文件、CI 產物檔名，並刪除現行執行檔不讀取的舊 2D 素材。執行行為與偏好格式維持 `0.7.6`。這次後續只再收斂文件門檻，仍不升執行檔版號。
+若標籤尚未出現在遠端，用下表的提交建置：
 
-回退方式：
+- 0.7.6：`c03b043`（合併 PR #1 之後）
+- 更早的 0.7.6 原始碼：`2a601de`
+
+## 回到指定版本
+
+先結束目前行程。
+
+### macOS
 
 ```bash
-git fetch origin main
-git checkout 2a601de8117bf21e632ec77feaf23a2f364161a1
+git fetch --tags
+git checkout v0.7.6
+bash macos/build.sh
+open ./德蕾琪娜3D.app
 ```
 
-或直接還原這個 PR 的合併提交。回退後：
+偏好在 `~/Library/Preferences/local.dereqina.pet3d.companion.plist`。0.7.6 與 0.7.7 共用同一組鍵，回退後應仍讀得到。登入項目綁 Bundle ID `local.dereqina.pet3d.companion`，這兩版沒改。
 
-- 重新建置即回到合併前的 `0.7.6` 原始碼。
-- 偏好、鑰匙圈／Secret Service／認證管理員、登入項目都不需遷移，因為這個 PR 沒改那些格式。
-- 被刪除的 `assets/Resources` 舊圖會隨該提交回到工作樹；現行三平台建置本來就不讀它們。
+鑰匙圈服務名是 `local.dereqina3d.hoyolab`。回退不會自動清憑證。若你在較新版解除過，舊版重開後應維持未連動；若舊版仍顯示已連動，到設定裡再解除一次。
 
-下一版功能發行見 [plan-0.7.7.md](plan-0.7.7.md)。
+### Linux
 
-## 使用者回退到上一版的共通步驟
+```bash
+git fetch --tags
+git checkout v0.7.6
+cd linux && ./build.sh && ./install.sh
+```
 
-1. 從選單列、系統匣或恢復控制結束目前行程。
-2. 用上一版安裝包或上一版原始碼重建並覆蓋。
-3. 再開一次，確認只有一個角色、選單可用。
-4. 若新版改過偏好鍵、憑證保存或登入項目，依該版發行說明處理；不能假設舊版讀得懂新資料。
-5. 需要連動時，先確認帳號狀態。已解除的憑證不應因為回退又自動出現。
+偏好在 `~/.config/dereqina-pet/settings.json`。0.7.6 與 0.7.7 格式相同。憑證在 Secret Service，標籤 `Dereqina HoYoLAB`。回退不刪這些項目。
+
+### Windows
+
+用該版本的 `DereqinaPet.exe`、`pack`、`Extras` 覆蓋舊資料夾。若沒有現成產物：
+
+```bash
+git fetch --tags
+git checkout v0.7.6
+cd windows && sh build_win.sh
+```
+
+偏好在 `%APPDATA%\DereqinaPet\settings.json`。憑證在認證管理員，目標 `local.dereqina3d.hoyolab/ltuid_v2` 與 `ltoken_v2`。
+
+## 相容性
+
+0.7.6 與 0.7.7：
+
+- 偏好鍵不變
+- 憑證保存位置不變
+- macOS 登入項目不變
+- 0.7.7 不再把已存 Cookie 填回 Linux／Windows 表單。回退到 0.7.6 後，舊表單會再次填回，這是舊版行為
+
+之後若改了偏好鍵或憑證位置，要在該版發行說明另寫，不能假設舊版讀得懂。

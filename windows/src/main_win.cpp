@@ -1,4 +1,4 @@
-// 德蕾琪娜 3D 0.7.6 — Windows x64（Win32 分層視窗、系統匣、認證管理員、WinHTTP）
+// 德蕾琪娜 3D 0.7.7 — Windows x64（Win32 分層視窗、系統匣、認證管理員、WinHTTP）
 #ifndef _WIN32_WINNT
 #define _WIN32_WINNT 0x0A00
 #endif
@@ -797,7 +797,7 @@ static void promptHoYoLAB(HWND owner) {
                                WS_POPUP | WS_CAPTION | WS_SYSMENU, 220, 180, 460, 320,
                                owner, nullptr, wc.hInstance, nullptr);
     SetWindowLongPtrW(dlg, GWLP_USERDATA, reinterpret_cast<LONG_PTR>(&form));
-    CreateWindowW(L"STATIC", L"憑證只存認證管理員，不會寫入設定檔。UID 前綴只在尚未改選伺服器時作為建議。",
+    CreateWindowW(L"STATIC", L"非官方連動。會送出 UID 與兩個 Cookie。可改手動估算。請勿輸入密碼。已存憑證不會填回。",
                   WS_CHILD | WS_VISIBLE, 12, 10, 420, 36, dlg, nullptr, wc.hInstance, nullptr);
     CreateWindowW(L"STATIC", L"UID", WS_CHILD | WS_VISIBLE, 12, 52, 80, 20, dlg, nullptr, wc.hInstance, nullptr);
     form.uid = CreateWindowW(L"EDIT", W(gApp->pet.hoyolabRole).c_str(), WS_CHILD | WS_VISIBLE | WS_BORDER | ES_AUTOHSCROLL,
@@ -817,9 +817,7 @@ static void promptHoYoLAB(HWND owner) {
                                 WS_CHILD | WS_VISIBLE, 12, 180, 420, 36, dlg, nullptr, wc.hInstance, nullptr);
     CreateWindowW(L"BUTTON", L"儲存並連動", WS_CHILD | WS_VISIBLE | BS_DEFPUSHBUTTON, 230, 230, 100, 28, dlg, (HMENU)IDOK, wc.hInstance, nullptr);
     CreateWindowW(L"BUTTON", L"取消", WS_CHILD | WS_VISIBLE, 340, 230, 90, 28, dlg, (HMENU)IDCANCEL, wc.hInstance, nullptr);
-    std::string savedUid, savedToken;
-    if (gApp->host.secretRead("ltuid_v2", savedUid)) SetWindowTextW(form.ltuid, W(savedUid).c_str());
-    if (gApp->host.secretRead("ltoken_v2", savedToken)) SetWindowTextW(form.ltoken, W(savedToken).c_str());
+    // Do not refill saved cookies into the form.
     form.filling = true;
     hoyolabWinSelect(&form, zzzSavedServer(gApp->pet.hoyolabServer));
     form.filling = false;

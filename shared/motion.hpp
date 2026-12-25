@@ -37,7 +37,12 @@ inline double edgeApproachFactor(double remainingToEdge, double panelW) {
 }
 
 inline double crossfadeSeconds(bool instantImpact) {
-    return instantImpact ? 0.0 : 0.13;
+    return instantImpact ? 0.0 : 0.18;
+}
+
+inline double crossfadeSeconds(bool instantImpact, bool gait) {
+    if (instantImpact) return 0.0;
+    return gait ? 0.12 : 0.18;
 }
 
 struct TurnGate {

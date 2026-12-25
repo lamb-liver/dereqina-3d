@@ -257,6 +257,29 @@ void Companion::enterState(PetState next, const std::string& clip, double now, i
     bool instant = next == PetState::Landing || (state == PetState::Falling && next == PetState::Landing);
     bool nextFlip = !pack.hasPoses && !facingLeft && (clip == "start" || clip == "walk" || clip == "stop");
     std::string prevClip = shown ? shown->spec.id : "";
+    // Returning to a looping idle should resume near the pose we left, not snap to frame 0.
+    if (next == PetState::Idle && firstFrame == 0 && shown && c.spec.loop && shown->spec.id != c.spec.id && !shown->mask.empty() && !c.mask.empty()) {
+        int best = 0;
+        double bestScore = 1e9;
+        int step = std::max(1, c.spec.frames / 30);
+        for (int i = 0; i < c.spec.frames; i += step) {
+            double score = 0;
+            int samples = 0;
+            for (int y = 0; y < c.spec.maskHeight; y += 4) {
+                for (int x = 0; x < c.spec.maskWidth; x += 4) {
+                    double nx = (x + 0.5) / c.spec.maskWidth;
+                    double ny = 1.0 - (y + 0.5) / c.spec.maskHeight;
+                    bool a = shown->alpha(shownIndex, nx, ny, shownFlip) > 0.1;
+                    bool b = c.alpha(i, nx, ny, flip) > 0.1;
+                    if (a != b) score += 1;
+                    samples++;
+                }
+            }
+            score = samples ? score / samples : 1;
+            if (score < bestScore) { bestScore = score; best = i; }
+        }
+        target = best;
+    }
     bool blend = shown && Polish::allowCrossfade(shownFlip, nextFlip, prevClip, asset, instant, motionReduced());
     if (blend) {
         prevShown = shown;
@@ -265,7 +288,7 @@ void Companion::enterState(PetState next, const std::string& clip, double now, i
         crossfade = 0;
         crossfadeElapsed = 0;
         bool gait = next == PetState::Walk || next == PetState::StopWalk || next == PetState::StartWalk;
-        crossfadeDuration = motionReduced() ? 0 : (gait ? 0.11 : 0.14);
+        crossfadeDuration = motionReduced() ? 0 : crossfadeSeconds(false, gait);
     } else {
         prevShown = nullptr;
         crossfade = 1;
@@ -1557,7 +1580,20 @@ void Companion::tick() {
     checkReminders(now);
     host->setPassThrough(!interactive() || passThrough() || (held == std::nullopt && !menuOpen && !hitTest(cursor)));
     host->syncChrome();
-    host->requestRedraw();
+    // Idle frames are 15 fps. Redrawing every 33 ms tick wastes CPU when the pose did not change.
+    int fadeKey = int(crossfade * 40);
+    int tiltKey = int(dragTilt * 10);
+    int squashKey = int(squash.scaleY * 100);
+    bool poseChanged = shownIndex != lastDrawnIndex || fadeKey != lastDrawnFade || tiltKey != lastDrawnTilt ||
+                       squashKey != lastDrawnSquash || shownFlip != lastDrawnFlip || !emoteGlyph.empty();
+    if (poseChanged) {
+        lastDrawnIndex = shownIndex;
+        lastDrawnFade = fadeKey;
+        lastDrawnTilt = tiltKey;
+        lastDrawnSquash = squashKey;
+        lastDrawnFlip = shownFlip;
+        host->requestRedraw();
+    }
 
     if (refuge) return;
     Rect area = screen.visible;

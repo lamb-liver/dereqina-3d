@@ -2419,7 +2419,7 @@ final class Companion3D: NSObject, NSApplicationDelegate {
             let blend = !patCut && interruption != .direct && Polish.allowCrossfade(prevFlip: source.flipped, nextFlip: targetFrame.flipped,
                                               prevClip: source.clip.spec.id, nextClip: c.spec.id,
                                               instantImpact: next == .landing, reduceMotion: reduceMotionEnabled)
-            crossfadeDuration = (!blend || next == .landing || reduceMotionEnabled) ? 0.001 : (gait ? 0.11 : min(0.16, max(0.10, change >= 0.32 ? 0.12 : 0.14)))
+            crossfadeDuration = (!blend || next == .landing || reduceMotionEnabled) ? 0.001 : (gait ? 0.12 : 0.18)
             if interruption == .briefBlend { crossfadeDuration = min(0.06, crossfadeDuration) }
             if blend {
                 view.previousSample = source

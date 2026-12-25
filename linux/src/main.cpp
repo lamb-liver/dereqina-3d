@@ -1,4 +1,4 @@
-// 德蕾琪娜 3D 0.7.6 — Linux（GTK 3 / Cairo / X11）
+// 德蕾琪娜 3D 0.7.7 — Linux（GTK 3 / Cairo / X11）
 #include <gtk/gtk.h>
 #include <gdk/gdkx.h>
 #include <X11/Xlib.h>
@@ -352,8 +352,10 @@ struct LinuxHost : Host {
 };
 
 static void canvasToSurface(const Canvas& c, cairo_surface_t*& surf) {
-    if (surf) cairo_surface_destroy(surf);
-    surf = cairo_image_surface_create(CAIRO_FORMAT_ARGB32, c.w, c.h);
+    if (!surf || cairo_image_surface_get_width(surf) != c.w || cairo_image_surface_get_height(surf) != c.h) {
+        if (surf) cairo_surface_destroy(surf);
+        surf = cairo_image_surface_create(CAIRO_FORMAT_ARGB32, c.w, c.h);
+    }
     unsigned char* dst = cairo_image_surface_get_data(surf);
     int stride = cairo_image_surface_get_stride(surf);
     for (int y = 0; y < c.h; y++) {
@@ -800,7 +802,7 @@ static void promptHoYoLAB(LinuxApp* app) {
     gtk_window_set_default_size(GTK_WINDOW(dlg), 440, 280);
     GtkWidget* box = gtk_dialog_get_content_area(GTK_DIALOG(dlg));
     gtk_container_set_border_width(GTK_CONTAINER(box), 10);
-    GtkWidget* hint = gtk_label_new("在瀏覽器登入 hoyolab.com，複製 ltuid_v2 與 ltoken_v2。憑證只存 Secret Service，不會寫入設定檔。");
+    GtkWidget* hint = gtk_label_new("這是非官方連動。會把 UID、伺服器與 ltuid_v2、ltoken_v2 送到 HoYoLAB。可改用手動電量估算。請勿輸入密碼。已存憑證不會填回此表單。");
     gtk_label_set_line_wrap(GTK_LABEL(hint), TRUE);
     gtk_label_set_xalign(GTK_LABEL(hint), 0);
     gtk_box_pack_start(GTK_BOX(box), hint, FALSE, FALSE, 4);
@@ -818,9 +820,7 @@ static void promptHoYoLAB(LinuxApp* app) {
     GtkWidget* ltoken = gtk_entry_new();
     gtk_entry_set_placeholder_text(GTK_ENTRY(ltoken), "ltoken_v2");
     gtk_entry_set_visibility(GTK_ENTRY(ltoken), FALSE);
-    std::string savedUid, savedToken;
-    if (app->host->secretRead("ltuid_v2", savedUid)) gtk_entry_set_text(GTK_ENTRY(ltuid), savedUid.c_str());
-    if (app->host->secretRead("ltoken_v2", savedToken)) gtk_entry_set_text(GTK_ENTRY(ltoken), savedToken.c_str());
+    // Do not refill saved cookies into the form. The user pastes them again to change accounts.
     gtk_grid_attach(GTK_GRID(grid), gtk_label_new("UID"), 0, 0, 1, 1);
     gtk_grid_attach(GTK_GRID(grid), uid, 1, 0, 1, 1);
     gtk_grid_attach(GTK_GRID(grid), gtk_label_new("伺服器"), 0, 1, 1, 1);
