@@ -4,7 +4,7 @@
 
 **[MIT 授權](LICENSE)只涵蓋本專案有權授權的原創程式碼。[美術、角色、預渲染影格等素材明確排除](macos/NOTICE.txt)。**
 
-德蕾琪娜 3D **0.9.5** 是可坐在窗沿、在桌面活動的陪伴角色。角色是《絕區零》的德蕾琪娜・挽晝（Dracaene Sunbringer）。角色由 3D 模型預渲染，以透明影格播放。三平台共用 `macos/pack` 與 `macos/Extras`，內建 29 個動作 ID（含方向及姿勢變體），原始動畫每秒 15 格。站著時偶爾慢慢歪頭或繞側髮，坐在窗沿時偶爾歪頭。
+德蕾琪娜 3D **0.9.6** 是可坐在窗沿、在桌面活動的陪伴角色。角色是《絕區零》的德蕾琪娜・挽晝（Dracaene Sunbringer）。角色由 3D 模型預渲染，以透明影格播放。三平台共用 `macos/pack` 與 `macos/Extras`，內建 29 個動作 ID（含方向及姿勢變體），原始動畫每秒 15 格。站著時偶爾慢慢歪頭或繞側髮，坐在窗沿時偶爾歪頭。選單「角色包」可切換使用者放入的角色資料夾，規格見 [docs/character-pack.md](docs/character-pack.md)。
 
 核心陪伴、窗沿坐下、提醒與手動電量估算都可離線使用。HoYoLAB 絕區零電量同步是選用功能。
 
@@ -22,7 +22,7 @@
 
 | | macOS | Linux | Windows |
 | --- | --- | --- | --- |
-| 版本 | 0.9.5 | 0.9.5 | 0.9.5 |
+| 版本 | 0.9.6 | 0.9.6 | 0.9.6 |
 | 系統 | Apple Silicon，macOS 13 以上 | X11；GTK 3／Cairo／Xlib | Win32 x64；Windows 10 1703 以上或 Windows 11 |
 | 建置 | `bash macos/build.sh` | `cd linux && ./build.sh` | 在 Linux 執行 `cd windows && sh build_win.sh` |
 | 產物 | 專案根目錄 `德蕾琪娜3D.app` | `linux/dereqina-pet` | `windows/dist/DereqinaPet.exe`（須與 `pack`、`Extras` 同層） |
@@ -140,7 +140,7 @@ macOS 版不要求螢幕錄製權限。桌寵沒有遙測或自動上傳截圖�
 多半是滑鼠穿透仍生效。再啟動一次程式選「恢復互動」，或從選單列／系統匣關閉穿透。規則造成的穿透，需先改規則或離開該 App。
 
 **外部影格包載入失敗**  
-載入失敗時會保留目前角色。可重新選擇，或回到內建素材。自備影格包須符合 `dereqina-3d-pack-v1`，並包含 `idle`、`walk`、`start`、`stop`、`sit`、`perch`、`rise`、`greeting`、`tuck`、`drowsy`、`look`、`stretch`。只有與內建 `macos/pack/manifest.json` 完全相同的包，才會再載入 `macos/Extras`。
+載入失敗時會保留目前角色。可重新選擇，或回到內建素材。自備影格包須符合 `dereqina-3d-pack-v1`，並包含 `idle`、`walk`、`start`、`stop`、`sit`、`perch`、`rise`、`greeting`、`tuck`、`drowsy`、`look`、`stretch`。只有與內建 `macos/pack/manifest.json` 完全相同的包，才會再載入 `macos/Extras`。使用者角色包放在各平台的 `packs/` 目錄，壞包會退回內建德蕾琪娜。
 
 <a id="rights"></a>
 ## 授權與素材權利

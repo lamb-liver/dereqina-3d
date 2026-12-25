@@ -1501,15 +1501,23 @@ int main(int argc, char** argv) {
         StubHost host2;
         host2.packsRoot = packs.string();
         if (!pet2.loadPack(pack, extras)) return fail("framework builtin");
+        if (pet2.pack.specCount() != 29 || !pet2.pack.hasClip("tilt") || !pet2.pack.hasClip("seattilt") ||
+            !pet2.pack.hasClip("twirl"))
+            return fail("framework builtin keeps 29 clips");
         pet2.host = &host2;
         pet2.loadPrefs((root / "settings.json").string());
         if (!pet2.switchCharacterPack("squarecat")) return fail("switch to scanned pack");
         if (pet2.currentPackId != "squarecat" || pet2.pack.manifest.frameWidth != 24) return fail("switched pack active");
+        if (pet2.pack.specCount() != 12 || pet2.pack.hasClip("tilt") || pet2.pack.hasClip("twirl"))
+            return fail("custom pack stays independent of builtin extras");
         if (int(pet2.panelH()) != int(panelHeight(pet2.widthPt, 24, 32))) return fail("switched panel uses pack size");
         if (pet2.dialogue.packDefault.find("帽子專用句") == std::string::npos) return fail("switched pack dialogue");
         std::filesystem::remove_all(packs / "squarecat");
         if (pet2.switchCharacterPack("squarecat")) return fail("missing pack should fail");
         if (pet2.currentPackId != "dereqina" || pet2.pack.manifest.frameWidth != 288) return fail("missing pack falls back");
+        if (pet2.pack.specCount() != 29 || !pet2.pack.hasClip("tilt") || !pet2.pack.hasClip("seattilt") ||
+            !pet2.pack.hasClip("twirl"))
+            return fail("fallback restores 29 clips");
         if (!pet2.pack.hitZones.hasBeret()) return fail("fallback keeps builtin beret");
 
         auto prefsFile = root / "ns.json";

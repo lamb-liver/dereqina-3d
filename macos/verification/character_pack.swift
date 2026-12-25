@@ -10,6 +10,10 @@ func characterPackChecks() throws {
     let builtin = try PetPack(rootURL: packRoot)
     check(builtin.manifest.frameWidth == 288 && builtin.manifest.frameHeight == 312, "builtin size")
     check(builtin.characterId == "dereqina" && builtin.hitZones.hasBeret, "builtin character")
+    check(builtin.specCount == 29 && builtin.hasClip("tilt") && builtin.hasClip("seattilt") && builtin.hasClip("twirl"),
+          "builtin pack keeps 19 extras and 29 clips")
+    check(builtin.clip("tilt").images.count == 36 && builtin.clip("seattilt").images.count == 36 &&
+          builtin.clip("twirl").images.count == 48, "builtin idle extras frames")
     check(PetTouch.zone(x: 0.5, y: 0.90, seated: false, pack: builtin).0 == .beret, "builtin beret hit")
     PetSizes.adopt(builtin.manifest)
     check(PetSizes.size(144).height == 156, "builtin panel stays 12:13")
@@ -117,6 +121,8 @@ func characterPackChecks() throws {
     check(loaded.characterZones.count == 2, "data driven zones")
     check(PetTouch.zone(x: 0.5, y: 0.90, seated: false, pack: loaded).1 == "hat", "custom hat dialogue key")
     check(loaded.packDialogue.contains("帽子專用句"), "pack dialogue loaded")
+    check(loaded.specCount == 12 && !loaded.hasClip("tilt") && !loaded.hasClip("twirl"),
+          "custom pack stays independent of builtin extras")
     PetSizes.adopt(loaded.manifest)
     check(PetSizes.size(144).height == 192, "dynamic panel height")
     PetSizes.adopt(builtin.manifest)
@@ -128,6 +134,8 @@ func characterPackChecks() throws {
     """.write(to: legacy.appendingPathComponent("character.json"), atomically: true, encoding: .utf8)
     let old = try PetPack(rootURL: legacy)
     check(old.hitZones.hasBeret && old.characterZones.isEmpty, "legacy zones stay compatible")
+    check(old.specCount == 29 && old.hasClip("tilt") && old.hasClip("seattilt") && old.hasClip("twirl"),
+          "legacy character.json still loads 29 clips")
     check(PetTouch.zone(x: 0.5, y: 0.90, seated: false, pack: old).0 == .beret, "legacy beret hit")
 
     let bad = root.appendingPathComponent("baddialogue")
