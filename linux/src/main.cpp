@@ -1,4 +1,4 @@
-// 德蕾琪娜 3D 0.7.5 — Linux（GTK 3 / Cairo / X11）
+// 德蕾琪娜 3D 0.7.6 — Linux（GTK 3 / Cairo / X11）
 #include <gtk/gtk.h>
 #include <gdk/gdkx.h>
 #include <X11/Xlib.h>

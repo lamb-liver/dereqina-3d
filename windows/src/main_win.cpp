@@ -1,4 +1,4 @@
-// 德蕾琪娜 3D 0.7.5 — Windows x64（Win32 分層視窗、系統匣、認證管理員、WinHTTP）
+// 德蕾琪娜 3D 0.7.6 — Windows x64（Win32 分層視窗、系統匣、認證管理員、WinHTTP）
 #ifndef _WIN32_WINNT
 #define _WIN32_WINNT 0x0A00
 #endif
@@ -31,6 +31,7 @@
 #include "../../shared/product.hpp"
 #include "../../shared/safety.hpp"
 #include "../../shared/version.hpp"
+#include "win_decide.hpp"
 
 #pragma comment(lib, "winhttp.lib")
 #pragma comment(lib, "credui.lib")
@@ -142,7 +143,7 @@ Pt WinHost::cursor() {
     POINT p; GetCursorPos(&p);
     int sh = GetSystemMetrics(SM_CYVIRTUALSCREEN);
     int sy = GetSystemMetrics(SM_YVIRTUALSCREEN);
-    return {double(p.x), double(sy + sh - p.y)};
+    return {double(p.x), desktopYUp(sy, sh, p.y)};
 }
 int WinHost::buttons() { return (GetAsyncKeyState(VK_LBUTTON) & 0x8000) ? 1 : 0; }
 
@@ -156,7 +157,7 @@ static BOOL CALLBACK monitorEnum(HMONITOR mon, HDC, LPRECT, LPARAM lp) {
     s.key = U(mi.szDevice);
     s.name = s.key;
     auto conv = [&](RECT r) {
-        return Rect{double(r.left), double(virtY + virtH - r.bottom), double(r.right - r.left), double(r.bottom - r.top)};
+        return Rect{double(r.left), desktopYUp(virtY, virtH, r.bottom), double(r.right - r.left), double(r.bottom - r.top)};
     };
     s.frame = conv(mi.rcMonitor);
     s.visible = conv(mi.rcWork);
@@ -188,13 +189,13 @@ static int frameExtended = 0, frameRect = 0;
 static bool windowFrame(HWND hwnd, RECT& r) {
     RECT ext{};
     HRESULT hr = DwmGetWindowAttribute(hwnd, DWMWA_EXTENDED_FRAME_BOUNDS, &ext, sizeof(ext));
-    if (SUCCEEDED(hr) && ext.right - ext.left >= 12 && ext.bottom - ext.top >= 12) {
+    if (SUCCEEDED(hr) && frameUsable(ext.right - ext.left, ext.bottom - ext.top)) {
         r = ext;
         frameExtended++;
         return true;
     }
     if (!GetWindowRect(hwnd, &r)) return false;
-    if (r.right - r.left < 12 || r.bottom - r.top < 12) return false;
+    if (!frameUsable(r.right - r.left, r.bottom - r.top)) return false;
     frameRect++;
     return true;
 }
@@ -211,7 +212,7 @@ static BOOL CALLBACK enumWins(HWND hwnd, LPARAM lp) {
     ActivityWindow w;
     w.pid = int(pid);
     w.id = reinterpret_cast<unsigned long long>(hwnd);
-    w.bounds = {double(r.left), double(virtY + virtH - r.bottom), double(r.right - r.left), double(r.bottom - r.top)};
+    w.bounds = {double(r.left), desktopYUp(virtY, virtH, r.bottom), double(r.right - r.left), double(r.bottom - r.top)};
     w.onScreen = true;
     w.layer = (GetWindowLongW(hwnd, GWL_EXSTYLE) & WS_EX_TOPMOST) ? 3 : 0;
     w.opaque = w.layer == 0;
@@ -303,12 +304,14 @@ static void present(WinApp* app, HWND hwnd, const Canvas& c, int x, int y) {
     Surface& s = *surfaceFor(app, hwnd);
     bool samePx = s.w == c.w && s.h == c.h && s.pixels.size() == c.px.size()
         && std::memcmp(s.pixels.data(), c.px.data(), c.px.size()) == 0;
-    if (samePx && s.placed && s.x == x && s.y == y) { skipPresents++; return; }
-    if (samePx && s.placed && s.w == c.w && s.h == c.h) {
+    switch (presentKind(samePx, s.placed, s.x == x && s.y == y, s.w == c.w && s.h == c.h)) {
+    case PresentKind::Skip: skipPresents++; return;
+    case PresentKind::Move:
         SetWindowPos(hwnd, nullptr, x, y, 0, 0, SWP_NOSIZE | SWP_NOZORDER | SWP_NOACTIVATE);
         s.x = x; s.y = y;
         movePresents++;
         return;
+    case PresentKind::Full: break;
     }
     ensureSurface(s, c.w, c.h);
     std::memcpy(s.bits, c.px.data(), c.px.size());
@@ -327,7 +330,7 @@ void WinHost::place(Rect frame) {
     int virtH = GetSystemMetrics(SM_CYVIRTUALSCREEN);
     int virtY = GetSystemMetrics(SM_YVIRTUALSCREEN);
     int x = int(std::lround(frame.x));
-    int y = int(std::lround(virtY + virtH - frame.maxY()));
+    int y = desktopYDown(virtY, virtH, frame.maxY());
     SetWindowPos(app->panel, app->pet.pinned ? HWND_TOPMOST : HWND_NOTOPMOST, x, y, int(std::lround(frame.w)), int(std::lround(frame.h)), SWP_NOACTIVATE);
 }
 void WinHost::hideChrome() {
@@ -406,7 +409,7 @@ static void paintHintText(Canvas& c, HFONT font, const std::wstring& text, int l
 
 void WinHost::showHint(const std::string& text, const std::string&, double seconds, bool battery, double frac) {
     app->hintText = text;
-    app->hintUntil = mono() + (seconds > 0.2 ? seconds : 6);
+    app->hintUntil = mono() + hintDurationSec(seconds);
     if (!app->hint) return;
     std::wstring ws = W(text);
     int left = battery ? 30 : 12;
@@ -419,9 +422,7 @@ void WinHost::showHint(const std::string& text, const std::string&, double secon
     if (!ws.empty()) GetTextExtentPoint32W(screen, ws.c_str(), int(ws.size()), &sz);
     SelectObject(screen, old);
     ReleaseDC(nullptr, screen);
-    int width = int(sz.cx) + left + 18;
-    if (width < 180) width = 180;
-    if (width > 640) width = 640;
+    int width = hintWidthPx(int(sz.cx), left);
     Canvas c;
     c.resize(width, 32);
     drawHintPill(c, text, battery, frac);
@@ -484,7 +485,7 @@ void WinHost::syncChrome() {
     }
     int ind = app->pet.trayIndicator();
     std::wstring tip = W(std::string(DEREQINA_VERSION_LABEL) + " · " + app->pet.activityName());
-    if (ind == lastTray && tip == lastTip) return;
+    if (trayUnchanged(lastTray, ind, tip == lastTip)) return;
     Canvas icon; icon.resize(19, 18);
     drawTrayIcon(icon, ind);
     ICONINFO ii{};
@@ -1044,7 +1045,7 @@ static LRESULT CALLBACK panelProc(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp) {
     case WM_LBUTTONDOWN: {
         POINT p; GetCursorPos(&p);
         int virtH = GetSystemMetrics(SM_CYVIRTUALSCREEN), virtY = GetSystemMetrics(SM_YVIRTUALSCREEN);
-        app->pet.grab({double(p.x), double(virtY + virtH - p.y)});
+        app->pet.grab({double(p.x), desktopYUp(virtY, virtH, p.y)});
         SetCapture(hwnd);
         return 0;
     }
@@ -1052,20 +1053,20 @@ static LRESULT CALLBACK panelProc(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp) {
         if (app->pet.held) {
             POINT p; GetCursorPos(&p);
             int virtH = GetSystemMetrics(SM_CYVIRTUALSCREEN), virtY = GetSystemMetrics(SM_YVIRTUALSCREEN);
-            app->pet.drag({double(p.x), double(virtY + virtH - p.y)});
+            app->pet.drag({double(p.x), desktopYUp(virtY, virtH, p.y)});
         }
         return 0;
     case WM_LBUTTONUP: {
         POINT p; GetCursorPos(&p);
         int virtH = GetSystemMetrics(SM_CYVIRTUALSCREEN), virtY = GetSystemMetrics(SM_YVIRTUALSCREEN);
         ReleaseCapture();
-        app->pet.release(1, {double(p.x), double(virtY + virtH - p.y)});
+        app->pet.release(1, {double(p.x), desktopYUp(virtY, virtH, p.y)});
         return 0;
     }
     case WM_LBUTTONDBLCLK: {
         POINT p; GetCursorPos(&p);
         int virtH = GetSystemMetrics(SM_CYVIRTUALSCREEN), virtY = GetSystemMetrics(SM_YVIRTUALSCREEN);
-        app->pet.release(2, {double(p.x), double(virtY + virtH - p.y)});
+        app->pet.release(2, {double(p.x), desktopYUp(virtY, virtH, p.y)});
         return 0;
     }
     case WM_RBUTTONUP: showMenu(hwnd); return 0;

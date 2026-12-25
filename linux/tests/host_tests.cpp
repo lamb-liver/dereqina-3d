@@ -535,6 +535,9 @@ int main(int argc, char** argv) {
     }
 
     std::fputs(report.c_str(), stdout);
+#ifdef DEREQINA_HOST_TEST_HOOK
+    if (!DEREQINA_HOST_TEST_HOOK()) return fail("win decide");
+#endif
     std::puts("PASS host tests");
     return 0;
 }
