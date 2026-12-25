@@ -331,8 +331,8 @@ final class Companion3D: NSObject, NSApplicationDelegate {
             }
         }
     }
-    private var singleTap: Timer?
-    private var pendingTap: PetTouch?
+    var singleTap: Timer?
+    var pendingTap: PetTouch?
     private var candidate: ClickCandidate?
     private var deferredSize: Int?
     var crossfadeElapsed: Double = 1.0
@@ -401,7 +401,7 @@ final class Companion3D: NSObject, NSApplicationDelegate {
     private var sway = DragSway()
     private var turnGate = TurnGate()
     private var gazeGate = GazeHysteresis()
-    private var life = BehaviorScheduler()
+    var life = BehaviorScheduler()
     private var inactivity = InactivityWatch()
     private var glance = GlanceWatch()
     private var lastUserCursor: CGPoint?
@@ -1986,7 +1986,7 @@ final class Companion3D: NSObject, NSApplicationDelegate {
         singleTap = nil
     }
 
-    private func confirmTap() {
+    func confirmTap() {
         guard let zone = pendingTap else { return }
         cancelTap()
         guard status.interactive, held == nil, !passThrough, !menuOpen else { return }
