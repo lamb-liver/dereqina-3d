@@ -75,7 +75,7 @@ bash tests/smoke_x11.sh
 - 可選 25／45 分鐘提醒、手動輸入目前電量、遊戲與全螢幕避讓、電池省電。
 - 全域快捷鍵預設未指定。可在「設定 → 一般」設定或按「清除快捷鍵」。註冊失敗的快捷鍵不會出現在選單上。
 
-HoYoLAB 連動入口在「設定 → 提醒」與「提醒與電量」選單：「連動 HoYoLAB 即時電量…」／「解除 HoYoLAB 連動」。需填 UID、伺服器（含歐服 `prod_gf_eu`）、`ltuid_v2` 與 `ltoken_v2`。核心陪伴、窗沿、提醒與手動電量估算不需帳號，可離線使用。
+HoYoLAB 連動入口在「設定 → 提醒」與「提醒與電量」選單。需填 UID、伺服器（含歐服 `prod_gf_eu`）、`ltuid_v2` 與 `ltoken_v2`。核心陪伴、窗沿、提醒與手動電量估算不需帳號。
 
 ## 恢復控制
 
@@ -89,7 +89,7 @@ HoYoLAB 連動入口在「設定 → 提醒」與「提醒與電量」選單：�
 
 ## 影格包
 
-「設定 → 支援」可「選擇影格包…」或「回到內建素材」。自備包須符合 `dereqina-3d-pack-v1` 與必要片段。載入失敗時保留目前角色，並提示可回到內建素材。
+「設定 → 支援」可「選擇影格包…」或「回到內建素材」。自備包須符合 `dereqina-3d-pack-v1` 與必要片段。載入失敗時保留目前角色。
 
 只有與內建包 manifest 完全相同時，才會再載入 `Extras`。
 
@@ -132,8 +132,6 @@ secret-tool clear account ltoken_v2
 secret-tool search account ltuid_v2
 secret-tool search account ltoken_v2
 ```
-
-搜尋沒有結果即表示對應項目已清除。
 
 3. 若曾用 `--autostart`，刪除自動啟動項目。
 4. 刪除程式、設定與桌面項目：
