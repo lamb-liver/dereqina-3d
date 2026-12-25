@@ -226,6 +226,15 @@ inline PetTouch touchZone(double x, double y, bool seated, const HitZones& zones
     return PetTouch::Coat;
 }
 
+inline PetTouch touchFromName(const std::string& name) {
+    if (name == "head") return PetTouch::Head;
+    if (name == "beret") return PetTouch::Beret;
+    if (name == "shoulder") return PetTouch::Shoulder;
+    if (name == "leftShoe") return PetTouch::LeftShoe;
+    if (name == "rightShoe") return PetTouch::RightShoe;
+    return PetTouch::Coat;
+}
+
 inline bool headPatZone(PetTouch z) {
     return z == PetTouch::Head || z == PetTouch::Beret;
 }
@@ -347,7 +356,11 @@ inline double gaitTravel(const std::string& clip, double frame) {
     return 0;
 }
 
-inline double panelHeight(int widthPt) { return std::round(widthPt * 13.0 / 12.0); }
+inline double panelHeight(int widthPt, int frameWidth = 288, int frameHeight = 312) {
+    int fw = frameWidth < 1 ? 288 : frameWidth;
+    int fh = frameHeight < 1 ? 312 : frameHeight;
+    return std::round(widthPt * double(fh) / double(fw));
+}
 inline int physicalWidthPx(int widthPt, unsigned dpi) {
     unsigned used = dpi < 48 ? 96u : dpi;
     return int(std::lround(double(widthPt) * double(used) / 96.0));

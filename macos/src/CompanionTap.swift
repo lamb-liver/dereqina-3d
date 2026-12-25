@@ -18,6 +18,7 @@ extension Companion3D {
         }
         if seat != nil { standAt = max(standAt,PetRuntime.uptime()+6) }
         pendingTap = zone
+        pendingDialogue = pack.characterZones.isEmpty || grabbedDialogue.isEmpty ? zone.name : grabbedDialogue
         let timer = Timer(timeInterval:NSEvent.doubleClickInterval,repeats:false) { [weak self] _ in
             self?.confirmTap()
         }

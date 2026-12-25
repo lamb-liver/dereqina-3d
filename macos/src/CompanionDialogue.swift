@@ -1,14 +1,34 @@
 import AppKit
 
 extension Companion3D {
+    var currentPackId: String {
+        let stored = PetRuntime.defaults.string(forKey: "pet.activePackId") ?? "dereqina"
+        return stored.isEmpty ? "dereqina" : stored
+    }
+
+    var dialoguePreferenceKey: String {
+        currentPackId == "dereqina" ? "pet.dialogue.builtin" : "pet.pack.\(CharacterPackCatalog.sanitize(currentPackId)).dialogue.builtin"
+    }
+
     private var dialogueURL: URL {
-        FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask)[0]
-            .appendingPathComponent("Dereqina3D/dialogue.txt")
+        if currentPackId == "dereqina" {
+            return CharacterPackCatalog.supportRoot.appendingPathComponent("dialogue.txt")
+        }
+        return CharacterPackCatalog.supportRoot
+            .appendingPathComponent("characters")
+            .appendingPathComponent(CharacterPackCatalog.sanitize(currentPackId))
+            .appendingPathComponent("dialogue.txt")
+    }
+
+    func applyPackDialogue() {
+        dialogue.usePackDefault(pack?.packDialogue ?? "")
+        loadDialoguePreferences()
     }
 
     func loadDialoguePreferences(from url: URL? = nil) {
-        if PetRuntime.defaults.bool(forKey: "pet.dialogue.builtin") { dialogue.restore() }
-        else { _ = dialogue.load(url ?? dialogueURL) }
+        dialogue.restore()
+        if PetRuntime.defaults.bool(forKey: dialoguePreferenceKey) { return }
+        _ = dialogue.load(url ?? dialogueURL)
     }
 
     private func dialogueNotice(_ message: String, error: Bool = false) {
@@ -36,13 +56,13 @@ extension Companion3D {
 
     @objc func reloadDialogue() {
         let loaded = dialogue.load(dialogueURL)
-        PetRuntime.defaults.set(false, forKey: "pet.dialogue.builtin")
+        PetRuntime.defaults.set(false, forKey: dialoguePreferenceKey)
         dialogueNotice(loaded ? "已載入自訂台詞" : "台詞檔缺少或格式有誤，已改用內建台詞", error: !loaded)
     }
 
     @objc func restoreDialogue() {
         dialogue.restore()
-        PetRuntime.defaults.set(true, forKey: "pet.dialogue.builtin")
+        PetRuntime.defaults.set(true, forKey: dialoguePreferenceKey)
         dialogueNotice("已恢復內建台詞，自訂檔仍保留")
     }
 }

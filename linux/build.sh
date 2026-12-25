@@ -1,5 +1,5 @@
 #!/bin/sh
-# Build 德蕾琪娜 3D 0.9.5 for Linux.
+# Build 德蕾琪娜 3D 0.9.6 for Linux.
 # Debian/Ubuntu: sudo apt install g++ pkg-config libgtk-3-dev libx11-dev zlib1g-dev libcurl4-openssl-dev libsecret-1-dev
 set -e
 cd "$(dirname "$0")"

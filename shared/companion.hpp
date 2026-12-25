@@ -4,6 +4,7 @@
 #include "geom.hpp"
 #include "motion.hpp"
 #include "pack.hpp"
+#include "pack_catalog.hpp"
 #include "physics.hpp"
 #include "polish.hpp"
 #include "product.hpp"
@@ -41,6 +42,7 @@ struct Host {
     virtual void announcePass(bool passing) = 0;
     virtual void syncChrome() = 0;
     virtual std::string configDir() = 0;
+    virtual std::string packsDir() { return configDir() + "/packs"; }
     virtual bool secretRead(const std::string& account, std::string& value) = 0;
     virtual bool secretWrite(const std::string& account, const std::string& value) = 0;
     virtual bool secretDelete(const std::string& account, std::string& error) = 0;
@@ -112,6 +114,7 @@ struct Companion {
     SocialState social;
     HeadStroke strokes;
     PetTouch grabbedZone = PetTouch::Coat;
+    std::string grabbedDialogue = "coat";
     std::optional<std::pair<std::string, double>> anticipation;
     Rules::Dialogue dialogue;
     Rules::TapRepeat tapRepeat;
@@ -162,6 +165,7 @@ struct Companion {
     std::string packError;
     bool packFallbackNotice = false;
     std::string builtinPackDir, builtinExtrasDir;
+    std::string currentPackId = "dereqina";
     double lastCursorSpeed = 0;
     double pettingDwell = 0;
     double grabPanelW = 144, grabPanelH = 156;
@@ -187,6 +191,14 @@ struct Companion {
     bool loadPack(const std::string& pack, const std::string& extras);
     bool tryExternalPack(const std::string& pack, const std::string& extras);
     bool restoreBuiltinPack();
+    std::string packsRoot() const;
+    std::vector<PackListing> listCharacterPacks() const;
+    bool switchCharacterPack(const std::string& id);
+    bool applySavedCharacterPack();
+    void applyPackDialogue();
+    std::string activePackId() const;
+    std::string dialogueFilePath() const;
+    std::string dialoguePreferenceKey() const;
     void loadPrefs(const std::string& file);
     bool prepareDialogueFile();
     void loadDialoguePreferences();
@@ -241,9 +253,9 @@ struct Companion {
     }
     double panelH() const {
 #ifdef _WIN32
-        return panelHeight(int(std::lround(panelW())));
+        return panelHeight(int(std::lround(panelW())), pack.manifest.frameWidth, pack.manifest.frameHeight);
 #else
-        return panelHeight(widthPt);
+        return panelHeight(widthPt, pack.manifest.frameWidth, pack.manifest.frameHeight);
 #endif
     }
     double floorOrigin(const Rect& area) const;

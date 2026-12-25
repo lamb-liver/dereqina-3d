@@ -94,6 +94,7 @@ struct WinHost : Host {
     void announcePass(bool passing) override;
     void syncChrome() override;
     std::string configDir() override;
+    std::string packsDir() override { return configDir() + "\\packs"; }
     bool secretRead(const std::string& account, std::string& value) override;
     bool secretWrite(const std::string& account, const std::string& value) override;
     bool secretDelete(const std::string& account, std::string& error) override;
@@ -132,6 +133,7 @@ struct WinApp {
     HANDLE mutex = nullptr;
     bool passHotkeyLive = false, hideHotkeyLive = false;
     std::string hotkeyError;
+    std::vector<std::string> menuPackIds;
 };
 
 extern WinApp* gApp;

@@ -16,6 +16,7 @@ extension Companion3D {
         defaults.removeObject(forKey: "previousPackPath")
         // An explicit restore must outlast old copies in Application Support.
         defaults.set(true, forKey: "preferBuiltInPack")
+        defaults.set("dereqina", forKey: "pet.activePackId")
     }
 
     func initialPack(defaults: UserDefaults = PetRuntime.defaults, fallback: [URL]) -> PetPack? {
@@ -172,5 +173,50 @@ extension Companion3D {
             return
         }
         checkPack(url, restoring: true)
+    }
+
+    func applySavedCharacterPack() {
+        CharacterPackCatalog.ensurePacksRoot()
+        let id = PetRuntime.defaults.string(forKey: "pet.activePackId") ?? "dereqina"
+        if id.isEmpty || id == "dereqina" { return }
+        switchCharacterPack(id, persist: false)
+    }
+
+    @objc func selectCharacterPack(_ sender: NSMenuItem) {
+        guard let id = sender.representedObject as? String else { return }
+        switchCharacterPack(id, persist: true)
+    }
+
+    @objc func openCharacterPackFolder() {
+        CharacterPackCatalog.ensurePacksRoot()
+        NSWorkspace.shared.open(CharacterPackCatalog.packsRoot)
+    }
+
+    func switchCharacterPack(_ id: String, persist: Bool) {
+        if id.isEmpty || id == "dereqina" {
+            restoreBuiltInPack()
+            if persist { PetRuntime.defaults.set("dereqina", forKey: "pet.activePackId") }
+            return
+        }
+        guard let listing = CharacterPackCatalog.scan().first(where: { $0.id == id }),
+              let loaded = try? PetPack(rootURL: listing.url) else {
+            showHint("角色包無法使用，已回到德蕾琪娜。", glyph: .warning, seconds: 4)
+            if let builtin = startupBuiltInPack() {
+                if panel != nil { installPack(builtin, persist: persist) }
+                else { pack = builtin; PetSizes.adopt(builtin.manifest); applyPackDialogue() }
+            }
+            PetRuntime.defaults.set("dereqina", forKey: "pet.activePackId")
+            return
+        }
+        if panel != nil { installPack(loaded, persist: persist) }
+        else {
+            pack = loaded
+            PetSizes.adopt(loaded.manifest)
+            applyPackDialogue()
+        }
+        if persist {
+            PetRuntime.defaults.set(id, forKey: "pet.activePackId")
+            rememberPack(listing.url)
+        }
     }
 }

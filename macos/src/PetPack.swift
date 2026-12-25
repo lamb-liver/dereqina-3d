@@ -39,7 +39,26 @@ struct HitZones: Codable {
 struct CharacterManifest: Codable {
     var id: String = "dereqina"
     var label: String = "德蕾琪娜"
+    var name: String?
+    var version: String?
     var hitZones: HitZones?
+}
+
+struct CharacterZone {
+    var name: String
+    var standMinY = 0.0, standMaxY = 1.0
+    var seatMinY = 0.0, seatMaxY = 1.0
+    var minX = 0.0, maxX = 1.0
+    var action = "click"
+    var dialogue = ""
+}
+
+func matchCharacterZone(x: CGFloat, y: CGFloat, seated: Bool, zones: [CharacterZone]) -> CharacterZone? {
+    zones.first { zone in
+        let y0 = seated ? zone.seatMinY : zone.standMinY
+        let y1 = seated ? zone.seatMaxY : zone.standMaxY
+        return y + 1e-12 >= y0 && y - 1e-12 <= y1 && x + 1e-12 >= zone.minX && x - 1e-12 <= zone.maxX
+    }
 }
 
 struct PackManifest: Codable {
@@ -265,7 +284,11 @@ final class PetPack {
     let rootURL: URL
     let manifest: PackManifest
     let characterId: String
+    let characterName: String
+    let characterVersion: String
     let hitZones: HitZones
+    let characterZones: [CharacterZone]
+    let packDialogue: String
     // An uninterrupted round trip needs idle plus three clips per direction.
     // Custom packs and unrelated animation combinations keep the six-clip limit.
     static let gaitSet: Set<String> = ["idle","start","walk","stop","rightstart","rightwalk","rightstop"]
@@ -316,21 +339,92 @@ final class PetPack {
               m.schema == "dereqina-3d-pack-v1", (1...120).contains(m.fps),
               (1...2048).contains(m.frameWidth), (1...2048).contains(m.frameHeight),
               (1...m.frameWidth).contains(m.maskWidth), (1...m.frameHeight).contains(m.maskHeight),
-              m.frameWidth * 13 == m.frameHeight * 12,
               (0...1).contains(m.footYFrac), (0...0.88).contains(m.seatYFrac),
               (0...1).contains(m.sitXFrac), m.alphaThreshold < 255
             else { throw PackIssue("manifest.json 格式、版本、尺寸、錨點或播放速率有誤") }
         guard m.clips.count <= 64 else { throw PackIssue("基礎清單超過 64 段動作") }
         manifest = m
         let characterURL = rootURL.appendingPathComponent("character.json")
+        var parsedZones: [CharacterZone] = []
+        var parsedName = "德蕾琪娜"
+        var parsedVersion = ""
         if let data = try? Data(contentsOf: characterURL),
-           let decoded = try? JSONDecoder().decode(CharacterManifest.self, from: data) {
-            characterId = decoded.id.isEmpty ? "dereqina" : decoded.id
-            hitZones = decoded.hitZones ?? HitZones()
+           let object = try? JSONSerialization.jsonObject(with: data) as? [String: Any] {
+            let decodedId = object["id"] as? String ?? ""
+            characterId = decodedId.isEmpty ? "dereqina" : decodedId
+            var zones = HitZones()
+            if let raw = object["hitZones"] as? [String: Any] {
+                func take(_ key: String, _ fallback: Double) -> Double {
+                    let value = (raw[key] as? NSNumber)?.doubleValue ?? fallback
+                    return (value > 0.05 && value < 0.95) ? value : fallback
+                }
+                zones.standHeadY = take("standHeadY", zones.standHeadY)
+                zones.seatHeadY = take("seatHeadY", zones.seatHeadY)
+                zones.standShoeY = take("standShoeY", zones.standShoeY)
+                zones.seatShoeY = take("seatShoeY", zones.seatShoeY)
+                zones.shoulderY = take("shoulderY", zones.shoulderY)
+                zones.shoulderX = take("shoulderX", zones.shoulderX)
+                if raw["standBeretY"] != nil && raw["seatBeretY"] != nil {
+                    zones.standBeretY = take("standBeretY", 0)
+                    zones.seatBeretY = take("seatBeretY", 0)
+                    if !zones.hasBeret {
+                        zones.standBeretY = nil
+                        zones.seatBeretY = nil
+                    }
+                }
+            }
+            if let name = (object["name"] as? String).flatMap({ $0.isEmpty ? nil : $0 })
+                ?? (object["label"] as? String).flatMap({ $0.isEmpty ? nil : $0 }) {
+                parsedName = name
+            } else if characterId != "dereqina" {
+                parsedName = characterId
+            }
+            parsedVersion = object["version"] as? String ?? ""
+                if let rawZones = object["zones"] as? [[String: Any]] {
+                    for item in rawZones {
+                        guard let name = item["name"] as? String, !name.isEmpty else { continue }
+                        func bound(_ key: String, _ fallback: Double) -> Double {
+                            let value = (item[key] as? NSNumber)?.doubleValue ?? fallback
+                            return (0...1).contains(value) ? value : fallback
+                        }
+                        var zone = CharacterZone(name: name)
+                        zone.standMinY = bound("standMinY", (item["standY"] as? NSNumber)?.doubleValue ?? 0)
+                        zone.standMaxY = bound("standMaxY", 1)
+                        zone.seatMinY = bound("seatMinY", (item["seatY"] as? NSNumber)?.doubleValue ?? 0)
+                        zone.seatMaxY = bound("seatMaxY", 1)
+                        zone.minX = bound("minX", 0)
+                        zone.maxX = bound("maxX", 1)
+                        zone.action = item["action"] as? String ?? "click"
+                        zone.dialogue = item["dialogue"] as? String ?? name
+                        if zone.standMinY > zone.standMaxY { swap(&zone.standMinY, &zone.standMaxY) }
+                        if zone.seatMinY > zone.seatMaxY { swap(&zone.seatMinY, &zone.seatMaxY) }
+                        parsedZones.append(zone)
+                    }
+                    if let head = parsedZones.first(where: { $0.name == "head" }) {
+                        zones.standHeadY = head.standMinY
+                        zones.seatHeadY = head.seatMinY
+                    }
+                    if let beret = parsedZones.first(where: { $0.name == "beret" }) {
+                        zones.standBeretY = beret.standMinY
+                        zones.seatBeretY = beret.seatMinY
+                    }
+                    if let shoe = parsedZones.first(where: { $0.name == "leftShoe" }) {
+                        zones.standShoeY = shoe.standMaxY
+                        zones.seatShoeY = shoe.seatMaxY
+                    }
+                    if let shoulder = parsedZones.first(where: { $0.name == "shoulder" }) {
+                        zones.shoulderY = shoulder.standMinY
+                    }
+                }
+            hitZones = zones
         } else {
             characterId = "dereqina"
             hitZones = HitZones()
         }
+        characterName = parsedName
+        characterVersion = parsedVersion
+        characterZones = parsedZones
+        packDialogue = Self.loadPackDialogue(rootURL.appendingPathComponent("dialogue.json"))
         var ids = Set<String>()
         for s in m.clips {
             guard !s.id.isEmpty, ids.insert(s.id).inserted else { throw PackIssue("片段名稱重複或空白") }
@@ -383,6 +477,19 @@ final class PetPack {
                     if let fixed = try? builtin.validate(old.spec, manifest: m), fixed.cropped.isEmpty {
                         checked["stretch"] = fixed
                     }
+                }
+            }
+        }
+        if !hasPoses {
+            let extraRoot = rootURL.appendingPathComponent("Extras")
+            var isDir: ObjCBool = false
+            if FileManager.default.fileExists(atPath: extraRoot.path, isDirectory: &isDir), isDir.boolValue,
+               let extraData = try? Data(contentsOf: extraRoot.appendingPathComponent("manifest.json")),
+               let extra = try? JSONDecoder().decode(PackManifest.self, from: extraData), extra.clips.count <= 64 {
+                let extraReader = PackReader(root: extraRoot.resolvingSymlinksInPath().standardizedFileURL)
+                if let poses = try? extraReader.validateAll(extra.clips.filter { checked[$0.id] == nil }, manifest: m) {
+                    checked.merge(poses) { current, _ in current }
+                    hasPoses = checked["wriggle"] != nil || checked["nuzzle"] != nil
                 }
             }
         }
@@ -455,6 +562,34 @@ final class PetPack {
             evictIfNeededLocked()
         }
         return decoded
+    }
+
+    static func loadPackDialogue(_ url: URL) -> String {
+        guard let data = try? Data(contentsOf: url), data.count <= 65536,
+              let object = try? JSONSerialization.jsonObject(with: data) else { return "" }
+        var rows: [String] = []
+        func append(_ event: String, _ period: String, _ text: String) {
+            guard !event.isEmpty, !text.isEmpty, text.utf8.count <= 96,
+                  ["*", "morning", "day", "evening", "night"].contains(period),
+                  !text.unicodeScalars.contains(where: { $0.value < 32 || $0.value == 127 }) else { return }
+            rows.append("\(event)|\(period)|\(text)")
+        }
+        func take(_ node: Any, event: String = "general") {
+            if let lines = node as? [Any] {
+                for item in lines {
+                    if let text = item as? String { append(event, "*", text) }
+                    else if let row = item as? [String: Any] {
+                        append(row["event"] as? String ?? event, row["period"] as? String ?? "*", row["text"] as? String ?? "")
+                    }
+                }
+            }
+        }
+        if let array = object as? [Any] { take(array) }
+        else if let dict = object as? [String: Any] {
+            if let lines = dict["lines"] { take(lines) }
+            for (key, value) in dict where key != "lines" { take(value, event: key) }
+        }
+        return rows.joined(separator: "\n")
     }
 
     func prefetch(_ id: String) {

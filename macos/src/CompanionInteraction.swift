@@ -101,6 +101,26 @@ enum PetTouch: String {
         if !seated && y>zones.shoulderY && abs(x-0.5)>zones.shoulderX { return .shoulder }
         return .coat
     }
+    static func fromName(_ name: String) -> Self {
+        switch name {
+        case "head": return .head
+        case "beret": return .beret
+        case "shoulder": return .shoulder
+        case "leftShoe": return .leftShoe
+        case "rightShoe": return .rightShoe
+        default: return .coat
+        }
+    }
+    static func zone(x:CGFloat,y:CGFloat,seated:Bool, pack: PetPack) -> (PetTouch, String) {
+        if !pack.characterZones.isEmpty {
+            if let hit = matchCharacterZone(x: x, y: y, seated: seated, zones: pack.characterZones) {
+                return (fromName(hit.name), hit.dialogue.isEmpty ? hit.name : hit.dialogue)
+            }
+            return (.coat, "coat")
+        }
+        let touch = zone(x: x, y: y, seated: seated, zones: pack.hitZones)
+        return (touch, touch.name)
+    }
     var reply:String {
         switch self {
         case .head: return "nuzzle"

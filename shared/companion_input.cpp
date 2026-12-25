@@ -31,8 +31,9 @@ void Companion::confirmTap() {
     double now = host->uptime();
     if (interactive() && seatedTap == seat.has_value() && !held && !passThrough() && !menuOpen && !dragged) {
         if (canClick()) {
-            bool tease = tapRepeat.note(Rules::zoneName(grabbedZone), now);
-            speak(tease ? "repeat" : Rules::zoneName(grabbedZone));
+            std::string key = grabbedDialogue.empty() ? Rules::zoneName(grabbedZone) : grabbedDialogue;
+            bool tease = tapRepeat.note(key, now);
+            speak(tease ? "repeat" : key);
         }
         if (!seat) trigger(canClick() && pack.hasPoses ? touchReply(grabbedZone) : "greeting");
     }
@@ -114,7 +115,11 @@ void Companion::grab(Pt p) {
         cancelPendingTurn();
         visit.reset();
     }
-    grabbedZone = touchZone((p.x - position.x) / panelW(), (p.y - position.y) / panelH(), seat.has_value(), pack.hitZones);
+    {
+        double nx = (p.x - position.x) / panelW(), ny = (p.y - position.y) / panelH();
+        grabbedZone = touchPack(nx, ny, seat.has_value(), pack);
+        grabbedDialogue = touchDialogueKey(nx, ny, seat.has_value(), pack);
+    }
     curiosity.reset(5);
     motion = FollowThrough();
     social.rest();

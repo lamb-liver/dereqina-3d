@@ -37,7 +37,8 @@ extension Companion3D {
         if canRespond {
             let now = PetRuntime.uptime()
             social.contact(now)
-            speak(tapRepeat.note(zone.name, now: now) ? "repeat" : zone.name)
+            let key = pack.characterZones.isEmpty || pendingDialogue.isEmpty ? zone.name : pendingDialogue
+            speak(tapRepeat.note(key, now: now) ? "repeat" : key)
         }
         if seat != nil {
             if state == .perched && canRespond && pack.hasPoses { seatedReply(zone) }
@@ -50,7 +51,9 @@ extension Companion3D {
         guard status.interactive, !passThrough else { return }
         cancelPendingTurn()
         let f=panel.frame
-        let grabbedZone = PetTouch.zone(x:(point.x-f.minX)/f.width,y:(point.y-f.minY)/f.height,seated:seat != nil, zones: pack.hitZones)
+        let hit = PetTouch.zone(x:(point.x-f.minX)/f.width,y:(point.y-f.minY)/f.height,seated:seat != nil, pack: pack)
+        let grabbedZone = hit.0
+        grabbedDialogue = hit.1
         let now = PetRuntime.uptime()
         let zone: PetTouch = canRespond && pack.hasPoses ? grabbedZone : .coat
         let matching = pendingTap == zone && (clicks == nil || clicks == 2)

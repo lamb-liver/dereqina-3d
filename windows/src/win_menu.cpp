@@ -1,4 +1,5 @@
 #include "win_app.hpp"
+#include <filesystem>
 
 void showMenu(HWND hwnd) {
     HMENU m = CreatePopupMenu();
@@ -67,6 +68,19 @@ void showMenu(HWND hwnd) {
     AppendMenuW(lines, MF_STRING, 74, L"重新載入台詞");
     AppendMenuW(lines, MF_STRING, 75, L"恢復內建台詞（保留自訂檔）");
     AppendMenuW(m, MF_POPUP, reinterpret_cast<UINT_PTR>(lines), L"對話台詞");
+    HMENU packs = CreatePopupMenu();
+    auto currentId = gApp->pet.currentPackId.empty() ? std::string("dereqina") : gApp->pet.currentPackId;
+    AppendMenuW(packs, MF_STRING | (currentId == "dereqina" ? MF_CHECKED : 0), 100, L"德蕾琪娜");
+    gApp->menuPackIds = {"dereqina"};
+    int packCmd = 101;
+    for (auto& pack : gApp->pet.listCharacterPacks()) {
+        if (packCmd > 180) break;
+        gApp->menuPackIds.push_back(pack.id);
+        AppendMenuW(packs, MF_STRING | (currentId == pack.id ? MF_CHECKED : 0), packCmd++, W(pack.name).c_str());
+    }
+    AppendMenuW(packs, MF_SEPARATOR, 0, nullptr);
+    AppendMenuW(packs, MF_STRING, 181, L"打開角色包資料夾");
+    AppendMenuW(m, MF_POPUP, reinterpret_cast<UINT_PTR>(packs), L"角色包");
     AppendMenuW(m, MF_STRING, 70, L"設定…");
     AppendMenuW(m, MF_STRING, 43, L"設定穿透快捷鍵…");
     AppendMenuW(m, MF_STRING, 44, L"設定收起快捷鍵…");
@@ -147,7 +161,7 @@ void showMenu(HWND hwnd) {
     case 60: pet.stayHereOnSill(); break;
     case 61: pet.trigger("rise"); break;
     case 73: {
-        auto path = W(pet.host->configDir()) + L"\\dialogue.txt";
+        auto path = W(pet.dialogueFilePath());
         if (!pet.prepareDialogueFile() ||
             reinterpret_cast<INT_PTR>(ShellExecuteW(hwnd, L"open", path.c_str(), nullptr, nullptr, SW_SHOWNORMAL)) <= 32)
             MessageBoxW(hwnd, L"無法開啟台詞檔，請檢查檔案與權限", L"對話台詞", MB_OK | MB_ICONWARNING);
@@ -155,6 +169,13 @@ void showMenu(HWND hwnd) {
     }
     case 74: pet.selectDialogue(false); break;
     case 75: pet.selectDialogue(true); break;
+    case 100: pet.switchCharacterPack("dereqina"); break;
+    case 181: {
+        auto dir = pet.packsRoot();
+        std::filesystem::create_directories(std::filesystem::u8path(dir));
+        ShellExecuteW(hwnd, L"open", W(dir).c_str(), nullptr, nullptr, SW_SHOWNORMAL);
+        break;
+    }
     case 70: showSettings(hwnd); break;
     case 71: pet.seenIntro = false; pet.introAt = 0; pet.maybeShowIntro(pet.host->uptime()); break;
     case 72:
@@ -162,6 +183,13 @@ void showMenu(HWND hwnd) {
             pet.resetToDefaults();
         break;
     case 99: PostQuitMessage(0); break;
+    default:
+        if (cmd >= 101 && cmd <= 180) {
+            int index = cmd - 100;
+            if (index >= 0 && index < int(gApp->menuPackIds.size()))
+                pet.switchCharacterPack(gApp->menuPackIds[size_t(index)]);
+        }
+        break;
     }
 }
 

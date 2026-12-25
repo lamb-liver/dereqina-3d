@@ -1,0 +1,148 @@
+import CryptoKit
+import zlib
+
+func characterPackChecks() throws {
+    let packRoot = URL(fileURLWithPath: CommandLine.arguments[1])
+    let manifest = try Data(contentsOf: packRoot.appendingPathComponent("manifest.json"))
+    let hash = SHA256.hash(data: manifest).map { String(format: "%02x", $0) }.joined()
+    check(hash == "1a90fe627dd028e0fa062be83a3400f8ae04bcd5c8799b110595fa13c58dd16b", "builtin manifest hash unchanged")
+
+    let builtin = try PetPack(rootURL: packRoot)
+    check(builtin.manifest.frameWidth == 288 && builtin.manifest.frameHeight == 312, "builtin size")
+    check(builtin.characterId == "dereqina" && builtin.hitZones.hasBeret, "builtin character")
+    check(builtin.specCount == 29 && builtin.hasClip("tilt") && builtin.hasClip("seattilt") && builtin.hasClip("twirl"),
+          "builtin pack keeps 19 extras and 29 clips")
+    check(builtin.clip("tilt").images.count == 36 && builtin.clip("seattilt").images.count == 36 &&
+          builtin.clip("twirl").images.count == 48, "builtin idle extras frames")
+    check(PetTouch.zone(x: 0.5, y: 0.90, seated: false, pack: builtin).0 == .beret, "builtin beret hit")
+    PetSizes.adopt(builtin.manifest)
+    check(PetSizes.size(144).height == 156, "builtin panel stays 12:13")
+
+    func crc32(_ data: Data) -> UInt32 {
+        var crc: UInt32 = 0xffffffff
+        for byte in data {
+            crc ^= UInt32(byte)
+            for _ in 0..<8 { crc = (crc >> 1) ^ (0xedb88320 & (~(crc & 1) &+ 1)) }
+        }
+        return crc ^ 0xffffffff
+    }
+    func adler32(_ data: Data) -> UInt32 {
+        var a: UInt32 = 1, b: UInt32 = 0
+        for byte in data { a = (a + UInt32(byte)) % 65521; b = (b + a) % 65521 }
+        return (b << 16) | a
+    }
+    func rawDeflate(_ data: Data) -> Data {
+        var out = Data()
+        var offset = 0
+        repeat {
+            let chunk = min(65535, data.count - offset)
+            let last = offset + chunk >= data.count
+            out.append(last ? 1 : 0)
+            out.append(UInt8(chunk & 255)); out.append(UInt8(chunk >> 8))
+            let n = UInt16(chunk)
+            out.append(UInt8((~n) & 255)); out.append(UInt8((~n) >> 8))
+            if chunk > 0 { out.append(data.subdata(in: offset..<(offset + chunk))) }
+            offset += chunk
+        } while offset < data.count
+        return out
+    }
+    func writePNG(_ url: URL, w: Int, h: Int) throws {
+        var raw = Data()
+        for y in 0..<h {
+            raw.append(0)
+            for x in 0..<w {
+                let body = x > w / 4 && x < 3 * w / 4 && y > h / 8 && y < 7 * h / 8
+                raw.append(contentsOf: body ? [200, 80, 90, 255] : [0, 0, 0, 0])
+            }
+        }
+        var zlib = Data([0x78, 0x01])
+        zlib.append(rawDeflate(raw))
+        let sum = adler32(raw)
+        zlib.append(contentsOf: [UInt8(sum >> 24), UInt8((sum >> 16) & 255), UInt8((sum >> 8) & 255), UInt8(sum & 255)])
+        func chunk(_ type: String, _ data: Data) -> Data {
+            var out = Data()
+            var n = UInt32(data.count).bigEndian
+            withUnsafeBytes(of: &n) { out.append(contentsOf: $0) }
+            var body = Data(type.utf8)
+            body.append(data)
+            out.append(body)
+            var crc = crc32(body).bigEndian
+            withUnsafeBytes(of: &crc) { out.append(contentsOf: $0) }
+            return out
+        }
+        var ihdr = Data(count: 13)
+        ihdr[0] = UInt8(w >> 24); ihdr[1] = UInt8((w >> 16) & 255); ihdr[2] = UInt8((w >> 8) & 255); ihdr[3] = UInt8(w & 255)
+        ihdr[4] = UInt8(h >> 24); ihdr[5] = UInt8((h >> 16) & 255); ihdr[6] = UInt8((h >> 8) & 255); ihdr[7] = UInt8(h & 255)
+        ihdr[8] = 8; ihdr[9] = 6
+        var png = Data([137, 80, 78, 71, 13, 10, 26, 10])
+        png.append(chunk("IHDR", ihdr)); png.append(chunk("IDAT", zlib)); png.append(chunk("IEND", Data()))
+        try FileManager.default.createDirectory(at: url.deletingLastPathComponent(), withIntermediateDirectories: true)
+        try png.write(to: url)
+    }
+    func writePack(_ dir: URL, w: Int, h: Int, character: String?, dialogue: String?) throws {
+        let clips: [(String, Bool, Bool)] = [
+            ("idle", true, false), ("walk", true, false), ("start", false, false), ("stop", false, false),
+            ("sit", false, true), ("perch", true, true), ("rise", false, true), ("greeting", false, false),
+            ("tuck", false, false), ("drowsy", true, false), ("look", false, false), ("stretch", false, false)
+        ]
+        let mw = max(1, w / 2), mh = max(1, h / 2)
+        var clipJSON: [String] = []
+        for (id, loop, seated) in clips {
+            try writePNG(dir.appendingPathComponent("frames/\(id)/000.png"), w: w, h: h)
+            var mask = Data(count: mw * mh)
+            for y in (mh / 8)..<(7 * mh / 8) {
+                for x in (mw / 4)..<(3 * mw / 4) { mask[y * mw + x] = 255 }
+            }
+            try FileManager.default.createDirectory(at: dir.appendingPathComponent("masks"), withIntermediateDirectories: true)
+            try rawDeflate(mask).write(to: dir.appendingPathComponent("masks/\(id).deflate"))
+            clipJSON.append("{\"id\":\"\(id)\",\"file\":\"\(id).vmd\",\"frames\":1,\"fps\":15,\"loop\":\(loop),\"seated\":\(seated),\"angle\":0,\"width\":\(w),\"height\":\(h),\"maskWidth\":\(mw),\"maskHeight\":\(mh),\"maskFile\":\"masks/\(id).deflate\",\"frameFiles\":[\"frames/\(id)/000.png\"]}")
+        }
+        let manifest = """
+        {"schema":"dereqina-3d-pack-v1","label":"測試包","physicsMode":"both","fps":15,"canonicalPt":144,"sizesPt":[108,144,216],"frameWidth":\(w),"frameHeight":\(h),"maskWidth":\(mw),"maskHeight":\(mh),"alphaThreshold":24,"footYFrac":0.03,"seatYFrac":0.32,"sitXFrac":0.48,"clips":[\(clipJSON.joined(separator: ","))]}
+        """
+        try FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)
+        try manifest.write(to: dir.appendingPathComponent("manifest.json"), atomically: true, encoding: .utf8)
+        if let character { try character.write(to: dir.appendingPathComponent("character.json"), atomically: true, encoding: .utf8) }
+        if let dialogue { try dialogue.write(to: dir.appendingPathComponent("dialogue.json"), atomically: true, encoding: .utf8) }
+    }
+
+    let root = URL(fileURLWithPath: NSTemporaryDirectory()).appendingPathComponent("dereqina-packfw-\(UUID().uuidString)")
+    defer { try? FileManager.default.removeItem(at: root) }
+    let square = root.appendingPathComponent("square")
+    try writePack(square, w: 24, h: 32, character: """
+    {"id":"squarecat","name":"方塊貓","version":"1","zones":[
+      {"name":"hat","standMinY":0.82,"standMaxY":1,"seatMinY":0.70,"seatMaxY":1,"action":"headPat","dialogue":"hat"},
+      {"name":"head","standMinY":0.60,"standMaxY":0.82,"seatMinY":0.50,"seatMaxY":0.70,"action":"headPat","dialogue":"head"}
+    ]}
+    """, dialogue: "{\"hat\":[\"帽子專用句\"],\"general\":[\"方塊貓在這裡\"]}")
+    let loaded = try PetPack(rootURL: square)
+    check(loaded.manifest.frameWidth == 24 && loaded.manifest.frameHeight == 32, "non 12:13 pack loads")
+    check(loaded.characterId == "squarecat" && loaded.characterName == "方塊貓", "character metadata")
+    check(loaded.characterZones.count == 2, "data driven zones")
+    check(PetTouch.zone(x: 0.5, y: 0.90, seated: false, pack: loaded).1 == "hat", "custom hat dialogue key")
+    check(loaded.packDialogue.contains("帽子專用句"), "pack dialogue loaded")
+    check(loaded.specCount == 12 && !loaded.hasClip("tilt") && !loaded.hasClip("twirl"),
+          "custom pack stays independent of builtin extras")
+    PetSizes.adopt(loaded.manifest)
+    check(PetSizes.size(144).height == 192, "dynamic panel height")
+    PetSizes.adopt(builtin.manifest)
+
+    let legacy = root.appendingPathComponent("legacy")
+    try FileManager.default.copyItem(at: packRoot, to: legacy)
+    try """
+    {"id":"dereqina","hitZones":{"standHeadY":0.765,"seatHeadY":0.57,"standBeretY":0.80,"seatBeretY":0.63,"standShoeY":0.28,"seatShoeY":0.30,"shoulderY":0.42,"shoulderX":0.089}}
+    """.write(to: legacy.appendingPathComponent("character.json"), atomically: true, encoding: .utf8)
+    let old = try PetPack(rootURL: legacy)
+    check(old.hitZones.hasBeret && old.characterZones.isEmpty, "legacy zones stay compatible")
+    check(old.specCount == 29 && old.hasClip("tilt") && old.hasClip("seattilt") && old.hasClip("twirl"),
+          "legacy character.json still loads 29 clips")
+    check(PetTouch.zone(x: 0.5, y: 0.90, seated: false, pack: old).0 == .beret, "legacy beret hit")
+
+    let bad = root.appendingPathComponent("baddialogue")
+    try writePack(bad, w: 24, h: 24, character: "{\"id\":\"baddialogue\",\"name\":\"壞台詞\"}", dialogue: "{not json")
+    let badLines = try PetPack(rootURL: bad)
+    check(badLines.packDialogue.isEmpty, "broken dialogue falls back")
+
+    print("PASS character pack framework")
+}
+try characterPackChecks()

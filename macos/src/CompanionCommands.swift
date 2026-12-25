@@ -438,7 +438,8 @@ extension Companion3D {
 
     func floorOrigin(in area:CGRect) -> CGFloat {
         // All sizes share the visible sole line of the 144 pt pose.
-        let inset = 4 + (156-panelSize.height)*CGFloat(pack.manifest.footYFrac)
+        let canonicalH = PetSizes.size(max(1, pack.manifest.canonicalPt)).height
+        let inset = 4 + (canonicalH-panelSize.height)*CGFloat(pack.manifest.footYFrac)
         return area.minY + max(0,inset.rounded())
     }
 

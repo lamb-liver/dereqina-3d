@@ -178,7 +178,8 @@ struct TapRepeat {
 struct Dialogue {
     private let builtIn: [[String]]
     private var custom: [[String]]?
-    private var rows: [[String]] { custom ?? builtIn }
+    private var packDefault: [[String]]?
+    private var rows: [[String]] { custom ?? packDefault ?? builtIn }
     var usingCustom: Bool { custom != nil }
     var template: String {
         "# UTF-8　事件|時段|台詞　每行一句，行首加 # 可停用。\n" +
@@ -187,6 +188,13 @@ struct Dialogue {
     }
 
     mutating func restore() { custom = nil }
+
+    mutating func usePackDefault(_ text: String) {
+        let parsed = text.split(whereSeparator: { $0.isNewline }).map {
+            $0.split(separator: "|").map(String.init)
+        }.filter { $0.count == 3 }
+        packDefault = parsed.isEmpty ? nil : parsed
+    }
 
     mutating func load(_ url: URL) -> Bool {
         restore()

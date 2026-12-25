@@ -58,6 +58,18 @@ extension Companion3D: NSMenuDelegate {
         func note(_ parent: NSMenu, _ text: String) {
             add(parent, text, "", nil).isEnabled = false
         }
+        func packMenu() {
+            let sub = group(m, "角色包", "person.2")
+            let current = PetRuntime.defaults.string(forKey: "pet.activePackId") ?? "dereqina"
+            let builtin = add(sub, "德蕾琪娜", "", #selector(selectCharacterPack(_:)), checked: current == "dereqina" || current.isEmpty)
+            builtin.representedObject = "dereqina"
+            for listing in CharacterPackCatalog.scan() {
+                let item = add(sub, listing.name, "", #selector(selectCharacterPack(_:)), checked: current == listing.id)
+                item.representedObject = listing.id
+            }
+            sub.addItem(.separator())
+            add(sub, "打開角色包資料夾", "folder", #selector(openCharacterPackFolder))
+        }
         func dialogueMenu() {
             let sub = group(m, "對話台詞", "text.bubble")
             note(sub, dialogue.usingCustom ? "使用自訂台詞" : "使用內建台詞")
@@ -213,6 +225,7 @@ extension Companion3D: NSMenuDelegate {
             m.addItem(.separator())
             modeChoices()
             dialogueMenu()
+            packMenu()
             if canAdjustWidth { sizeAndPlace(m) }
             passItem()
             visibilityItem()
@@ -243,6 +256,7 @@ extension Companion3D: NSMenuDelegate {
         add(rem, "45 分鐘後提醒喝水", "drop", #selector(remindWater45))
         batteryMenu()
         dialogueMenu()
+        packMenu()
         add(m, "設定…", "slider.horizontal.3", #selector(openSettings)).keyEquivalent = ","
         add(m, "操作說明", "info", #selector(showUsageHelp))
         add(m, "結束德蕾琪娜 3D", "power", #selector(quitApp)).keyEquivalent = "q"

@@ -77,6 +77,14 @@ inline std::string configDir() {
     return dir;
 }
 
+inline std::string packsDir() {
+    const char* xdg = getenv("XDG_DATA_HOME");
+    std::string base = xdg && *xdg ? xdg : std::string(getenv("HOME") ? getenv("HOME") : ".") + "/.local/share";
+    std::string dir = base + "/dereqina-pet/packs";
+    g_mkdir_with_parents(dir.c_str(), 0755);
+    return dir;
+}
+
 inline const SecretSchema kSchema = {
     "local.dereqina3d.hoyolab", SECRET_SCHEMA_NONE,
     {{"account", SECRET_SCHEMA_ATTRIBUTE_STRING}, {nullptr, SECRET_SCHEMA_ATTRIBUTE_STRING}},
@@ -111,6 +119,7 @@ struct LinuxApp {
     int recoverFd = -1;
     bool passHotkeyLive = false, hideHotkeyLive = false;
     std::string hotkeyError;
+    std::vector<std::string> menuPackIds;
 };
 
 struct LinuxHost : Host {
@@ -296,6 +305,7 @@ struct LinuxHost : Host {
     }
     void syncChrome() override;
     std::string configDir() override { return ::configDir(); }
+    std::string packsDir() override { return ::packsDir(); }
     bool secretRead(const std::string& account, std::string& value) override {
         GError* err = nullptr;
         gchar* pw = secret_password_lookup_sync(&kSchema, nullptr, &err, "account", account.c_str(), nullptr);

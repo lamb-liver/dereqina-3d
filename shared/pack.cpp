@@ -225,7 +225,11 @@ void PetPack::adopt(PetPack& other) {
     extrasURL = std::move(other.extrasURL);
     manifest = std::move(other.manifest);
     characterId = std::move(other.characterId);
+    characterName = std::move(other.characterName);
+    characterVersion = std::move(other.characterVersion);
     hitZones = other.hitZones;
+    characterZones = std::move(other.characterZones);
+    packDialogue = std::move(other.packDialogue);
     hasPoses = other.hasPoses;
     error = std::move(other.error);
     croppedFrames = std::move(other.croppedFrames);
@@ -245,7 +249,11 @@ bool PetPack::load(const std::string& packDir, const std::string& extrasDir) {
     failed.clear();
     hasPoses = false;
     characterId = "dereqina";
+    characterName = "德蕾琪娜";
+    characterVersion.clear();
     hitZones = {};
+    characterZones.clear();
+    packDialogue.clear();
     croppedFrames.clear();
     rootURL = packDir;
     extrasURL = extrasDir;
@@ -276,6 +284,11 @@ bool PetPack::load(const std::string& packDir, const std::string& extrasDir) {
                 Json j = parseJson(std::string(characterBytes.begin(), characterBytes.end()));
                 std::string id = j.str("id");
                 if (!id.empty()) characterId = id;
+                std::string name = j.str("name");
+                if (name.empty()) name = j.str("label");
+                if (!name.empty()) characterName = name;
+                else if (characterId != "dereqina") characterName = characterId;
+                characterVersion = j.str("version");
                 if (auto* z = j.get("hitZones"); z && z->type == Json::OBJ) {
                     auto take = [&](const char* key, double fallback) {
                         double v = z->num(key, fallback);
@@ -297,8 +310,91 @@ bool PetPack::load(const std::string& packDir, const std::string& extrasDir) {
                         }
                     }
                 }
+                if (auto* zones = j.get("zones"); zones && zones->type == Json::ARR) {
+                    for (auto& item : zones->a) {
+                        if (item.type != Json::OBJ) continue;
+                        CharacterZone zone;
+                        zone.name = item.str("name");
+                        if (zone.name.empty()) continue;
+                        auto bound = [&](const char* key, double fallback) {
+                            double v = item.num(key, fallback);
+                            return (v >= 0 && v <= 1) ? v : fallback;
+                        };
+                        zone.standMinY = bound("standMinY", item.num("standY", 0));
+                        zone.standMaxY = bound("standMaxY", 1);
+                        zone.seatMinY = bound("seatMinY", item.num("seatY", 0));
+                        zone.seatMaxY = bound("seatMaxY", 1);
+                        zone.minX = bound("minX", 0);
+                        zone.maxX = bound("maxX", 1);
+                        zone.action = item.str("action", "click");
+                        zone.dialogue = item.str("dialogue", zone.name);
+                        if (zone.standMinY > zone.standMaxY) std::swap(zone.standMinY, zone.standMaxY);
+                        if (zone.seatMinY > zone.seatMaxY) std::swap(zone.seatMinY, zone.seatMaxY);
+                        characterZones.push_back(zone);
+                    }
+                    auto applyNamed = [&](const char* name, auto setter) {
+                        for (auto& zone : characterZones) if (zone.name == name) setter(zone);
+                    };
+                    applyNamed("head", [&](const CharacterZone& zone) {
+                        hitZones.standHeadY = zone.standMinY;
+                        hitZones.seatHeadY = zone.seatMinY;
+                    });
+                    applyNamed("beret", [&](const CharacterZone& zone) {
+                        hitZones.standBeretY = zone.standMinY;
+                        hitZones.seatBeretY = zone.seatMinY;
+                    });
+                    applyNamed("leftShoe", [&](const CharacterZone& zone) {
+                        hitZones.standShoeY = zone.standMaxY;
+                        hitZones.seatShoeY = zone.seatMaxY;
+                    });
+                    applyNamed("shoulder", [&](const CharacterZone& zone) {
+                        hitZones.shoulderY = zone.standMinY;
+                    });
+                }
             } catch (...) {
                 // Missing or damaged character data keeps the built-in zones.
+                characterZones.clear();
+            }
+        }
+    }
+    {
+        std::vector<uint8_t> dialogueBytes;
+        if (readFile(joinPath(packDir, "dialogue.json"), dialogueBytes, 65536)) {
+            try {
+                Json j = parseJson(std::string(dialogueBytes.begin(), dialogueBytes.end()));
+                std::string rows;
+                auto append = [&](const std::string& event, const std::string& period, const std::string& text) {
+                    if (event.empty() || text.empty() || text.size() > 96) return;
+                    if (period != "*" && period != "morning" && period != "day" && period != "evening" && period != "night") return;
+                    for (unsigned char c : text) if (c < 32 || c == 127) return;
+                    rows += event + "|" + period + "|" + text + "\n";
+                };
+                auto takeLines = [&](const Json& node) {
+                    if (node.type == Json::ARR) {
+                        for (auto& item : node.a) {
+                            if (item.type == Json::STR) append("general", "*", item.s);
+                            else if (item.type == Json::OBJ)
+                                append(item.str("event", "general"), item.str("period", "*"), item.str("text"));
+                        }
+                    }
+                };
+                if (j.type == Json::ARR) takeLines(j);
+                else if (j.type == Json::OBJ) {
+                    if (auto* lines = j.get("lines")) takeLines(*lines);
+                    for (auto& kv : j.o) {
+                        if (kv.first == "lines") continue;
+                        if (kv.second.type == Json::ARR) {
+                            for (auto& item : kv.second.a) {
+                                if (item.type == Json::STR) append(kv.first, "*", item.s);
+                                else if (item.type == Json::OBJ)
+                                    append(kv.first, item.str("period", "*"), item.str("text", item.s));
+                            }
+                        }
+                    }
+                }
+                packDialogue = rows;
+            } catch (...) {
+                packDialogue.clear();
             }
         }
     }
@@ -306,7 +402,6 @@ bool PetPack::load(const std::string& packDir, const std::string& extrasDir) {
         manifest.frameWidth < 1 || manifest.frameWidth > 2048 || manifest.frameHeight < 1 || manifest.frameHeight > 2048 ||
         manifest.maskWidth < 1 || manifest.maskWidth > manifest.frameWidth ||
         manifest.maskHeight < 1 || manifest.maskHeight > manifest.frameHeight ||
-        manifest.frameWidth * 13 != manifest.frameHeight * 12 ||
         manifest.footYFrac < 0 || manifest.footYFrac > 1 || manifest.seatYFrac < 0 || manifest.seatYFrac > 0.88 ||
         manifest.sitXFrac < 0 || manifest.sitXFrac > 1 || manifest.alphaThreshold >= 255 || manifest.clips.size() > 64) {
         error = "manifest.json 格式、版本、尺寸、錨點或播放速率有誤";
@@ -374,6 +469,39 @@ bool PetPack::load(const std::string& packDir, const std::string& extrasDir) {
         }
         hasPoses = true;
         error.clear();
+    }
+
+    if (!hasPoses) {
+        std::string localExtras = joinPath(packDir, "Extras");
+#ifdef _WIN32
+        DWORD extraAttr = GetFileAttributesA(localExtras.c_str());
+        bool extraDir = extraAttr != INVALID_FILE_ATTRIBUTES && (extraAttr & FILE_ATTRIBUTE_DIRECTORY);
+#else
+        struct stat extraSt{};
+        bool extraDir = stat(localExtras.c_str(), &extraSt) == 0 && S_ISDIR(extraSt.st_mode);
+#endif
+        std::vector<uint8_t> extraBytes;
+        if (extraDir && readFile(joinPath(localExtras, "manifest.json"), extraBytes, 200000)) {
+            PackManifest extra;
+            std::string extraErr;
+            std::string extraText(extraBytes.begin(), extraBytes.end());
+            if (parseManifest(extraText, extra, extraErr) && extra.clips.size() <= 64) {
+                Budget extraBudget;
+                extraBudget.reserve(extraBytes.size(), 0);
+                bool extraOk = true;
+                std::map<std::string, Snapshot> extraSnaps;
+                for (auto& spec : extra.clips) {
+                    if (spec.id.empty() || snapshots.count(spec.id)) continue;
+                    Snapshot snap;
+                    if (!validateClip(localExtras, spec, manifest, extraBudget, snap, extraErr)) { extraOk = false; break; }
+                    extraSnaps[spec.id] = std::move(snap);
+                }
+                if (extraOk) {
+                    for (auto& kv : extraSnaps) snapshots[kv.first] = std::move(kv.second);
+                    if (!extraSnaps.empty()) hasPoses = snapshots.count("wriggle") || snapshots.count("nuzzle");
+                }
+            }
+        }
     }
 
     croppedFrames = snapshots["stretch"].cropped;
