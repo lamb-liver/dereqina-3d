@@ -718,6 +718,26 @@ static void rebuildMenu(LinuxApp* app) {
     }
     gtk_menu_item_set_submenu(GTK_MENU_ITEM(remind), remindMenu);
     gtk_menu_shell_append(GTK_MENU_SHELL(app->menu), remind);
+    GtkWidget* dialogueItem = gtk_menu_item_new_with_label("對話台詞");
+    GtkWidget* lines = gtk_menu_new();
+    addItem(lines, "開啟台詞檔…", G_CALLBACK(+[](GtkWidget*, gpointer d) {
+        auto* app = static_cast<LinuxApp*>(d);
+        if (app->pet.prepareDialogueFile()) {
+            gchar* uri = g_filename_to_uri((configDir() + "/dialogue.txt").c_str(), nullptr, nullptr);
+            bool ok = uri && gtk_show_uri_on_window(nullptr, uri, GDK_CURRENT_TIME, nullptr);
+            g_free(uri);
+            if (ok) return;
+        }
+        app->pet.host->showHint("無法開啟台詞檔，請檢查檔案與權限", "info", 5, false, 1);
+    }), app);
+    addItem(lines, "重新載入台詞", G_CALLBACK(+[](GtkWidget*, gpointer d) {
+        static_cast<LinuxApp*>(d)->pet.selectDialogue(false);
+    }), app);
+    addItem(lines, "恢復內建台詞（保留自訂檔）", G_CALLBACK(+[](GtkWidget*, gpointer d) {
+        static_cast<LinuxApp*>(d)->pet.selectDialogue(true);
+    }), app);
+    gtk_menu_item_set_submenu(GTK_MENU_ITEM(dialogueItem), lines);
+    gtk_menu_shell_append(GTK_MENU_SHELL(app->menu), dialogueItem);
     addItem(app->menu, "設定…", G_CALLBACK(+[](GtkWidget*, gpointer d) { showSettings(static_cast<LinuxApp*>(d)); }), app);
     addItem(app->menu, "操作說明", G_CALLBACK(+[](GtkWidget*, gpointer d) {
         auto* app = static_cast<LinuxApp*>(d);
@@ -1318,6 +1338,7 @@ int main(int argc, char** argv) {
     }
     app.pet.platform = Safety::Platform::Linux;
     app.pet.loadPrefs(configDir() + "/settings.json");
+    app.pet.loadDialoguePreferences();
     if (app.pet.packFallbackNotice) {
         GtkWidget* err = gtk_message_dialog_new(nullptr, GTK_DIALOG_MODAL, GTK_MESSAGE_WARNING, GTK_BUTTONS_NONE,
             "%s", Polish::packFallbackMessage(app.pet.packError).c_str());

@@ -1,0 +1,95 @@
+#pragma once
+#include "rules.hpp"
+#include <filesystem>
+#include <fstream>
+#include <cstdio>
+#include <set>
+#ifdef _WIN32
+#ifndef NOMINMAX
+#define NOMINMAX
+#endif
+#include <windows.h>
+#endif
+
+namespace DialogueFile {
+namespace fs = std::filesystem;
+inline constexpr auto preference = "pet.dialogue.builtin";
+inline constexpr size_t maxFileBytes = 65536;
+
+inline bool regular(const fs::path& path) {
+    std::error_code error;
+    return fs::is_regular_file(fs::symlink_status(path, error)) && !error;
+}
+
+// Only create a template on explicit request. Never truncate an existing file.
+inline bool prepare(const fs::path& path) {
+    if (regular(path)) return true;
+    std::string text = "# UTF-8　事件|時段|台詞　每行一句，行首加 # 可停用。\n"
+        "# 時段：*、morning、day、evening、night。general 是備用句。儲存後選「重新載入台詞」。\n";
+    text += &Rules::Dialogue::builtIn[1]; // Skip the raw string's leading newline.
+#ifdef _WIN32
+    HANDLE h = CreateFileW(path.c_str(), GENERIC_WRITE, 0, nullptr, CREATE_NEW, FILE_ATTRIBUTE_NORMAL, nullptr);
+    if (h == INVALID_HANDLE_VALUE) return false;
+    DWORD written = 0;
+    bool ok = WriteFile(h, text.data(), DWORD(text.size()), &written, nullptr) && written == text.size();
+    return CloseHandle(h) && ok;
+#else
+    FILE* file = std::fopen(path.c_str(), "wx");
+    if (!file) return false;
+    bool ok = std::fwrite(text.data(), 1, text.size(), file) == text.size();
+    return std::fclose(file) == 0 && ok;
+#endif
+}
+
+inline bool validUtf8(const std::string& s) {
+    for (size_t i = 0; i < s.size();) {
+        unsigned char lead = s[i++];
+        if (lead < 128) continue;
+        if (lead < 0xc2 || lead > 0xf4) return false;
+        int count = lead < 0xe0 ? 1 : lead < 0xf0 ? 2 : 3;
+        if (s.size() - i < size_t(count)) return false;
+        unsigned char second = s[i];
+        if ((lead == 0xe0 && second < 0xa0) || (lead == 0xed && second >= 0xa0) ||
+            (lead == 0xf0 && second < 0x90) || (lead == 0xf4 && second >= 0x90)) return false;
+        while (count--) if ((s[i++] & 0xc0) != 0x80) return false;
+    }
+    return true;
+}
+
+inline bool load(Rules::Dialogue& dialogue, const fs::path& path) {
+    dialogue.custom.clear();
+    if (!regular(path)) return false;
+    std::ifstream file(path, std::ios::binary);
+    if (!file) return false;
+    std::string data(maxFileBytes + 1, '\0');
+    file.read(data.data(), data.size());
+    if (file.bad() || !file.eof() || size_t(file.gcount()) > maxFileBytes) return false;
+    data.resize(size_t(file.gcount()));
+    if (!validUtf8(data)) return false;
+    if (data.compare(0, 3, "\xef\xbb\xbf") == 0) data.erase(0, 3);
+    std::set<std::string> groups;
+    std::istringstream defaults(Rules::Dialogue::builtIn);
+    for (std::string row; std::getline(defaults, row); )
+        if (row.find('|') != std::string::npos) groups.insert(row.substr(0, row.find('|')));
+    std::istringstream input(data);
+    std::string result;
+    for (std::string row; std::getline(input, row); ) {
+        auto start = row.find_first_not_of(" \t\r");
+        if (start == std::string::npos || row[start] == '#') continue;
+        row = row.substr(start, row.find_last_not_of(" \t\r") - start + 1);
+        auto a = row.find('|');
+        if (a == std::string::npos || !groups.count(row.substr(0, a))) return false;
+        auto b = row.find('|', a + 1);
+        if (b == std::string::npos || row.find('|', b + 1) != std::string::npos) return false;
+        auto part = row.substr(a + 1, b - a - 1);
+        if (part != "*" && part != "morning" && part != "day" && part != "evening" && part != "night") return false;
+        auto line = row.substr(b + 1);
+        if (line.empty() || line.size() > 96) return false;
+        for (unsigned char c : line) if (c < 32 || c == 127) return false;
+        result += row + "\n";
+    }
+    if (result.empty()) return false;
+    dialogue.custom = std::move(result);
+    return true;
+}
+}

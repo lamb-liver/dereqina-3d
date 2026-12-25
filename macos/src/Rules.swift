@@ -59,12 +59,47 @@ struct LineMemory {
 
 // The raw-string delimiters let C++ embed the same versioned resource.
 struct Dialogue {
-    private let rows: [[String]]
+    private let builtIn: [[String]]
+    private var custom: [[String]]?
+    private var rows: [[String]] { custom ?? builtIn }
+    var usingCustom: Bool { custom != nil }
+    var template: String {
+        "# UTF-8　事件|時段|台詞　每行一句，行首加 # 可停用。\n" +
+        "# 時段：*、morning、day、evening、night。general 是備用句。儲存後選「重新載入台詞」。\n" +
+        builtIn.map { $0.joined(separator: "|") }.joined(separator: "\n") + "\n"
+    }
+
+    mutating func restore() { custom = nil }
+
+    mutating func load(_ url: URL) -> Bool {
+        restore()
+        guard let info = try? url.resourceValues(forKeys: [.isRegularFileKey, .isSymbolicLinkKey, .fileSizeKey]),
+              info.isRegularFile == true, info.isSymbolicLink != true, (info.fileSize ?? 0) <= 65536,
+              let data = try? Data(contentsOf: url), data.count <= 65536,
+              var text = String(data: data, encoding: .utf8) else { return false }
+        if text.first == "\u{feff}" { text.removeFirst() }
+        let events = Set(builtIn.map { $0[0] })
+        var result: [[String]] = []
+        for raw in text.components(separatedBy: "\n") {
+            let line = raw.trimmingCharacters(in: CharacterSet(charactersIn: " \t\r"))
+            if line.isEmpty || line.hasPrefix("#") { continue }
+            let fields = line.components(separatedBy: "|")
+            guard fields.count == 3, events.contains(fields[0]),
+                  fields[1] == "*" || DayPart(rawValue: fields[1]) != nil,
+                  !fields[2].isEmpty, fields[2].utf8.count <= 96,
+                  !fields[2].unicodeScalars.contains(where: { $0.value < 32 || $0.value == 127 })
+            else { return false }
+            result.append(fields)
+        }
+        guard !result.isEmpty else { return false }
+        custom = result
+        return true
+    }
     private var memory = LineMemory()
     private var lastShown = -Double.infinity
 
     init(source: String) {
-        rows = source.split(whereSeparator: { $0.isNewline }).map {
+        builtIn = source.split(whereSeparator: { $0.isNewline }).map {
             $0.split(separator: "|").map(String.init)
         }.filter { $0.count == 3 }
     }

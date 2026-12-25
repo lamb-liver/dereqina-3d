@@ -4,7 +4,7 @@
 
 **[MIT 授權](LICENSE)只涵蓋本專案有權授權的原創程式碼。[美術、角色、預渲染影格等素材明確排除](macos/NOTICE.txt)。**
 
-德蕾琪娜 3D **0.9.0** 是可坐在窗沿、在桌面活動的陪伴角色。角色是《絕區零》的德蕾琪娜・挽晝（Dracaene Sunbringer）。角色由 3D 模型預渲染，以透明影格播放。三平台共用 `macos/pack` 與 `macos/Extras`，內建 26 個動作 ID（含方向及姿勢變體），原始動畫每秒 15 格。
+德蕾琪娜 3D **0.9.1** 是可坐在窗沿、在桌面活動的陪伴角色。角色是《絕區零》的德蕾琪娜・挽晝（Dracaene Sunbringer）。角色由 3D 模型預渲染，以透明影格播放。三平台共用 `macos/pack` 與 `macos/Extras`，內建 26 個動作 ID（含方向及姿勢變體），原始動畫每秒 15 格。
 
 核心陪伴、窗沿坐下、提醒與手動電量估算都可離線使用。HoYoLAB 絕區零電量同步是選用功能。
 
@@ -22,7 +22,7 @@
 
 | | macOS | Linux | Windows |
 | --- | --- | --- | --- |
-| 版本 | 0.9.0 | 0.9.0 | 0.9.0 |
+| 版本 | 0.9.1 | 0.9.1 | 0.9.1 |
 | 系統 | Apple Silicon，macOS 13 以上 | X11；GTK 3／Cairo／Xlib | Win32 x64；Windows 10 1703 以上或 Windows 11 |
 | 建置 | `bash macos/build.sh` | `cd linux && ./build.sh` | 在 Linux 執行 `cd windows && sh build_win.sh` |
 | 產物 | 專案根目錄 `德蕾琪娜3D.app` | `linux/dereqina-pet` | `windows/dist/DereqinaPet.exe`（須與 `pack`、`Extras` 同層） |
@@ -93,7 +93,24 @@ sh build_win.sh
 
 - 台詞依事件、時段與部位挑選。兩句至少間隔 6 秒，避開最近三句。提醒和電量資訊照常顯示。
 - 氣泡不攔截滑鼠。角色旁沒有空間、正在避讓、安靜陪伴或啟用穿透時，略過互動台詞，不補播。
-- 三平台共用隨版本附上的離線台詞。0.9.0 不讀取自訂台詞。互動次數沿用本機的 `pet.contacts.v1`，選句不依互動次數或相處天數分級。
+- 三平台共用隨版本附上的離線台詞。互動次數沿用本機的 `pet.contacts.v1`，選句不依互動次數或相處天數分級。
+
+### 自訂台詞
+
+右鍵點角色，選「對話台詞」→「開啟台詞檔…」。首次開啟會建立含 63 句的 UTF-8 純文字檔。直接修改或新增一行，行首加 `#` 可停用。儲存後選「重新載入台詞」。每行依序填入事件、時段、台詞，以半形直線分隔。
+
+```text
+head|*|嗯？怎麼了？
+general|night|夜深了，早點休息吧。
+#pat|day|陪我坐一會兒吧。
+```
+
+- 部位與動作可填 `head`、`shoulder`、`coat`、`leftShoe`、`rightShoe`、`shoe`、`pat`、`lift`、`drop`、`perch`。問候與提醒可填 `morning`、`rest`、`water`、`zzzBattery`、`full`。左右靴共用的備用句填 `shoe`，一般備用句填 `general`。
+- 時段可填 `*`（不限）、`morning`（06–10 時）、`day`（11–17 時）、`evening`（18–22 時）、`night`（23–05 時）。台詞不能含半形直線或控制字元，每句最多 96 位元組，約 32 個中文字，整份檔案最多 64 KiB。
+- 自訂檔整份取代內建清單。建議保留多句一般台詞，若符合條件的句子都在最近三句內，該次不顯示。缺檔、格式錯誤或沒有啟用的句子時，整份改用內建台詞，原檔保留。
+- 選「恢復內建台詞」後，重開仍使用內建句。要再使用自訂檔，選「重新載入台詞」。台詞僅存本機，更新或換回 0.9.0 都保留原檔。
+
+檔案位置為 macOS 的 `~/Library/Application Support/Dereqina3D/dialogue.txt`、Windows 的 `%APPDATA%\DereqinaPet\dialogue.txt` 或 Linux 的 `~/.config/dereqina-pet/dialogue.txt`（依 `XDG_CONFIG_HOME` 調整）。
 
 ## HoYoLAB 與隱私
 

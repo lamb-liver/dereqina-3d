@@ -58,6 +58,13 @@ extension Companion3D: NSMenuDelegate {
         func note(_ parent: NSMenu, _ text: String) {
             add(parent, text, "", nil).isEnabled = false
         }
+        func dialogueMenu() {
+            let sub = group(m, "對話台詞", "text.bubble")
+            note(sub, dialogue.usingCustom ? "使用自訂台詞" : "使用內建台詞")
+            add(sub, "開啟台詞檔…", "doc.text", #selector(openDialogueFile))
+            add(sub, "重新載入台詞", "arrow.clockwise", #selector(reloadDialogue))
+            add(sub, "恢復內建台詞（保留自訂檔）", "arrow.uturn.backward", #selector(restoreDialogue))
+        }
         func batteryMenu() {
             let sub = group(m, "絕區零電量", "bolt.fill")
             add(sub, "完全離線", "", #selector(toggleOffline), checked: energy.offline)
@@ -205,6 +212,7 @@ extension Companion3D: NSMenuDelegate {
             }
             m.addItem(.separator())
             modeChoices()
+            dialogueMenu()
             if canAdjustWidth { sizeAndPlace(m) }
             passItem()
             visibilityItem()
@@ -234,6 +242,7 @@ extension Companion3D: NSMenuDelegate {
         add(rem, "25 分鐘後提醒休息", "cup.and.saucer", #selector(remindRest25))
         add(rem, "45 分鐘後提醒喝水", "drop", #selector(remindWater45))
         batteryMenu()
+        dialogueMenu()
         add(m, "設定…", "slider.horizontal.3", #selector(openSettings)).keyEquivalent = ","
         add(m, "操作說明", "info", #selector(showUsageHelp))
         add(m, "結束德蕾琪娜 3D", "power", #selector(quitApp)).keyEquivalent = "q"

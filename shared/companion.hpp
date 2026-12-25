@@ -181,6 +181,9 @@ struct Companion {
     bool tryExternalPack(const std::string& pack, const std::string& extras);
     bool restoreBuiltinPack();
     void loadPrefs(const std::string& file);
+    bool prepareDialogueFile();
+    void loadDialoguePreferences();
+    void selectDialogue(bool builtin);
     void savePrefs();
     void start(double now);
     void tick();

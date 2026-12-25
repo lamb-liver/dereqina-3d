@@ -926,6 +926,11 @@ static void showMenu(HWND hwnd) {
     AppendMenuW(remind, MF_STRING, 38, L"選擇影格包…");
     AppendMenuW(remind, MF_STRING, 39, L"回到內建素材");
     AppendMenuW(m, MF_POPUP, reinterpret_cast<UINT_PTR>(remind), L"提醒與電量");
+    HMENU lines = CreatePopupMenu();
+    AppendMenuW(lines, MF_STRING, 73, L"開啟台詞檔…");
+    AppendMenuW(lines, MF_STRING, 74, L"重新載入台詞");
+    AppendMenuW(lines, MF_STRING, 75, L"恢復內建台詞（保留自訂檔）");
+    AppendMenuW(m, MF_POPUP, reinterpret_cast<UINT_PTR>(lines), L"對話台詞");
     AppendMenuW(m, MF_STRING, 70, L"設定…");
     AppendMenuW(m, MF_STRING, 43, L"設定穿透快捷鍵…");
     AppendMenuW(m, MF_STRING, 44, L"設定收起快捷鍵…");
@@ -1005,6 +1010,15 @@ static void showMenu(HWND hwnd) {
     case 53: pet.temporaryUntil = pet.host->unixNow() + 600; pet.host->announcePass(true); break;
     case 60: pet.stayHereOnSill(); break;
     case 61: pet.trigger("rise"); break;
+    case 73: {
+        auto path = W(pet.host->configDir()) + L"\\dialogue.txt";
+        if (!pet.prepareDialogueFile() ||
+            reinterpret_cast<INT_PTR>(ShellExecuteW(hwnd, L"open", path.c_str(), nullptr, nullptr, SW_SHOWNORMAL)) <= 32)
+            MessageBoxW(hwnd, L"無法開啟台詞檔，請檢查檔案與權限", L"對話台詞", MB_OK | MB_ICONWARNING);
+        break;
+    }
+    case 74: pet.selectDialogue(false); break;
+    case 75: pet.selectDialogue(true); break;
     case 70: showSettings(hwnd); break;
     case 71: pet.seenIntro = false; pet.introAt = 0; pet.maybeShowIntro(pet.host->uptime()); break;
     case 72:
@@ -1390,6 +1404,7 @@ int WINAPI wWinMain(HINSTANCE, HINSTANCE, PWSTR, int) {
         return 1;
     }
     app.pet.loadPrefs(app.host.configDir() + "\\settings.json");
+    app.pet.loadDialoguePreferences();
     if (app.pet.packFallbackNotice) {
         int choice = MessageBoxW(nullptr, W(Polish::packFallbackMessage(app.pet.packError)).c_str(),
                                  L"影格包無法使用", MB_YESNO | MB_ICONWARNING);

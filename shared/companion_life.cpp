@@ -2,6 +2,7 @@
 #include "companion_rng.hpp"
 #include "motion.hpp"
 #include "rules.hpp"
+#include "dialogue_file.hpp"
 #include "version.hpp"
 #include <algorithm>
 #include <cmath>
@@ -10,6 +11,23 @@
 #include <random>
 #include <sstream>
 #include <utility>
+
+bool Companion::prepareDialogueFile() {
+    return DialogueFile::prepare(std::filesystem::u8path(host->configDir()) / "dialogue.txt");
+}
+
+void Companion::loadDialoguePreferences() {
+    if (prefs.flag(DialogueFile::preference, false)) dialogue.custom.clear();
+    else DialogueFile::load(dialogue, std::filesystem::u8path(host->configDir()) / "dialogue.txt");
+}
+
+void Companion::selectDialogue(bool builtin) {
+    prefs.setFlag(DialogueFile::preference, builtin);
+    prefs.save();
+    loadDialoguePreferences();
+    host->showHint(builtin ? "已恢復內建台詞，自訂檔仍保留" :
+        dialogue.custom.empty() ? "台詞檔缺少或格式有誤，已改用內建台詞" : "已載入自訂台詞", "info", 5, false, 1);
+}
 
 int Companion::localHour() const {
     std::time_t t = std::time(nullptr);

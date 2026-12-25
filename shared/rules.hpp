@@ -70,6 +70,10 @@ struct LineMemory {
 };
 
 struct Dialogue {
+    inline static constexpr char builtIn[] =
+#include "../macos/dialogue.inc"
+    ;
+    std::string custom;
     LineMemory memory;
     double lastShown = -std::numeric_limits<double>::infinity();
 
@@ -77,10 +81,7 @@ struct Dialogue {
         if (now - lastShown < kLineCooldown) return {};
         static const char* periods[] = {"night", "morning", "day", "evening"};
         const char* period = periods[static_cast<int>(dayPart(hour))];
-        static const char source[] =
-#include "../macos/dialogue.inc"
-        ;
-        std::istringstream input(source);
+        std::istringstream input(custom.empty() ? builtIn : custom);
         std::vector<std::string> direct, shoes, general;
         for (std::string row; std::getline(input, row); ) {
             auto a = row.find('|');

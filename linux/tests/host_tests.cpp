@@ -5,6 +5,8 @@
 #include "../../shared/pack.hpp"
 #include "../../shared/polish.hpp"
 #include "../../shared/rules.hpp"
+#include "../../shared/dialogue_file.hpp"
+#include <chrono>
 #include "../../shared/product.hpp"
 #include "../../shared/safety.hpp"
 #include "../../shared/shield.hpp"
@@ -546,6 +548,22 @@ int main(int argc, char** argv) {
 
     {
         Rules::Dialogue lines;
+        auto dir = std::filesystem::temp_directory_path() /
+            ("dereqina-lines-" + std::to_string(std::chrono::steady_clock::now().time_since_epoch().count()));
+        if (!std::filesystem::create_directory(dir)) return fail("dialogue temp");
+        auto path = dir / "dialogue.txt";
+        if (!DialogueFile::prepare(path) || !DialogueFile::load(lines, path)) return fail("dialogue template");
+        std::ofstream(path, std::ios::binary) << "\xef\xbb\xbf#head|*|停用\r\nhead|day|午安\r\ngeneral|*|在呢\r\n";
+        if (!DialogueFile::prepare(path) || !DialogueFile::load(lines, path) ||
+            lines.candidate("head", 12, 0, 0) != "午安" || lines.candidate("head", 23, 0, 0) != "在呢")
+            return fail("custom dialogue");
+        for (auto bad : {"", "#disabled", "head|*|ok\nbad|*|x", "head|no|a", "head|*|\xff"}) {
+            std::ofstream(path, std::ios::binary) << bad;
+            if (DialogueFile::load(lines, path) || !lines.custom.empty()) return fail("invalid dialogue");
+        }
+        std::filesystem::remove(path);
+        std::filesystem::remove(dir);
+        if (DialogueFile::load(lines, path)) return fail("missing dialogue");
         for (int i = 0; i < 12; ++i) {
             double now = i * 6;
             auto line = lines.candidate("head", 12, now, i);
@@ -553,7 +571,7 @@ int main(int argc, char** argv) {
             lines.shown(line, now);
             if (!lines.candidate("lift", 12, now + 5.99, 0).empty()) return fail("global dialogue cooldown");
         }
-        if (lines.candidate("general", 23, 72, 0) != "夜深了，別太累。" ||
+        if (lines.candidate("general", 23, 72, 0) != "這麼晚了，別太勉強自己。" ||
             lines.candidate("leftShoe", 12, 72, 0) == lines.candidate("rightShoe", 12, 72, 0))
             return fail("dialogue filters");
         Rect area{-1080, -400, 1080, 1920};

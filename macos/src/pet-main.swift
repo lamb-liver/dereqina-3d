@@ -529,6 +529,7 @@ final class Companion3D: NSObject, NSApplicationDelegate {
             exit(0)
         }
 
+        loadDialoguePreferences()
         checkSessionScreen()
         loadPlacement(PetRuntime.defaults)
         panel = PetChromePanel(size: panelSize, hasShadow: false)
@@ -842,7 +843,7 @@ final class Companion3D: NSObject, NSApplicationDelegate {
     var hintHideAt: Double = 0
     private var talking = false
     private var hoverEnergyHint = false
-    private lazy var dialogue: Dialogue = {
+    lazy var dialogue: Dialogue = {
         let file = PetRuntime.resources?.appendingPathComponent("dialogue.inc")
         return Dialogue(source: file.flatMap { try? String(contentsOf: $0, encoding: .utf8) } ?? "")
     }()

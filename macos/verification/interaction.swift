@@ -221,6 +221,20 @@ checkGestureArbitration()
 func checkDialogue() throws {
     let file = PetRuntime.resources!.appendingPathComponent("dialogue.inc")
     var dialogue = Dialogue(source: try String(contentsOf: file, encoding: .utf8))
+    let url = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+    try Data(dialogue.template.utf8).write(to: url, options: .withoutOverwriting)
+    defer { try? FileManager.default.removeItem(at: url) }
+    check(dialogue.load(url) && dialogue.usingCustom, "custom template")
+    let sample = "\u{feff}#head|*|停用\r\nhead|day|午安\r\ngeneral|*|在呢\r\n"
+    try Data(sample.utf8).write(to: url)
+    check(dialogue.load(url) && dialogue.candidate("head", hour: 12, now: 0) == "午安", "custom event")
+    check(dialogue.candidate("head", hour: 23, now: 0) == "在呢", "custom fallback")
+    dialogue.restore()
+    check(!dialogue.usingCustom && dialogue.load(url), "restore preserves file")
+    for bad in ["", "#disabled", "head|*|好\nbad|*|錯", "head|no|a", "head|*|" + String(repeating:"字",count:33)] {
+        try Data(bad.utf8).write(to: url)
+        check(!dialogue.load(url) && !dialogue.usingCustom, "invalid custom file")
+    }
     var recent: [String] = []
     for i in 0..<12 {
         let now = Double(i * 6)
@@ -230,7 +244,7 @@ func checkDialogue() throws {
         recent.append(text)
         check(dialogue.candidate("lift", hour: 12, now: now + 5.99) == nil, "cross-event cooldown")
     }
-    check(dialogue.candidate("general", hour: 23, now: 72) == "夜深了，別太累。", "night line")
+    check(dialogue.candidate("general", hour: 23, now: 72) == "這麼晚了，別太勉強自己。", "night line")
     for width: CGFloat in [108,144,180,216] {
         for x in [area.minX,area.maxX-width] {
             let pet = CGRect(x:x,y:area.maxY-234,width:width,height:234)
