@@ -5,6 +5,7 @@ struct PerchObservation {
     fileprivate var nextPreviewCheck = 0.0
     fileprivate(set) var preview: Companion3D.Support?
     var nextSwing = 2.2
+    var nextSeattilt = 12.0
 }
 
 extension Companion3D {
@@ -147,6 +148,7 @@ extension Companion3D {
         seat = (id, (x - box.minX) / box.width)
         perch.lastSill=id
         perch.nextSwing = PetRuntime.random(1.2...2.8)
+        perch.nextSeattilt = PetRuntime.uptime() + PetRuntime.random(12...20)
         trackedWindow = box; velocity = .zero; visit = nil
         hop = nil
         invalidSeatSince = nil; stableSince = now; nextWindowCheck = 0

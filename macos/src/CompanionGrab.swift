@@ -114,7 +114,7 @@ extension Companion3D {
             }
             pack.prefetch("rise")
             if pack.hasPoses && canRespond && !effectiveLowPower {pack.prefetch("wind")}
-            let fromSeat = seat != nil || ["perch","swing","seatpat","sit"].contains(view.sample?.clip.spec.id ?? "")
+            let fromSeat = seat != nil || ["perch","swing","seatpat","seattilt","sit"].contains(view.sample?.clip.spec.id ?? "")
             // A seated pose cannot stay in the air. Start the held pose at once.
             liftTime = PetRuntime.uptime() - (fromSeat ? Rules.heldPoseDelay : 0)
         }
@@ -170,7 +170,7 @@ extension Companion3D {
                 let f = min(t,2.4) + max(0,t-2.4)*0.36
                 let index = (level ?? 0)*24 + Int(f*c.spec.fps)%24
                 let switching = !["wind","wriggle"].contains(view.sample?.clip.spec.id ?? "")
-                let fromSeat = switching && ["perch","swing","seatpat","sit"].contains(view.sample?.clip.spec.id ?? "")
+                let fromSeat = switching && ["perch","swing","seatpat","seattilt","sit"].contains(view.sample?.clip.spec.id ?? "")
                 if switching {
                     if fromSeat {
                         // Seat to held is a large pose change. Cut, do not blend two bodies.
@@ -268,7 +268,7 @@ extension Companion3D {
         if let sample {
             let progress = Double(sample.index)/Double(max(1,sample.clip.spec.frames-1))
             switch sample.clip.spec.id {
-            case "perch","swing","seatpat": start = 0
+            case "perch","swing","seatpat","seattilt": start = 0
             case "rise": start = progress*35
             case "sit": start = (1-progress)*35
             default: break

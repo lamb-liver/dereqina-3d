@@ -195,11 +195,13 @@ struct BehaviorScheduler {
     Mood mood = Mood::Relaxed;
     std::string last, prev, older;
     double coolLook = 0, coolTuck = 0, coolStretch = 0, coolBoot = 0, coolNuzzle = 0, coolGreet = 0, coolDrowsy = 0;
+    double coolTilt = 0, coolTwirl = 0;
     double sinceInteract = 1e9;
     void tick(double dt) {
         auto cool = [&](double& v) { v = std::max(0.0, v - dt); };
         cool(coolLook); cool(coolTuck); cool(coolStretch); cool(coolBoot);
         cool(coolNuzzle); cool(coolGreet); cool(coolDrowsy);
+        cool(coolTilt); cool(coolTwirl);
         sinceInteract += dt;
     }
     void noteInteraction() { sinceInteract = 0; }
@@ -209,7 +211,7 @@ struct BehaviorScheduler {
         else if (sinceInteract < 40 || Rules::morningHour(hour)) mood = Mood::Curious;
         else mood = Mood::Relaxed;
     }
-    double weight(const std::string& clip, int contacts, bool stretch, bool poses) const {
+    double weight(const std::string& clip, int contacts, bool stretch, bool poses, bool tilt = false, bool twirl = false) const {
         if (clip == last || clip == prev || clip == older) return 0;
         if (clip == "stretch" && (!stretch || coolStretch > 0)) return 0;
         if ((clip == "boot" || clip == "leftboot") && (!poses || coolBoot > 0)) return 0;
@@ -219,23 +221,40 @@ struct BehaviorScheduler {
         if (clip == "look" && coolLook > 0) return 0;
         if (clip == "tuck" && coolTuck > 0) return 0;
         if (clip == "drowsy" && coolDrowsy > 0) return 0;
+        if (clip == "tilt" && (!tilt || coolTilt > 0)) return 0;
+        if (clip == "twirl" && (!twirl || coolTwirl > 0)) return 0;
         double w = 1;
         switch (mood) {
-        case Mood::Curious: w = clip == "look" ? 3.2 : clip == "tuck" ? 1.6 : clip == "stretch" ? 1.3 : 0.8; break;
-        case Mood::Relaxed: w = clip == "tuck" ? 2.4 : clip == "look" ? 1.8 : clip == "stretch" ? 1.4 : 1.0; break;
-        case Mood::Playful: w = (clip == "nuzzle" || clip == "greeting" || clip == "boot" || clip == "leftboot") ? 2.6
-                               : clip == "stretch" ? 2.0 : 1.0; break;
-        case Mood::Sleepy: w = clip == "drowsy" ? 3.4 : clip == "tuck" ? 1.8 : clip == "look" ? 1.1 : 0.45; break;
+        case Mood::Curious:
+            w = clip == "tilt" ? 0.18 : clip == "twirl" ? 0.12
+              : clip == "look" ? 3.2 : clip == "tuck" ? 1.6 : clip == "stretch" ? 1.3 : 0.8;
+            break;
+        case Mood::Relaxed:
+            w = clip == "tilt" ? 0.18 : clip == "twirl" ? 0.12
+              : clip == "tuck" ? 2.4 : clip == "look" ? 1.8 : clip == "stretch" ? 1.4 : 1.0;
+            break;
+        case Mood::Playful:
+            w = clip == "tilt" ? 0.12 : clip == "twirl" ? 0.14
+              : (clip == "nuzzle" || clip == "greeting" || clip == "boot" || clip == "leftboot") ? 2.6
+              : clip == "stretch" ? 2.0 : 1.0;
+            break;
+        case Mood::Sleepy:
+            w = clip == "tilt" ? 0.10 : clip == "twirl" ? 0.08
+              : clip == "drowsy" ? 3.4 : clip == "tuck" ? 1.8 : clip == "look" ? 1.1 : 0.45;
+            break;
         }
         return w;
     }
-    std::string pick(double rnd01, int hour, int contacts, bool stretch, bool poses, double idleAway) {
+    std::string pick(double rnd01, int hour, int contacts, bool stretch, bool poses, double idleAway,
+                     bool tilt = false, bool twirl = false) {
         updateMood(hour, contacts, idleAway);
-        const char* pool[] = {"look", "tuck", "stretch", "boot", "leftboot", "nuzzle", "greeting", "drowsy"};
-        double weights[8];
+        std::vector<std::string> pool = {"look", "tuck", "stretch", "boot", "leftboot", "nuzzle", "greeting", "drowsy"};
+        if (tilt) pool.push_back("tilt");
+        if (twirl) pool.push_back("twirl");
+        std::vector<double> weights(pool.size());
         double sum = 0;
-        for (int i = 0; i < 8; i++) {
-            weights[i] = weight(pool[i], contacts, stretch, poses);
+        for (size_t i = 0; i < pool.size(); i++) {
+            weights[i] = weight(pool[i], contacts, stretch, poses, tilt, twirl);
             sum += weights[i];
         }
         if (sum <= 0) {
@@ -247,7 +266,7 @@ struct BehaviorScheduler {
         }
         double t = clampd(rnd01, 0, 0.999999) * sum;
         std::string chosen = "look";
-        for (int i = 0; i < 8; i++) {
+        for (size_t i = 0; i < pool.size(); i++) {
             t -= weights[i];
             if (t <= 0) { chosen = pool[i]; break; }
         }
@@ -265,6 +284,8 @@ struct BehaviorScheduler {
         else if (clip == "nuzzle") coolNuzzle = 36;
         else if (clip == "greeting") coolGreet = 32;
         else if (clip == "drowsy") coolDrowsy = 48;
+        else if (clip == "tilt") coolTilt = 32;
+        else if (clip == "twirl") coolTwirl = 36;
     }
 };
 

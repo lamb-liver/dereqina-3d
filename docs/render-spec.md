@@ -92,5 +92,8 @@
 | boot | 0 | 否 | 否 |
 | wind | 0 | 否 | 否 |
 | leftboot | 0 | 否 | 否 |
+| tilt | 0 | 否 | 否 |
+| seattilt | 35 | 否 | 是 |
+| twirl | 0 | 否 | 否 |
 
 `Extras` 裡也有 `start`、`stop`，yaw 與核心包相同。重繪前要再對一次原工具，不要只靠這張表。

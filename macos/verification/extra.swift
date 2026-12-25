@@ -667,3 +667,55 @@ func verifyModeBoundaries() {
     resetPose()
 }
 verifyModeBoundaries()
+check(p.pack.hasClip("tilt") && p.pack.hasClip("seattilt") && p.pack.hasClip("twirl"), "new idle clips load")
+check(p.pack.clip("tilt").images.count == 36 && p.pack.clip("seattilt").images.count == 36 &&
+      p.pack.clip("twirl").images.count == 48, "new idle clip frames")
+check(p.pack.clip("tilt").opaque(frame: 0, normX: 0.5, normYFromBottom: 0.5, flippedX: false,
+                                threshold: p.pack.manifest.alphaThreshold), "tilt mask hits the body")
+check(p.pack.clip("seattilt").spec.seated && p.pack.clip("seattilt").spec.angle == 35, "seattilt stays seated")
+resetPose()
+p.setMode(.stay)
+p.nextLifeAt = .infinity
+p.enterState(.action, clip: "tilt", now: PetRuntime.uptime(), autonomous: true)
+check(p.activeClipID == "tilt" && p.view.sample?.clip.spec.id == "tilt", "tilt plays from its own frames")
+tick(90)
+check(p.state == .idle && p.activeClipID == "idle" && p.view.sample?.clip.spec.id == "idle", "tilt returns to idle")
+p.enterState(.action, clip: "twirl", now: PetRuntime.uptime(), autonomous: true)
+check(p.activeClipID == "twirl", "twirl plays from its own frames")
+tick(110)
+check(p.state == .idle && p.activeClipID == "idle", "twirl returns to idle")
+resetPose()
+p.setMode(.stay)
+let tiltSill = CGRect(x: area.midX-210, y: area.midY-260, width: 420, height: 260)
+mockWindows = [(7, tiltSill)]
+check(p.tryPerch(at: CGPoint(x: tiltSill.midX, y: tiltSill.maxY)), "sit for seattilt")
+tick(90)
+check(p.state == .perched && p.activeClipID == "perch", "perch before seattilt")
+p.perch.nextSwing = 99
+p.perch.nextSeattilt = PetRuntime.uptime() - 0.1
+tick(2)
+check(p.activeClipID == "seattilt" && p.state == .perched, "seated idle can choose seattilt")
+tick(90)
+check(p.activeClipID == "perch" && p.state == .perched && p.seat != nil, "seattilt returns to perch")
+mockWindows = []
+let extrasRoot = FileManager.default.temporaryDirectory.appendingPathComponent("dereqina-old-extras-\(UUID().uuidString)")
+try! FileManager.default.createDirectory(at: extrasRoot, withIntermediateDirectories: true)
+try! FileManager.default.createSymbolicLink(at: extrasRoot.appendingPathComponent("pack"),
+                                            withDestinationURL: URL(fileURLWithPath: CommandLine.arguments[1]))
+let extrasCopy = extrasRoot.appendingPathComponent("Extras")
+try! FileManager.default.copyItem(at: URL(fileURLWithPath: CommandLine.arguments[2]).appendingPathComponent("Extras"),
+                                  to: extrasCopy)
+var extrasMeta = try! JSONSerialization.jsonObject(with: Data(contentsOf: extrasCopy.appendingPathComponent("manifest.json"))) as! [String: Any]
+var extrasClips = extrasMeta["clips"] as! [[String: Any]]
+extrasClips.removeAll { ["tilt", "seattilt", "twirl"].contains($0["id"] as? String ?? "") }
+extrasMeta["clips"] = extrasClips
+try! JSONSerialization.data(withJSONObject: extrasMeta).write(to: extrasCopy.appendingPathComponent("manifest.json"))
+let previousResources = PetRuntime.resources
+PetRuntime.resources = extrasRoot
+let oldPack = try! PetPack(rootURL: URL(fileURLWithPath: CommandLine.arguments[1]))
+check(oldPack.hasPoses && oldPack.specCount == 26 && !oldPack.hasClip("tilt") && !oldPack.hasClip("twirl") &&
+      !oldPack.hasClip("seattilt"), "old Extras without new clips still loads")
+check(oldPack.clip("tilt").spec.id == "idle", "missing tilt does not substitute another clip")
+PetRuntime.resources = previousResources
+try? FileManager.default.removeItem(at: extrasRoot)
+print("PASS tilt, twirl, seattilt load, playback, return and old Extras fallback")

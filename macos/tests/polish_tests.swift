@@ -46,6 +46,12 @@ enum PolishTests {
         check(Polish.clampFrameDt(0.04) == 0.04, "normal dt passes")
         check(Polish.largePoseChange(prevClip: "idle", nextClip: "tuck"), "tuck is a head turn")
         check(!Polish.largePoseChange(prevClip: "idle", nextClip: "look"), "look start stays a small pose")
+        check(!Polish.largePoseChange(prevClip: "idle", nextClip: "tilt"), "tilt start stays a small pose")
+        check(!Polish.largePoseChange(prevClip: "tilt", nextClip: "idle"), "tilt returns without a large pose cut")
+        check(!Polish.largePoseChange(prevClip: "twirl", nextClip: "idle"), "twirl returns without a large pose cut")
+        check(Polish.seatedClip("seattilt") && !Polish.largePoseChange(prevClip: "perch", nextClip: "seattilt"),
+              "seated tilt stays in the perch pose family")
+        check(Polish.largePoseChange(prevClip: "seattilt", nextClip: "idle"), "leaving the sill remains a large pose change")
         check(Polish.dissimilarPose(0.017) && !Polish.dissimilarPose(0.0006), "pose diff shortens blend")
 
         var vis = Polish.VisibilitySources(asleep: false, manualHide: true, appHide: true, avoidance: false)

@@ -51,7 +51,7 @@ inline bool allowCrossfade(bool prevFlip, bool nextFlip, const std::string& prev
 
 inline bool seatedClip(const std::string& clip) {
     return clip == "sit" || clip == "perch" || clip == "rise" || clip == "swing" ||
-           clip == "seatpat" || clip == "settle" || clip == "flight";
+           clip == "seatpat" || clip == "seattilt" || clip == "settle" || clip == "flight";
 }
 
 inline bool largePoseChange(const std::string& prevClip, const std::string& nextClip) {

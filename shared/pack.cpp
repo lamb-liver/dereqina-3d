@@ -7,6 +7,7 @@
 #include <cstdio>
 #include <cstring>
 #include <fstream>
+#include <map>
 #include <set>
 #include <sstream>
 #include <utility>
@@ -347,20 +348,32 @@ bool PetPack::load(const std::string& packDir, const std::string& extrasDir) {
             {"start", 24}, {"stop", 18}, {"rightstart", 24}, {"rightwalk", 18},
             {"rightstop", 18}, {"settle", 9}, {"flight", 18},
             {"swing", 75}, {"seatpat", 24}, {"boot", 30}, {"leftboot", 30}, {"wind", 240}};
-        if (int(extra.clips.size()) != int(counts.size())) { error = "缺少互動動作"; return false; }
+        // New idle clips stay optional so an older Extras folder still loads.
+        std::map<std::string, int> optional = {{"tilt", 36}, {"seattilt", 36}, {"twirl", 48}};
         std::set<std::string> extraIds;
         for (auto& spec : extra.clips) extraIds.insert(spec.id);
-        if (extraIds.size() != counts.size()) { error = "缺少互動動作"; return false; }
+        if (extraIds.size() != extra.clips.size()) { error = "缺少互動動作"; return false; }
         for (auto& kv : counts) if (!extraIds.count(kv.first)) { error = "缺少互動動作"; return false; }
         Budget extraBudget;
         extraBudget.reserve(extraBytes.size(), 0);
         for (auto& spec : extra.clips) {
-            if (spec.frames != counts[spec.id]) { error = "互動影格數錯誤"; return false; }
+            auto need = counts.find(spec.id);
+            if (need == counts.end()) continue;
+            if (spec.frames != need->second) { error = "互動影格數錯誤"; return false; }
             Snapshot snap;
             if (!validateClip(extrasDir, spec, manifest, extraBudget, snap, error)) return false;
             snapshots[spec.id] = std::move(snap);
         }
+        for (auto& spec : extra.clips) {
+            auto need = optional.find(spec.id);
+            if (need == optional.end() || spec.frames != need->second) continue;
+            Snapshot snap;
+            std::string skip;
+            if (!validateClip(extrasDir, spec, manifest, extraBudget, snap, skip)) continue;
+            snapshots[spec.id] = std::move(snap);
+        }
         hasPoses = true;
+        error.clear();
     }
 
     croppedFrames = snapshots["stretch"].cropped;
