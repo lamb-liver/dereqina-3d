@@ -1155,6 +1155,8 @@ int main(int argc, char** argv) {
         if (morningHost.lines.size() != 1 || !morningLine(morningHost.lines.back()))
             return fail("first morning meeting greets");
         if (morning.lastMorning != "2026-12-25") return fail("morning day persisted in memory");
+        if (!morning.fakeClock || morning.fakeClock->hour != 8 || morning.fakeClock->day != 25)
+            return fail("fake morning clock");
         morningHost.now += 0.05;
         morning.tick();
         if (morningHost.lines.size() != 1) return fail("same session does not replay morning");

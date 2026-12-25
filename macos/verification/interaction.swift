@@ -339,7 +339,10 @@ func checkTimeAndReturn() throws {
     let evening = Date(timeIntervalSince1970: 1_700_000_000)
     let oldNow = PetRuntime.now
     let oldUptime = PetRuntime.uptime
-    var clock = oldUptime()
+    // checkDialogue advances its own fake uptime past the real clock and leaves
+    // Dialogue.lastShown there. Start far enough ahead that the 6 s cooldown
+    // and leftover hint deadline cannot swallow the morning line.
+    var clock = oldUptime() + 120
     PetRuntime.uptime = { clock }
     defer {
         PetRuntime.now = oldNow
@@ -358,13 +361,17 @@ func checkTimeAndReturn() throws {
         p.setupDiscoverabilityChrome()
         p.panel.alphaValue = 0
         p.panel.orderFrontRegardless()
+        p.hideHoverChrome()
         clock += 6
         p.dialogue.restore()
+        check(p.panel.isVisible && p.hintPanel != nil && p.hintView != nil, "speech chrome ready")
+        check(p.dialogue.candidate("morning", hour: 8, now: clock) != nil, "morning candidate ready")
     }
 
     ready()
     PetRuntime.now = { stamp(2026, 12, 25, 8, 0) }
     check(p.status.interactive && p.refuge == nil && p.reminderBanner == nil, "morning greet starts interactive")
+    check(p.localClock().hour == 8 && p.localDayKey() == "2026-12-25", "fake morning clock")
     check(p.maybeMorningGreet(now: clock), "first morning meeting greets")
     check(PetRuntime.defaults.string(forKey: "pet.lastMorningGreetDay") == "2026-12-25", "morning day persisted")
     let first = p.hintView?.text ?? ""

@@ -61,9 +61,11 @@ bool Companion::maybeMorningGreet(double now) {
     auto clock = localClock();
     auto day = localDayKey();
     if (!Rules::morningGreetDue(clock.hour, clock.minute, day, lastMorning)) return false;
+    // Keep the day unmarked until the line actually appears, so cooldown
+    // or a missing bubble can retry later the same morning.
+    if (!speak("morning")) return false;
     lastMorning = day;
     savePrefs();
-    speak("morning");
     previousLife = "greeting";
     life.remember("greeting");
     if (state == PetState::Idle && !seat && canAutonomous())

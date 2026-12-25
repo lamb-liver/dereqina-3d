@@ -25,8 +25,10 @@ extension Companion3D {
         guard Rules.morningGreetDue(hour: clock.hour, minute: clock.minute, today: day, lastGreeted: last) else {
             return false
         }
+        // Keep the day unmarked until the line actually appears, so cooldown
+        // or a missing bubble can retry later the same morning.
+        guard speak("morning") else { return false }
         PetRuntime.defaults.set(day, forKey: "pet.lastMorningGreetDay")
-        speak("morning")
         life.remember("greeting")
         if state == .idle && seat == nil && canAutonomous {
             enterState(.action, clip: "greeting", now: now, autonomous: true)
