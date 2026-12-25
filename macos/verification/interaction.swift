@@ -258,6 +258,9 @@ func checkDialogue() throws {
     check(PetTouch.zone(x:0.5,y:0.90,seated:false,zones:HitZones()) == .head, "missing beret keeps head")
     check(PetTouch.beret.reply == "nuzzle" && PetTouch.head.reply == "nuzzle", "hat tap still nuzzles")
     check(PetTouch.zone(x:0.50,y:0.87,seated:false,zones:p.pack.hitZones) == .beret, "canonical hat click is beret")
+    check(PetTouch.zone(x:0.50,y:0.88,seated:false,zones:p.pack.hitZones).isHeadPat, "canonical pat point stays in head band")
+    check(PetTouch.zone(x:0.35,y:0.68,seated:true,zones:p.pack.hitZones).isHeadPat, "seated pat point stays in head band")
+    check(!PetTouch.coat.isHeadPat && !PetTouch.shoulder.isHeadPat, "body zones are not head pats")
     for width: CGFloat in [108,144,180,216] {
         for x in [area.minX,area.maxX-width] {
             let pet = CGRect(x:x,y:area.maxY-234,width:width,height:234)

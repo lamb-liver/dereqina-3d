@@ -77,6 +77,12 @@ int main(int argc, char** argv) {
         if (std::string(touchReply(PetTouch::Beret)) != "nuzzle" ||
             std::string(touchReply(PetTouch::Head)) != "nuzzle")
             return fail("hat and head taps still nuzzle");
+        if (!headPatZone(PetTouch::Head) || !headPatZone(PetTouch::Beret) ||
+            headPatZone(PetTouch::Coat) || headPatZone(PetTouch::Shoulder))
+            return fail("hat counts as head pat");
+        if (!headPatZone(touchZone(0.5, 0.88, false, beret)) ||
+            !headPatZone(touchZone(0.5, 0.68, true, beret)))
+            return fail("canonical pat points stay in the head band");
         Rules::TapRepeat streak;
         if (streak.note("head", 0) || streak.note("head", 1.0) || !streak.note("head", 2.0))
             return fail("third same-zone tap teases");

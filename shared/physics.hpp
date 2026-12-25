@@ -226,6 +226,10 @@ inline PetTouch touchZone(double x, double y, bool seated, const HitZones& zones
     return PetTouch::Coat;
 }
 
+inline bool headPatZone(PetTouch z) {
+    return z == PetTouch::Head || z == PetTouch::Beret;
+}
+
 inline const char* touchReply(PetTouch z) {
     switch (z) {
     case PetTouch::Head: return "nuzzle";

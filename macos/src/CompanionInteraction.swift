@@ -121,6 +121,8 @@ enum PetTouch: String {
         case .rightShoe: return "rightShoe"
         }
     }
+    // Hat and hair share the same pat/stroke band. Dialogue still uses `name`.
+    var isHeadPat: Bool { self == .head || self == .beret }
 }
 
 // Drag callbacks and scheduled samples share one monotonic timeline.

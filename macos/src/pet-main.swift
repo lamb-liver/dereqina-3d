@@ -2101,7 +2101,7 @@ final class Companion3D: NSObject, NSApplicationDelegate {
         guard var offset = held, !interaction.wonStroke else { return }
         if !dragged {
             let head = strokesEnabled && !quiet && !reduceMotionEnabled && canRespond &&
-                candidate?.zone == .head && pointerOverHead(point) && canPatHead()
+                candidate?.zone.isHeadPat == true && pointerOverHead(point) && canPatHead()
             guard interaction.startsDrag(dx:point.x-grabStart.x, dy:point.y-grabStart.y,
                                          width:panel.frame.width, allowHead:head) else {
                 lastPointer = point
