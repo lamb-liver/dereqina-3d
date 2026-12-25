@@ -56,7 +56,8 @@ int main(int argc, char** argv) {
     if (walkEaseFactor(1.2, 0.05) >= 0.30) return fail("easing stop");
     if (std::abs(stridePlaybackRate(25.3, 50.6) - 0.5) > 0.02) return fail("stride sync");
     if (edgeApproachFactor(8, 144) >= 0.55) return fail("edge decelerate");
-    if (crossfadeSeconds(false) < 0.10 || crossfadeSeconds(false) > 0.16) return fail("crossfade window");
+    if (crossfadeSeconds(false) < 0.14 || crossfadeSeconds(false) > 0.22) return fail("crossfade window");
+    if (crossfadeSeconds(false, true) < 0.10 || crossfadeSeconds(false, true) > 0.14) return fail("gait crossfade window");
     if (crossfadeSeconds(true) != 0) return fail("instant landing cut");
 
     TurnGate gate;
