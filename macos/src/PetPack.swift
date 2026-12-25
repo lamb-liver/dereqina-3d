@@ -19,6 +19,21 @@ struct PackClipSpec: Codable {
     let frameFiles: [String]
 }
 
+struct HitZones: Codable {
+    var standHeadY = 0.765
+    var seatHeadY = 0.57
+    var standShoeY = 0.28
+    var seatShoeY = 0.30
+    var shoulderY = 0.42
+    var shoulderX = 0.089
+}
+
+struct CharacterManifest: Codable {
+    var id: String = "dereqina"
+    var label: String = "德蕾琪娜"
+    var hitZones: HitZones?
+}
+
 struct PackManifest: Codable {
     let schema: String
     let label: String
@@ -241,6 +256,8 @@ private final class PackReader {
 final class PetPack {
     let rootURL: URL
     let manifest: PackManifest
+    let characterId: String
+    let hitZones: HitZones
     // An uninterrupted round trip needs idle plus three clips per direction.
     // Custom packs and unrelated animation combinations keep the six-clip limit.
     static let gaitSet: Set<String> = ["idle","start","walk","stop","rightstart","rightwalk","rightstop"]
@@ -296,6 +313,15 @@ final class PetPack {
             else { throw PackIssue("manifest.json 格式、版本、尺寸、錨點或播放速率有誤") }
         guard m.clips.count <= 64 else { throw PackIssue("基礎清單超過 64 段動作") }
         manifest = m
+        let characterURL = rootURL.appendingPathComponent("character.json")
+        if let data = try? Data(contentsOf: characterURL),
+           let decoded = try? JSONDecoder().decode(CharacterManifest.self, from: data) {
+            characterId = decoded.id.isEmpty ? "dereqina" : decoded.id
+            hitZones = decoded.hitZones ?? HitZones()
+        } else {
+            characterId = "dereqina"
+            hitZones = HitZones()
+        }
         var ids = Set<String>()
         for s in m.clips {
             guard !s.id.isEmpty, ids.insert(s.id).inserted else { throw PackIssue("片段名稱重複或空白") }

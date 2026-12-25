@@ -20,7 +20,15 @@
 
 ## 不做
 
-新掙扎動作、對話、重繪、減格、相鄰影格像素混合。角色筆記還沒到，不替她加戲。
+新掙扎動作、對話、重繪、減格、相鄰影格像素混合。角色依據見 [character-notes.md](character-notes.md)，這版不替她加戲。
+
+## 這版實際改了什麼
+
+- 坐姿失去支撐後改播 `flight`
+- 副螢幕休息改 `idle`，錨點改回腳底
+- Linux／Windows 坐姿按下未拖不再切成站姿 `look`
+- 坐姿互動結束接到第 24 格；收步與回坐姿循環找接近格
+- 新增 `macos/pack/character.json`，不改 `manifest.json` 雜湊
 
 ## 回退
 

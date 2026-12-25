@@ -54,7 +54,7 @@ final class Pet3DView: NSView {
     var emote: EmoteParticle? { didSet { invalidateFrame() } }
     var shadowYFrac: CGFloat {
         guard let p = companion, let pack = p.pack else { return 0.032 }
-        return CGFloat(p.seat != nil || p.refuge != nil ? pack.manifest.seatYFrac : pack.manifest.footYFrac)
+        return CGFloat(p.seat != nil ? pack.manifest.seatYFrac : pack.manifest.footYFrac)
     }
     var squashX: CGFloat = 1
     var squashY: CGFloat = 1
@@ -66,7 +66,7 @@ final class Pet3DView: NSView {
         let clearance = max(0, p.position.y - p.floorOrigin(in: area))
         let pose = contactShadowPose(clearance: Double(clearance), panelH: Double(bounds.height),
                                      motion: p.walkSpeed, squashY: Double(squashY),
-                                     seated: p.seat != nil || p.refuge != nil)
+                                     seated: p.seat != nil)
         if p.dragged { return CGFloat(pose.alpha) * max(0, 1 - clearance / 36.0) / max(0.05, 1 - min(1, clearance / max(40, bounds.height * 0.65))) }
         return CGFloat(pose.alpha)
     }

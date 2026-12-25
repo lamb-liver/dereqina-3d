@@ -94,10 +94,10 @@ struct PettingDetector {
 
 enum PetTouch {
     case head, shoulder, coat, leftShoe, rightShoe
-    static func zone(x:CGFloat,y:CGFloat,seated:Bool) -> Self {
-        if y >= (seated ? 0.57:0.765) { return .head }
-        if y < (seated ? 0.30:0.28) { return x<0.5 ? .leftShoe:.rightShoe }
-        if !seated && y>0.42 && abs(x-0.5)>0.089 { return .shoulder }
+    static func zone(x:CGFloat,y:CGFloat,seated:Bool, zones: HitZones = HitZones()) -> Self {
+        if y >= (seated ? zones.seatHeadY : zones.standHeadY) { return .head }
+        if y < (seated ? zones.seatShoeY : zones.standShoeY) { return x<0.5 ? .leftShoe:.rightShoe }
+        if !seated && y>zones.shoulderY && abs(x-0.5)>zones.shoulderX { return .shoulder }
         return .coat
     }
     var reply:String {

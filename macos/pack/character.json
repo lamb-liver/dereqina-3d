@@ -1,0 +1,13 @@
+{
+  "id": "dereqina",
+  "label": "德蕾琪娜",
+  "officialName": "德蕾琪娜・挽晝",
+  "hitZones": {
+    "standHeadY": 0.765,
+    "seatHeadY": 0.57,
+    "standShoeY": 0.28,
+    "seatShoeY": 0.30,
+    "shoulderY": 0.42,
+    "shoulderX": 0.089
+  }
+}

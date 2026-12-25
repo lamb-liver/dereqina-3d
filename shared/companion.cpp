@@ -257,12 +257,10 @@ void Companion::enterState(PetState next, const std::string& clip, double now, i
     bool instant = next == PetState::Landing || (state == PetState::Falling && next == PetState::Landing);
     bool nextFlip = !pack.hasPoses && !facingLeft && (clip == "start" || clip == "walk" || clip == "stop");
     std::string prevClip = shown ? shown->spec.id : "";
-    // Returning to a looping idle should resume near the pose we left, not snap to frame 0.
-    if (next == PetState::Idle && firstFrame == 0 && shown && c.spec.loop && shown->spec.id != c.spec.id && !shown->mask.empty() && !c.mask.empty()) {
-        int best = 0;
+    auto closestFrame = [&](int lo, int hi, int step) {
+        int best = target;
         double bestScore = 1e9;
-        int step = std::max(1, c.spec.frames / 30);
-        for (int i = 0; i < c.spec.frames; i += step) {
+        for (int i = lo; i <= hi; i += std::max(1, step)) {
             double score = 0;
             int samples = 0;
             for (int y = 0; y < c.spec.maskHeight; y += 4) {
@@ -278,7 +276,18 @@ void Companion::enterState(PetState next, const std::string& clip, double now, i
             score = samples ? score / samples : 1;
             if (score < bestScore) { bestScore = score; best = i; }
         }
-        target = best;
+        return best;
+    };
+    // Returning to a loop should resume near the pose we left, not snap to frame 0.
+    if ((next == PetState::Idle || next == PetState::Perched) && firstFrame == 0 && shown && c.spec.loop &&
+        shown->spec.id != c.spec.id && !shown->mask.empty() && !c.mask.empty()) {
+        target = closestFrame(0, c.spec.frames - 1, std::max(1, c.spec.frames / 30));
+    }
+    if (next == PetState::StopWalk && firstFrame == 0 && shown && !shown->mask.empty() && !c.mask.empty()) {
+        bool early = state == PetState::StartWalk && shownIndex < 8;
+        int lo = early ? 10 : 0;
+        int hi = std::min(c.spec.frames - 1, early ? 17 : 9);
+        if (lo <= hi) target = closestFrame(lo, hi, 1);
     }
     bool blend = shown && Polish::allowCrossfade(shownFlip, nextFlip, prevClip, asset, instant, motionReduced());
     if (blend) {
@@ -449,7 +458,7 @@ void Companion::trigger(const std::string& clipID) {
 }
 
 void Companion::grab(Pt p) {
-    grabbedZone = touchZone((p.x - position.x) / panelW(), (p.y - position.y) / panelH(), seat.has_value());
+    grabbedZone = touchZone((p.x - position.x) / panelW(), (p.y - position.y) / panelH(), seat.has_value(), pack.hitZones);
     curiosity.reset(5);
     motion = FollowThrough();
     social.rest();
@@ -597,7 +606,7 @@ void Companion::dropToFloor(double now, DropCause cause, double downward, double
     double start = 31;
     if (shown) {
         double progress = double(shownIndex) / std::max(1, shown->spec.frames - 1);
-        if (shown->spec.id == "perch" || shown->spec.id == "swing" || shown->spec.id == "seatpat") start = 0;
+        if (shown->spec.id == "perch" || shown->spec.id == "swing" || shown->spec.id == "seatpat") start = 31;
         else if (shown->spec.id == "rise") start = progress * 35;
         else if (shown->spec.id == "sit") start = (1 - progress) * 35;
     }
@@ -605,6 +614,15 @@ void Companion::dropToFloor(double now, DropCause cause, double downward, double
                   std::max(area.minX(), area.maxX() - panelW()));
     drop = plan;
     facingLeft = false;
+    bool seatedFall = shown && (shown->spec.id == "perch" || shown->spec.id == "swing" ||
+                                shown->spec.id == "seatpat" || shown->spec.id == "sit");
+    if (seatedFall && pack.hasPoses) {
+        LoadedClip& flight = pack.clip("flight");
+        if (flight.spec.id == "flight" && flight.spec.frames >= 8) {
+            enterState(PetState::Falling, "flight", now, 0);
+            return;
+        }
+    }
     LoadedClip& rise = pack.clip("rise");
     bool valid = rise.spec.id == "rise" && rise.spec.frames >= 12;
     enterState(PetState::Falling, valid ? "rise" : "idle", now, valid ? plan.index(0, rise.spec.frames) : 0);
@@ -1183,7 +1201,7 @@ void Companion::restOnDisplay(const ScreenInfo& display, double now) {
     shielded = false;
     position = {display.visible.maxX() - panelW() - 14, floorOrigin(display.visible), panelW(), panelH()};
     host->place(position);
-    enterState(PetState::Perched, "perch", now);
+    enterState(PetState::Idle, "idle", now);
     host->setVisible(true);
 }
 
@@ -1248,7 +1266,7 @@ SpriteXform Companion::spriteXform() const {
     xf.scaleY = squash.scaleY;
     xf.tiltDeg = dragTilt;
     xf.pivotX = 0.5;
-    xf.pivotY = (seat || refuge) ? pack.manifest.seatYFrac : pack.manifest.footYFrac;
+    xf.pivotY = seat ? pack.manifest.seatYFrac : pack.manifest.footYFrac;
     return xf;
 }
 
@@ -1273,9 +1291,9 @@ void Companion::render(Canvas& canvas) {
 #endif
     canvas.clear();
     double clearance = std::max(0.0, position.y - floorOrigin(screen.visible));
-    ShadowPose shadow = contactShadowPose(clearance, panelH(), std::abs(walkSpeed), squash.scaleY, seat.has_value() || refuge.has_value());
+    ShadowPose shadow = contactShadowPose(clearance, panelH(), std::abs(walkSpeed), squash.scaleY, seat.has_value());
     if (dragged) shadow.alpha *= std::max(0.0, 1 - clearance / 36.0) / std::max(0.05, 1 - clampd(clearance / std::max(40.0, panelH() * 0.65), 0, 1));
-    double yFrac = (seat || refuge) ? pack.manifest.seatYFrac : pack.manifest.footYFrac;
+    double yFrac = seat ? pack.manifest.seatYFrac : pack.manifest.footYFrac;
     if (sillGuide || insideShelf) drawSillGuide(canvas, yFrac, sillGuide.has_value());
     drawContactShadow(canvas, yFrac, shadow.alpha, shadow.width, shadow.height);
     SpriteXform xf = spriteXform();
@@ -1479,7 +1497,7 @@ void Companion::tick() {
     }
     if (held) {
         if (dragged) updateHeldPose(now);
-        else if (canClick() && pack.hasPoses) {
+        else if (canClick() && pack.hasPoses && !seat) {
             LoadedClip& look = pack.clip("look");
             if (look.spec.id == "look") setSample(look, std::min(look.spec.frames - 1, 2), false);
         }
@@ -1498,6 +1516,11 @@ void Companion::tick() {
     if (hop && state == PetState::Hopping) frameIndex = hop->index(clipTime, clip.spec.frames);
     else if (drop && (state == PetState::Falling || state == PetState::Landing) && activeClipID == "rise")
         frameIndex = drop->index(clipTime, clip.spec.frames);
+    else if (drop && (state == PetState::Falling || state == PetState::Landing) && activeClipID == "flight") {
+        double u = clampd(clipTime / std::max(0.01, drop->contactTime()), 0, 1);
+        frameIndex = std::min(clip.spec.frames - 1, int(std::lround(u * (clip.spec.frames - 1))));
+        finished = false;
+    }
     else if (activeClipID == "stretch" && pack.stretchLimit() >= 0) {
         double end = pack.stretchLimit();
         double t = clipTime * clip.spec.fps;
@@ -1638,8 +1661,12 @@ void Companion::tick() {
         if (invalidSeatSince >= 0) return;
         if (activeClipID == "swing" || activeClipID == "seatpat") {
             if (finished || clipTime >= dur || !canClick()) {
-                nextSwing = rnd(5.5, 11);
-                enterState(PetState::Perched, "perch", now);
+                bool complete = canClick() && (finished || clipTime >= dur);
+                if (complete) nextSwing = rnd(5.5, 11);
+                int phase = 0;
+                LoadedClip& perch = pack.clip("perch");
+                if (complete && activeClipID == "seatpat" && pack.hasPoses && perch.spec.frames > 24) phase = 24;
+                enterState(PetState::Perched, "perch", now, phase);
             }
             return;
         }
