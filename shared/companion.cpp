@@ -1,5 +1,6 @@
 #include "companion.hpp"
 #include "motion.hpp"
+#include "rules.hpp"
 #include "version.hpp"
 #include <algorithm>
 #include <cmath>
@@ -987,7 +988,7 @@ int Companion::localHour() const {
 
 std::string Companion::nextLifeAction() {
     int hour = localHour();
-    if (hour >= 6 && hour <= 10) {
+    if (Rules::morningHour(hour)) {
         std::time_t t = std::time(nullptr);
         std::tm tm{};
 #ifdef _WIN32

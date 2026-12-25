@@ -4,6 +4,7 @@
 #include "../../shared/physics.hpp"
 #include "../../shared/pack.hpp"
 #include "../../shared/polish.hpp"
+#include "../../shared/rules.hpp"
 #include "../../shared/product.hpp"
 #include "../../shared/safety.hpp"
 #include "../../shared/shield.hpp"
@@ -50,6 +51,32 @@ int main(int argc, char** argv) {
     if (plan.duration() <= 0 || plan.remaining(0) < 199) return fail("drop plan");
     if (touchZone(0.5, 0.9, false) != PetTouch::Head || touchZone(0.2, 0.1, false) != PetTouch::LeftShoe)
         return fail("touch zones");
+    if (Rules::zoneAt(0.5, 0.9, false) != PetTouch::Head || Rules::zoneAt(0.2, 0.1, false) != PetTouch::LeftShoe)
+        return fail("shared zone rule");
+    if (std::string(Rules::zoneName(PetTouch::Head)) != "head") return fail("zone name");
+    if (!Rules::morningHour(6) || !Rules::morningHour(10) || Rules::morningHour(11) || Rules::morningHour(5))
+        return fail("morning hours");
+    if (!Rules::sleepyHour(23) || !Rules::sleepyHour(5) || Rules::sleepyHour(6) || Rules::sleepyHour(22))
+        return fail("sleepy hours");
+    if (Rules::dayPart(7) != Rules::DayPart::Morning || Rules::dayPart(14) != Rules::DayPart::Day ||
+        Rules::dayPart(19) != Rules::DayPart::Evening || Rules::dayPart(1) != Rules::DayPart::Night)
+        return fail("day part");
+    {
+        Rules::LineMemory lines;
+        if (!lines.allows("加油")) return fail("first line allowed");
+        lines.remember("加油");
+        if (lines.allows("加油") || lines.allows("小德蕾琪娜不知道喔～")) return fail("line cooldown");
+        lines.tick(6.0);
+        if (lines.allows("加油")) return fail("recent line stays blocked");
+        if (!lines.allows("小德蕾琪娜不知道喔～")) return fail("fresh line after cooldown");
+        lines.remember("小德蕾琪娜不知道喔～");
+        lines.tick(6.0);
+        lines.remember("今天也一起加油");
+        lines.tick(6.0);
+        if (lines.allows("加油") || lines.allows("小德蕾琪娜不知道喔～") || lines.allows("今天也一起加油"))
+            return fail("last three lines stay blocked");
+        if (!lines.allows("回來啦")) return fail("fourth line allowed");
+    }
     if (pet.pack.characterId != "dereqina") return fail("character id");
     if (std::abs(pet.pack.hitZones.standHeadY - 0.765) > 1e-9) return fail("character hit zones");
     DropPlan seatedDrop(DropCause::LostSupport, 180, 1, 40, 0, 100, 80, 0, 1800);

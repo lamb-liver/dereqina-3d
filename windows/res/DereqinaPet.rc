@@ -14,8 +14,8 @@ BEGIN
     BEGIN
       VALUE "FileDescription", "德蕾琪娜 3D"
       VALUE "ProductName", "德蕾琪娜 3D"
-      VALUE "FileVersion", "0.8.2"
-      VALUE "ProductVersion", "0.8.2"
+      VALUE "FileVersion", "0.8.4"
+      VALUE "ProductVersion", "0.8.4"
       VALUE "OriginalFilename", "DereqinaPet.exe"
     END
   END

@@ -109,6 +109,15 @@ enum PetTouch {
         case .rightShoe: return "leftboot"
         }
     }
+    var name: String {
+        switch self {
+        case .head: return "head"
+        case .shoulder: return "shoulder"
+        case .coat: return "coat"
+        case .leftShoe: return "leftShoe"
+        case .rightShoe: return "rightShoe"
+        }
+    }
 }
 
 // Drag callbacks and scheduled samples share one monotonic timeline.

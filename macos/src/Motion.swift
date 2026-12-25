@@ -177,9 +177,9 @@ struct BehaviorScheduler {
     }
     mutating func noteInteraction() { sinceInteract = 0 }
     mutating func updateMood(hour: Int, contacts: Int, idleAway: Double) {
-        if hour >= 23 || hour < 6 || idleAway >= 90 { mood = .sleepy }
+        if Rules.sleepyHour(hour) || idleAway >= 90 { mood = .sleepy }
         else if sinceInteract < 70 && contacts >= 3 { mood = .playful }
-        else if sinceInteract < 40 || (hour >= 6 && hour <= 10) { mood = .curious }
+        else if sinceInteract < 40 || Rules.morningHour(hour) { mood = .curious }
         else { mood = .relaxed }
     }
     func weight(_ clip: String, contacts: Int, stretch: Bool, poses: Bool) -> Double {

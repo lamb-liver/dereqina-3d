@@ -3,6 +3,7 @@
 #include <algorithm>
 #include <cmath>
 #include <optional>
+#include "rules.hpp"
 #include <string>
 #include <vector>
 
@@ -203,9 +204,9 @@ struct BehaviorScheduler {
     }
     void noteInteraction() { sinceInteract = 0; }
     void updateMood(int hour, int contacts, double idleAway) {
-        if (hour >= 23 || hour < 6 || idleAway >= 90) mood = Mood::Sleepy;
+        if (Rules::sleepyHour(hour) || idleAway >= 90) mood = Mood::Sleepy;
         else if (sinceInteract < 70 && contacts >= 3) mood = Mood::Playful;
-        else if (sinceInteract < 40 || (hour >= 6 && hour <= 10)) mood = Mood::Curious;
+        else if (sinceInteract < 40 || Rules::morningHour(hour)) mood = Mood::Curious;
         else mood = Mood::Relaxed;
     }
     double weight(const std::string& clip, int contacts, bool stretch, bool poses) const {
