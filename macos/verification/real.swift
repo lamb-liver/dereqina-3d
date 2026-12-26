@@ -6,7 +6,16 @@ for screen in NSScreen.screens {
         p.move(to:screen,fraction:0.5)
         p.requestWidth(144)
         tick(6)
-        let h=CGPoint(x:p.panel.frame.midX,y:p.panel.frame.minY+0.88*p.panel.frame.height)
+        // The top of an external canvas can be reserved for raised hands.
+        // Keep the original built-in probe. All grips must pass actual hit testing.
+        let f = p.panel.frame
+        let heights: [CGFloat] = p.pack.externalGrab ? [0.88, 0.618, 0.5] : [0.88]
+        let probes = heights.map { CGPoint(x: f.midX, y: f.minY + $0*f.height) }
+        guard let h = probes.first(where: { p.acceptsPointer(at: $0) }) else {
+            check(false, "no visible grab point")
+            continue
+        }
+        if h != probes[0] { print("PASS skipped transparent grab point") }
         let goal=CGPoint(x:box.midX,y:box.maxY-4)
         if goal.y-h.y<30 {continue}
         func mouse(_ type:NSEvent.EventType,_ pt:CGPoint)->NSEvent {

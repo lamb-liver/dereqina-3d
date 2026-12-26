@@ -1,0 +1,10 @@
+{
+  "sha256": "b302623ffbbbe40270e13a3c2785208e2dea801f900057fcd5fce5426ac2d58c",
+  "groups": [
+    {"names": ["Ctr_Ill_BowTie_001", "Ctr_Ill_BowTie_009", "Ctr_Ill_BowTie_011"], "gain": 0, "maxDegrees": 0},
+    {"names": ["Ctr_Ill_BowTie_003", "Ctr_Ill_BowTie_006"], "gain": 0.12, "maxDegrees": 2},
+    {"names": ["Ctr_Ill_BowTie_004", "Ctr_Ill_BowTie_007"], "gain": 0.20, "maxDegrees": 3},
+    {"names": ["Skn_Ill_Wings_New", "Skn_L_Wings_Root", "Skn_R_Wings_Root", "Ctr_L_Wings_01", "Ctr_R_Wings_01", "Ctr_L_Wings_02", "Ctr_R_Wings_02"], "gain": 0, "maxDegrees": 0},
+    {"names": ["Ctr_L_Wings_03", "Ctr_R_Wings_03", "Ctr_L_Wings_04", "Ctr_R_Wings_04", "Ctr_L_Wings_05", "Ctr_R_Wings_05", "Ctr_L_Wings_06", "Ctr_R_Wings_06"], "gain": 0.08, "maxDegrees": 1.5}
+  ]
+}

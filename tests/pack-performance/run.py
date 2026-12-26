@@ -18,7 +18,7 @@ def git(*args):
     return subprocess.check_output(['git', '-C', ROOT, *args]).decode()
 
 
-def compile_probe(temp, sha):
+def compile_probe(temp, sha, harness='main.swift'):
     def src(name):
         return git('show', sha + ':macos/src/' + name + '.swift')
 
@@ -44,8 +44,9 @@ def compile_probe(temp, sha):
     (temp / 'PetPack.swift').write_text(pack + (HERE / 'probes.swift').read_text())
     (temp / 'CharacterPack.swift').write_text(src('CharacterPack'))
     (temp / 'Safe.swift').write_text('import Foundation\nenum Polish {\n' + polish[start:end] + '\n}')
-    shutil.copyfile(HERE / 'main.swift', temp / 'main.swift')
-    subprocess.run(['swiftc', '-O', 'Safe.swift', 'PetPack.swift', 'CharacterPack.swift',
+    shutil.copyfile(HERE / harness, temp / 'main.swift')
+    flags = ['-D', 'MEMORY'] if harness == 'memory.swift' else []
+    subprocess.run(['swiftc', '-O', *flags, 'Safe.swift', 'PetPack.swift', 'CharacterPack.swift',
                     'main.swift', '-o', 'test'], cwd=temp, check=True)
 
 

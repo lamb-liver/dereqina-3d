@@ -84,7 +84,7 @@ struct Companion {
     Pt grabStart, lastPointer;
     DragMotion dragMotion;
     FollowThrough motion;
-    double liftTime = 0, dragTilt = 0;
+    double liftTime = 0, dragTilt = 0, lastGrabUpdate = 0;
     LandingSquash squash;
     DragSway sway;
     TurnGate turnGate;

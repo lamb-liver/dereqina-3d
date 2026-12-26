@@ -45,3 +45,18 @@ extension PetPack {
         }
     }
 }
+
+#if MEMORY
+extension PetPack {
+    func witnesses() -> [Witness] {
+        lock.withLock {
+            var result = [Witness(object: self)]
+            for item in cache.values {
+                result.append(Witness(object: item))
+                result += item.images.map { Witness(object: $0) }
+            }
+            return result
+        }
+    }
+}
+#endif

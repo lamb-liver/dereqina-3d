@@ -226,6 +226,7 @@ void PetPack::adopt(PetPack& other) {
     packDialogue = std::move(other.packDialogue);
     dialogueWarning = std::move(other.dialogueWarning);
     hasPoses = other.hasPoses;
+    externalGrab = other.externalGrab;
     error = std::move(other.error);
     croppedFrames = std::move(other.croppedFrames);
     snapshots = std::move(other.snapshots);
@@ -242,6 +243,7 @@ bool PetPack::load(const std::string& packDir, const std::string& extrasDir) {
     lruOrder.clear();
     failed.clear();
     hasPoses = false;
+    externalGrab = false;
     characterId = "dereqina";
     characterName = "德蕾琪娜";
     characterVersion.clear();
@@ -485,7 +487,10 @@ bool PetPack::load(const std::string& packDir, const std::string& extrasDir) {
                 }
                 if (extraOk) {
                     for (auto& kv : extraSnaps) snapshots[kv.first] = std::move(kv.second);
-                    if (!extraSnaps.empty()) hasPoses = snapshots.count("wriggle") || snapshots.count("nuzzle");
+                    if (!extraSnaps.empty()) {
+                        externalGrab = snapshots.count("wriggle") != 0;
+                        hasPoses = externalGrab || snapshots.count("nuzzle");
+                    }
                 }
             }
         }

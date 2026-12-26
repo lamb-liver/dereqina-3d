@@ -17,6 +17,7 @@ extension Companion3D {
         if held != nil {
             held = nil
             grabSpeech.end()
+            if sway.grip != nil { sway = DragSway() }
             view.dragTiltDeg = 0
             if dragged { dragged = false; dropToFloor(now:now) }
         }
@@ -137,7 +138,9 @@ extension Companion3D {
             if pack.hasPoses && canRespond && !effectiveLowPower {pack.prefetch("wind")}
             let fromSeat = seat != nil || ["perch","swing","seatpat","seattilt","sit"].contains(view.sample?.clip.spec.id ?? "")
             // A seated pose cannot stay in the air. Start the held pose at once.
-            liftTime = PetRuntime.uptime() - (fromSeat ? Rules.heldPoseDelay : 0)
+            if pack.externalGrab || sway.grip != nil { sway = DragSway() }
+            lastGrabUpdate = PetRuntime.uptime()
+            liftTime = lastGrabUpdate - (fromSeat ? Rules.heldPoseDelay : 0)
         }
         let now = PetRuntime.uptime()
         lastPointer = point
@@ -185,11 +188,12 @@ extension Companion3D {
         let v=dragMotion.velocity(at:now)
         let level=effectiveLowPower ? nil : motionResponse.sample(v,time:now,scale:panel.frame.width/144)
         if t >= 0 && canRespond && pack.hasPoses {
-            let name=level == nil ? "wriggle":"wind"
+            let wind = level != nil && pack.hasDragWind
+            let name = wind ? "wind" : "wriggle"
             let c = pack.clip(name)
             if c.spec.id == name {
-                let f = min(t,2.4) + max(0,t-2.4)*0.36
-                let index = (level ?? 0)*24 + Int(f*c.spec.fps)%24
+                let index = CompanionSchedule.heldFrame(time: t, fps: c.spec.fps,
+                    frames: c.spec.frames, level: wind ? level : nil, external: pack.externalGrab)
                 let switching = !["wind","wriggle"].contains(view.sample?.clip.spec.id ?? "")
                 let fromSeat = switching && ["perch","swing","seatpat","seattilt","sit"].contains(view.sample?.clip.spec.id ?? "")
                 if switching {
@@ -210,7 +214,13 @@ extension Companion3D {
         let speed = v.dx
         let clearance = screen.map { position.y - floorOrigin(in:$0.visibleFrame) } ?? 0
         let freedom = min(1,max(0,clearance/32))
-        sway.advance(vx: Double(speed), dt: 1.0/30.0, held: true, freedom: perch.preview == nil ? Double(freedom) : 0)
+        // Pointer events and timer ticks both call this method. Integrate elapsed time once.
+        let dt = pack.externalGrab ? max(0, now - lastGrabUpdate) : 1.0/30.0
+        lastGrabUpdate = now
+        if pack.externalGrab, let offset = held {
+            sway.grip = CGPoint(x: offset.x / panelSize.width, y: offset.y / panelSize.height)
+        }
+        sway.advance(vx: Double(speed), dt: dt, held: true, freedom: perch.preview == nil ? Double(freedom) : 0)
         view.dragTiltDeg = CGFloat(sway.angle)
         _ = inactivity.observe(now: now, userMoved: true)
         life.noteInteraction()
@@ -226,6 +236,7 @@ extension Companion3D {
         interaction.finish(at:now)
         previousTime = now
         if dragged, tryPerch(at:sitPoint,shown:shown,pointer:point) {
+            if sway.grip != nil { sway = DragSway() }
             respond("♪",.systemTeal)
             dragged = false
             grabSpeech.end()

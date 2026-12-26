@@ -250,6 +250,16 @@ func characterPackChecks() throws {
     check(p.dialogue.load(target) && !p.dialogue.usingCustom, "blank template stays quiet")
     p.facingLeft = false
     check(p.pack.hasClip("wriggle") && !p.pack.hasRightGait, "partial extras")
+    check(p.pack.externalGrab && !p.pack.hasDragWind && !builtin.externalGrab, "external grab provenance")
+    for tick in 0..<360 {
+        let time = Double(tick) / 30
+        let frame = CompanionSchedule.heldFrame
+        check(frame(time, 15, 1, nil, true) == 0, "one frame held fallback")
+        check(frame(time, 15, 24, nil, true) == tick / 2 % 24, "continuous external hold")
+        check(frame(time, 15, 240, 9, true) == 216 + tick / 2 % 24, "wind shares held phase")
+        let bundled = min(time, 2.4) + max(0, time - 2.4) * 0.36
+        check(frame(time, 15, 24, nil, false) == Int(bundled * 15) % 24, "bundled reaction timing")
+    }
     for (state,id) in [(PetState.startWalk,"start"),(.walk,"walk"),(.stopWalk,"stop")] {
         p.enterState(state,clip:id,now:PetRuntime.uptime())
         check(p.playbackID(id) == id && p.view.sample?.flipped == true, "mirrored " + id)

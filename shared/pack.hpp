@@ -63,6 +63,11 @@ public:
     std::string packDialogue, dialogueWarning;
     const int maxCachedClips = 4;
     bool hasPoses = false;
+    bool externalGrab = false;
+    bool hasDragWind() const {
+        auto it = snapshots.find("wind");
+        return it != snapshots.end() && it->second.spec.frames == 240;
+    }
     std::string error;
     std::vector<int> croppedFrames;
     int specCount() const { return int(snapshots.size()); }

@@ -310,9 +310,11 @@ final class PetPack {
     private var pinnedIDs: Set<String> = ["idle"]
     private var failed = Set<String>()
     private(set) var hasPoses=false
+    private(set) var externalGrab = false
     private(set) var builtInPoses = false
     var specCount: Int { snapshots.count }
     var hasRightGait: Bool { hasClip("rightstart") && hasClip("rightwalk") && hasClip("rightstop") }
+    var hasDragWind: Bool { snapshots["wind"]?.spec.frames == 240 }
     func hasClip(_ id: String) -> Bool { snapshots[id] != nil }
     var croppedFrames: [Int] { snapshots["stretch"]?.cropped ?? [] }
     // Only the existing clip is played. Keep one frame of clearance before contact.
@@ -514,7 +516,8 @@ final class PetPack {
                 let extraReader = PackReader(root: extraRoot.resolvingSymlinksInPath().standardizedFileURL)
                 if let poses = try? extraReader.validateAll(extra.clips.filter { checked[$0.id] == nil }, manifest: m) {
                     checked.merge(poses) { current, _ in current }
-                    hasPoses = checked["wriggle"] != nil || checked["nuzzle"] != nil
+                    externalGrab = checked["wriggle"] != nil
+                    hasPoses = externalGrab || checked["nuzzle"] != nil
                 }
             }
         }
