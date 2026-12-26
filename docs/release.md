@@ -38,6 +38,9 @@
 
 | 0.9.7 | `v0.9.7` | 更新七段動作與對話氣泡。 |
 | 0.9.8 | `v0.9.8` | 保留內海字體，修正 Windows 中文路徑，優化隱藏排程、待機快取與縮放。覆寫扭動與吹風影格；有台詞時不附帶表情或裝飾符號。揮手 greeting 留待 0.9.9。 |
+| 0.9.9 | `v0.9.9` | 覆寫 greeting v2 與 wriggle、wind、flight、settle、boot、leftboot 六段全身動作。 |
+
+0.9.9 沿用 0.9.8 的偏好、角色包、憑證與登入項目。回退時先結束桌寵，再換回完整的 [v0.9.8](https://github.com/lamb-liver/dereqina-3d/releases/tag/v0.9.8) 壓縮檔。保留使用者資料。合併後才打 `v0.9.9` 標籤。
 
 0.9.8 沿用 0.9.7 的偏好、角色包、憑證與登入項目。回退時先結束桌寵，再換回完整的 [v0.9.7](https://github.com/lamb-liver/dereqina-3d/releases/tag/v0.9.7) 壓縮檔。Windows 舊版請使用純英文路徑。保留使用者資料。
 
