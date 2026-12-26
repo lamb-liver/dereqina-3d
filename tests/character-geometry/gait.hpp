@@ -19,6 +19,17 @@ static double sole(const Companion& p,bool trailing=false,int row=301,int frame=
     return (p.facingLeft?centre:im.w-centre)*p.panelW()/im.w;
 }
 
+// Calibration belongs to this immutable preview pack. Cache source offsets,
+// never a clip pointer: the four-clip LRU may evict decoded frames.
+static double anchorX(const Companion& p,int frame) {
+    static std::map<std::string,std::vector<double>> table;
+    auto& values=table[p.shown->spec.id];
+    if(values.empty()) values.resize(p.shown->spec.frames,-1);
+    auto& x=values.at(frame);
+    if(x<0) x=sole(p,false,301,frame)/p.panelW();
+    return x*p.panelW();
+}
+
 // Candidate: use one timeline for movement and frame selection. Commit
 // pixels and position together, keeping physics on its original clock.
 static void presentStep(Probe& h) {
@@ -45,7 +56,7 @@ static void presentStep(Probe& h) {
         || (p.state==PetState::StopWalk && i<=10)) {
         double expected=p.state==PetState::StopWalk?
             gaitTravel("stop",2*i)*p.strideSpeed()/(30*.19):(i-first)*p.strideSpeed()/15;
-        double adjust=sole(p,false,301,first)-sole(p)-sign*expected;
+        double adjust=anchorX(p,first)-anchorX(p,i)-sign*expected;
         x+=clampd(adjust,-1.5,1.5);
     }
     // The final subpixel shoe correction must respect the same padded
@@ -221,6 +232,7 @@ static void testGait(Probe& h,Rect area,std::string mode,double fraction) {
         h.app->pet.widthPt=width;
         for(bool left:{true,false}) for(int at=edge?-2:-1;at<(edge?-1:18);at++) {
             if(live && !edge && at!=6) continue;
+            if(mode=="gait-dpi" && at!=6 && at!=14 && at!=-1) continue;
             Run a=reverseRun(h,area,left,at,false,live);
             double safe=std::max(0.,std::floor(fraction*h.app->pet.panelW())-std::ceil(4*h.app->pet.screen.scale));
             Run b=reverseRun(h,area,left,at,true,live,edge?safe:0);

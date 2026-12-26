@@ -1,4 +1,5 @@
 #pragma once
+#include <future>
 
 // A single preview panel and a modeless controller. Commands are applied
 // between ticks, so a resize cannot invalidate a clip during rendering.
@@ -23,9 +24,30 @@ struct Preview {
         auto& p=app.pet;
         p.host=&host;
         p.platform=Safety::Platform::Windows;
-        require(p.loadPack(U(exeDir()+L"\\pack"),U(exeDir()+L"\\Extras")),"pack / Extras");
+        // Loading may take seconds on the first read. Only the worker
+        // touches Companion until get() returns. HWND work stays here.
+        for(int id=102;id<=107;id++) EnableWindow(GetDlgItem(dialog,id),FALSE);
+        auto loading=std::async(std::launch::async,[&p]() {
+            return p.loadPack(U(exeDir()+L"\\pack"),U(exeDir()+L"\\Extras"));
+        });
+        while(loading.wait_for(std::chrono::milliseconds(0))!=std::future_status::ready) {
+            MSG msg;
+            while(PeekMessageW(&msg,nullptr,0,0,PM_REMOVE)) {
+                if(!IsDialogMessageW(dialog,&msg)) {TranslateMessage(&msg); DispatchMessageW(&msg);}
+            }
+            if(done) {
+                ShowWindow(dialog,SW_HIDE);
+                loading.wait();
+                return;
+            }
+            MsgWaitForMultipleObjects(0,nullptr,FALSE,40,QS_ALLINPUT);
+        }
+        require(loading.get(),"pack / Extras");
+        for(int id=102;id<=107;id++) EnableWindow(GetDlgItem(dialog,id),TRUE);
         require(p.pack.specCount()==29 && p.pack.hasRightGait(),"v0.9.8 pack");
-        fraction=margin(p);
+        // Measured by the packager against the exact bundled assets.
+        fraction=double(C_MARGIN_PX)/p.pack.manifest.frameWidth;
+        require(fraction>=0 && fraction<.5,"invalid margin");
         p.seenIntro=true;
         p.start(host.clock);
         p.mode=CompanionMode::Free;
@@ -38,14 +60,65 @@ struct Preview {
         setTransparent(app.panel,true);
         ShowWindow(app.panel,SW_SHOWNOACTIVATE);
     }
+    // Only use our own controller as a ledge. Do not enumerate other apps.
+    bool placeSeat() {
+        auto& p=app.pet;
+        Rect b=bounds(dialog);
+        bool room=!IsIconic(dialog) && b.maxY()+p.panelH()*(1-p.pack.manifest.seatYFrac)<=work.maxY()
+            && b.maxY()-p.panelH()*p.pack.manifest.seatYFrac>=work.y
+            && b.midX()>=work.x+p.panelW()*p.pack.manifest.sitXFrac
+            && b.midX()<=work.maxX()-p.panelW()*(1-p.pack.manifest.sitXFrac);
+        if(room && !p.seat) {
+            host.ledge=dialog;
+            room=p.tryPerch({b.midX(),b.maxY()},{},nullptr,{});
+            p.stayOnSill=true;
+            host.dirty=true;
+        }
+        if(!room) {
+            ShowWindow(app.panel,SW_HIDE);
+            message(L"請把面板移到螢幕中央，留出座位");
+            return false;
+        }
+        if(!IsWindowVisible(app.panel)) {
+            ShowWindow(app.panel,SW_SHOWNOACTIVATE);
+            host.dirty=true;
+        }
+        if(p.seat) p.land(b,b.midX());
+        return true;
+    }
+    void follow() {
+        if(route==4 && !restart && app.panel && placeSeat()) {
+            host.WinHost::place(app.pet.position);
+            if(host.dirty) presentStep(host);
+        }
+    }
     void reset() {
         auto& p=app.pet;
         route=int(SendDlgItemMessageW(dialog,102,CB_GETCURSEL,0,0));
         int widths[]={108,144,216};
         p.widthPt=widths[std::clamp(int(SendDlgItemMessageW(dialog,103,CB_GETCURSEL,0,0)),0,2)];
+        host.ledge=nullptr;
+        p.seat.reset();
+        p.stayOnSill=p.insideShelf=false;
         p.cancelPendingTurn();
         p.rest(host.clock);
-        host.batch=IsDlgButtonChecked(dialog,104)!=BST_CHECKED;
+        host.batch=route==4 || IsDlgButtonChecked(dialog,104)!=BST_CHECKED;
+        EnableWindow(GetDlgItem(dialog,104),route!=4);
+        EnableWindow(GetDlgItem(dialog,105),route!=4);
+        SetDlgItemTextW(dialog,108,route==4?L"拖動面板試坐窗沿。靠近邊界時會暫時隱藏角色。":
+            L"角色在桌面下方自動來回走動。切換選項會重新播放。");
+        ShowWindow(app.panel,SW_SHOWNOACTIVATE);
+        pending=-1;
+        paused=manual=restart=false;
+        SetDlgItemTextW(dialog,106,L"暫停");
+        deadline=mono();
+        p.previousTime=host.clock;
+        if(route==4) {
+            p.screen.visible=work;
+            p.position={work.midX(),p.floorOrigin(work),p.panelW(),p.panelH()};
+            follow();
+            return;
+        }
         double extra=route && host.batch?std::max(0.,std::floor(fraction*p.panelW())-std::ceil(4*p.screen.scale)):0;
         p.screen.visible={work.x-extra,work.y,work.w+2*extra,work.h};
         auto area=p.screen.visible;
@@ -54,24 +127,26 @@ struct Preview {
         double start=route==3?area.x+p.panelW()*.5:route?(left?area.x+speed*3.6+.01:maxX-speed*3.6-.01):area.midX()-p.panelW()/2;
         p.position={start,p.floorOrigin(work),p.panelW(),p.panelH()};
         p.facingLeft=left;
-        p.previousTime=host.clock;
         p.prevShown=nullptr;
         host.WinHost::place(p.position);
         require(p.planWalk(left?area.x:maxX,area,host.clock),"screen size");
         host.dirty=true;
         if(host.batch) presentStep(host);
-        pending=-1;
-        paused=manual=restart=false;
-        SetDlgItemTextW(dialog,106,L"暫停");
-        deadline=mono();
     }
     void step() {
         auto& p=app.pet;
         if(restart) reset();
-        const double dt=1./30;
-        deadline+=dt;
-        if(deadline<mono()-dt) deadline=mono()+dt;
+        const double dt=host.interval();
+
         if(paused) { message(L"已暫停"); return; }
+        if(route==4) {
+            if(!placeSeat()) return;
+            host.clock+=dt;
+            host.advance();
+            presentStep(host);
+            message(p.state==PetState::SitDown?L"坐下中":L"坐窗沿    ·    跟隨控制面板");
+            return;
+        }
         Rect area=p.screen.visible;
         if(!p.walking() && !p.deferredWalk) {
             left=!left;
@@ -112,7 +187,7 @@ static INT_PTR CALLBACK controller(HWND w,UINT msg,WPARAM wp,LPARAM lp) {
     auto d=reinterpret_cast<Preview*>(GetWindowLongPtrW(w,DWLP_USER));
     if(msg==WM_INITDIALOG) {
         SetWindowLongPtrW(w,DWLP_USER,lp);
-        for(auto item:{L"途中折返",L"靠左邊折返",L"靠右邊折返",L"長距離直走"})
+        for(auto item:{L"途中折返",L"靠左邊折返",L"靠右邊折返",L"長距離直走",L"坐窗沿"})
             SendDlgItemMessageW(w,102,CB_ADDSTRING,0,LPARAM(item));
         for(auto item:{L"小",L"中",L"大"}) SendDlgItemMessageW(w,103,CB_ADDSTRING,0,LPARAM(item));
         SendDlgItemMessageW(w,102,CB_SETCURSEL,3,0);
@@ -120,6 +195,15 @@ static INT_PTR CALLBACK controller(HWND w,UINT msg,WPARAM wp,LPARAM lp) {
         return TRUE;
     }
     if(!d) return FALSE;
+    if(msg==WM_WINDOWPOSCHANGED && d->route==4) d->follow();
+    if(msg==WM_DISPLAYCHANGE || (msg==WM_SETTINGCHANGE && wp==SPI_SETWORKAREA)) {
+        if(d->app.panel) {
+            auto screens=d->host.screens();
+            d->app.pet.screen=screens.front();
+            d->work=screens.front().visible;
+            d->restart=true;
+        }
+    }
     if(msg==WM_CLOSE) {d->done=true; return TRUE;}
     if(msg!=WM_COMMAND) return FALSE;
     switch(LOWORD(wp)) {
@@ -152,8 +236,13 @@ int WINAPI wWinMain(HINSTANCE instance,HINSTANCE,PWSTR,int) try {
             if(!IsDialogMessageW(d.dialog,&msg)) {TranslateMessage(&msg); DispatchMessageW(&msg);}
         }
         if(d.done) break;
-        if(d.restart || mono()>=d.deadline) d.step();
-        double wait=std::clamp(d.deadline-mono(),0.,.034);
+        if(d.restart || mono()>=d.deadline) {
+            d.step();
+            double next=d.host.interval();
+            d.deadline+=next;
+            if(d.deadline<mono()-next) d.deadline=mono()+next;
+        }
+        double wait=std::clamp(d.deadline-mono(),0.,.067);
         LARGE_INTEGER due;
         due.QuadPart=-std::max<LONGLONG>(1,LONGLONG(wait*1e7));
         if(d.paused) MsgWaitForMultipleObjects(0,nullptr,FALSE,INFINITE,QS_ALLINPUT);
@@ -162,7 +251,7 @@ int WINAPI wWinMain(HINSTANCE instance,HINSTANCE,PWSTR,int) try {
         else MsgWaitForMultipleObjects(0,nullptr,FALSE,DWORD(std::ceil(wait*1000)),QS_ALLINPUT);
     }
     if(timer) CloseHandle(timer);
-    DestroyWindow(d.app.panel);
+    if(d.app.panel) DestroyWindow(d.app.panel);
     DestroyWindow(d.dialog);
     ReleaseMutex(mutex);
     CloseHandle(mutex);

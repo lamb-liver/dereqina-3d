@@ -61,6 +61,15 @@ struct Probe : WinHost {
             }
         }
     }
+    // During steady cruise each image is held for two physics ticks.
+    // Keep the 30 Hz transition ticks while poses are blending.
+    double interval() const {
+        const auto& p=app->pet;
+        if(batch && p.state==PetState::Walk && !p.prevShown &&
+           std::abs(p.walkElapsed*15-std::round(p.walkElapsed*15))<1e-7)
+            return 1./15;
+        return 1./30;
+    }
     void frame(bool live) {
         MSG msg;
         while(PeekMessageW(&msg,nullptr,0,0,PM_REMOVE)) DispatchMessageW(&msg);
@@ -69,7 +78,7 @@ struct Probe : WinHost {
             double now=mono();
             clock+=now-last;
             last=now;
-        } else clock+=1./30;
+        } else clock+=interval();
         advance();
     }
 };
@@ -217,7 +226,13 @@ int main(int argc,char** argv) try {
     p.platform=Safety::Platform::Windows;
     require(p.loadPack("macos/pack","macos/Extras"),"pack (run from repo root)");
     require(p.pack.specCount()==29 && p.pack.hasRightGait(),"expected built-in v0.9.8 pack");
+    double started=mono();
     double fraction=margin(p);
+    if(argc==2 && std::string(argv[1])=="--measure-margin") {
+        printf("scan_ms=%.1f margin_px=%d\n",(mono()-started)*1000,
+               int(std::lround(fraction*p.pack.manifest.frameWidth)));
+        return 0;
+    }
     printf("clips=%d shared margin=%.3f\n",p.pack.specCount(),fraction);
     p.seenIntro=true;
     p.start(h.clock);
@@ -242,7 +257,13 @@ int main(int argc,char** argv) try {
     Rect area=p.screen.visible;
     printf("screens=%zu scale=%.3f work=%.0fx%.0f right=%d\n",h.screens().size(),p.screen.scale,area.w,area.h,p.pack.hasRightGait());
     if(argc==2 && std::string(argv[1]).find("gait")==0) {
-        testGait(h,area,argv[1],fraction);
+        if(std::string(argv[1])=="gait-dpi") {
+            for(double scale:{1.,1.25,1.5,1.75,2.}) {
+                p.screen.scale=scale;
+                printf("simulated DPI %.2f\n",scale);
+                testGait(h,area,"gait-dpi",fraction);
+            }
+        } else testGait(h,area,argv[1],fraction);
     } else for(int width:{108,144,216}) {
         p.widthPt=width;
         bool live=argc==2 && std::string(argv[1])=="live";
