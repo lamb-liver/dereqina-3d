@@ -69,13 +69,13 @@
 <a id="install"></a>
 ## 下載與安裝
 
-下表提供 **v0.9.9 正式版**。此版本仍顯示舊名稱「德蕾琪娜 3D」。更新前先結束舊版桌寵，再解壓完整的新版資料夾。
+下表提供 **v0.10.2 正式版**。從 v0.10.1 或更早版本升級時，請先結束舊版，移除舊的 `德蕾琪娜3D.app` 或舊執行檔，並保留偏好與使用者資料。
 
 | 系統需求與平台指南 | 下載檔案 | 解壓後啟動 |
 | --- | --- | --- |
-| [macOS 13 以上](macos/README.md) · Apple Silicon | [Dereqina3D-macOS-arm64-0.9.9.zip](https://github.com/lamb-liver/desktop-pet/releases/download/v0.9.9/Dereqina3D-macOS-arm64-0.9.9.zip) | 將 `德蕾琪娜3D.app` 移到「應用程式」後開啟 |
-| [Windows 10 1703 以上或 11](windows/README.md) · x64 | [DereqinaPet-windows-0.9.9.zip](https://github.com/lamb-liver/desktop-pet/releases/download/v0.9.9/DereqinaPet-windows-0.9.9.zip) | 解壓整個資料夾，保留同層的 `pack`、`Extras` 與 `fonts`，執行 `DereqinaPet.exe` |
-| [Linux](linux/README.md) · X11 | [dereqina-pet-linux-0.9.9.tar.gz](https://github.com/lamb-liver/desktop-pet/releases/download/v0.9.9/dereqina-pet-linux-0.9.9.tar.gz) | 保留同層資源，在解壓目錄執行 `./dereqina-pet` |
+| [macOS 13 以上](macos/README.md) · Apple Silicon | [DesktopPet-macOS-arm64-0.10.2.zip](https://github.com/lamb-liver/desktop-pet/releases/download/v0.10.2/DesktopPet-macOS-arm64-0.10.2.zip) | 將 `桌寵.app` 移到「應用程式」後開啟 |
+| [Windows 10 1703 以上或 11](windows/README.md) · x64 | [DesktopPet-windows-0.10.2.zip](https://github.com/lamb-liver/desktop-pet/releases/download/v0.10.2/DesktopPet-windows-0.10.2.zip) | 解壓後執行 `DesktopPet.exe` |
+| [Linux](linux/README.md) · X11 | [desktop-pet-linux-0.10.2.tar.gz](https://github.com/lamb-liver/desktop-pet/releases/download/v0.10.2/desktop-pet-linux-0.10.2.tar.gz) | 解壓後執行 `./desktop-pet` |
 
 macOS 版採臨時簽章，未經 Apple 公證。Windows 和 Linux 版未簽章，Windows SmartScreen 可能顯示警告。Linux 需要 X11，Wayland 工作階段需提供 XWayland。
 
@@ -83,7 +83,7 @@ macOS 版採臨時簽章，未經 Apple 公證。Windows 和 Linux 版未簽章�
 <details>
 <summary>如何核對下載檔？macOS 無法驗證開發者時怎麼辦？</summary>
 
-解壓前可用 macOS 的 `shasum -a 256 "檔名"`、Linux 的 `sha256sum "檔名"` 或 PowerShell 的 `Get-FileHash "檔名" -Algorithm SHA256`，對照[發行頁](https://github.com/lamb-liver/desktop-pet/releases/tag/v0.9.9)該檔案的 SHA-256。若不符請停止。雜湊只能確認檔案一致，仍須確認下載來源。
+解壓前可用 macOS 的 `shasum -a 256 "檔名"`、Linux 的 `sha256sum "檔名"` 或 PowerShell 的 `Get-FileHash "檔名" -Algorithm SHA256`，對照[發行頁](https://github.com/lamb-liver/desktop-pet/releases/tag/v0.10.2)該檔案的 SHA-256。若不符請停止。雜湊只能確認檔案一致，仍須確認下載來源。
 
 若 macOS 無法驗證開發者，請先核對來源與建置內容。只有在確定信任這份 App 時，才依 [Apple 開啟 App 的說明](https://support.apple.com/zh-tw/102445) 操作。
 
@@ -96,9 +96,15 @@ macOS 版採臨時簽章，未經 Apple 公證。Windows 和 Linux 版未簽章�
 
 <a id="updates"></a>
 <details>
-<summary><strong>v0.9.9 動作預覽與 v0.9.8 正式版</strong></summary>
+<summary><strong>v0.10.2 正式版與近期更新</strong></summary>
 
-**v0.9.9 預覽**　更新左靴、右靴、抓起扭動、吹風、空中放手與窗沿坐下的銜接動作，沿用原本的操作方式。[查看動作變更](https://github.com/lamb-liver/desktop-pet/pull/23)
+**v0.10.2 正式版**　三平台更名為「桌寵」，並加入 Windows 窗沿與步態驗證工具。正式程式仍沿用既有定位方式。[查看變更](https://github.com/lamb-liver/desktop-pet/pull/26)
+
+**v0.10.1**　加入角色匯出與接地驗收，外部角色以抓點為中心晃動。切換角色時追測存活物件與常駐記憶體。[查看變更](https://github.com/lamb-liver/desktop-pet/pull/25)
+
+**v0.10.0**　角色包改在背景驗證後切換。切換失敗會提示原因，原本的角色繼續留在桌面。並補上選單、載入與快取的效能基準。[查看變更](https://github.com/lamb-liver/desktop-pet/pull/24)
+
+**v0.9.9**　重渲左靴、右靴、抓起扭動、吹風、空中放手與窗沿坐下六段全身動作。[查看變更](https://github.com/lamb-liver/desktop-pet/pull/23)
 
 **v0.9.8 正式版**
 
@@ -106,30 +112,14 @@ macOS 版採臨時簽章，未經 Apple 公證。Windows 和 Linux 版未簽章�
 - Windows 支援中文路徑，修正雙螢幕桌面誤觸全螢幕避讓，以及滑鼠移到懸浮工具列時按不到「⋯」的問題。
 - 減少待機影格的記憶體用量和縮放運算。Windows 收起角色後暫停動畫，保留提醒和自動恢復。
 
-[本版完整變更](https://github.com/lamb-liver/desktop-pet/compare/v0.9.7...v0.9.8) · [發行紀錄](https://github.com/lamb-liver/desktop-pet/releases) · [Windows 效能實測](#performance)
+[v0.10.2 完整變更](https://github.com/lamb-liver/desktop-pet/compare/v0.10.1...v0.10.2) · [發行紀錄](https://github.com/lamb-liver/desktop-pet/releases) · [Windows 效能實測](#performance)
 
 </details>
 
 <a id="development"></a>
 ## 開發進度
 
-以下改動正在審查。想直接使用桌寵，請選上方的[正式版下載](#install)。
-
-| 版本 | 可以試什麼 |
-| --- | --- |
-| [v0.9.9](https://github.com/lamb-liver/desktop-pet/pull/23) | 點左右靴、拖起德蕾琪娜再放手，觀察六段動作的銜接。 |
-| [v0.10.0](https://github.com/lamb-liver/desktop-pet/pull/24) | 在背景檢查角色包。切換失敗會提示原因，原本的角色繼續留在桌面。 |
-| [v0.10.1](https://github.com/lamb-liver/desktop-pet/pull/25) | 外部角色以抓點為中心晃動。抓久了仍維持原動畫速度。[菲歐妮試作紀錄](docs/0.10/results/B/README.md)收錄製作工具與接地檢查，模型及角色包未隨附。 |
-| [v0.10.2](https://github.com/lamb-liver/desktop-pet/pull/26) | 三平台顯示名稱統一為「桌寵」。加入 Windows 窗沿、折返與縮放測試工具，正式程式仍沿用既有定位方式。 |
-
-從 v0.10.2 候選版開始，macOS 開啟 `桌寵.app`，Windows 執行 `DesktopPet.exe`，Linux 執行 `./desktop-pet`。內建角色仍是德蕾琪娜。原有設定位置、台詞及帳號連動都保留。蕾米埃爾的泳裝造型排在 v0.11 驗證。
-
-<details>
-<summary>參與試用與驗收</summary>
-
-Windows 測試請看[分版實機交接](docs/0.10/windows-handoff.md)，依 PR 取得對應成品。開發者可以查閱[幾何與接地測試](docs/0.10/results/C/FIO-01.md)、[切換角色時的記憶體量測](docs/0.10/results/D/memory.md)與[四線規劃](docs/0.10/README.md)。
-
-</details>
+蕾米埃爾的泳裝造型排在 v0.11 驗證。其餘規劃見[0.10 四線並行規劃](docs/0.10/README.md)。
 
 <a id="performance"></a>
 ## Windows 效能實測
