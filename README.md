@@ -205,7 +205,7 @@ macOS 版不要求螢幕錄製權限。桌寵沒有遙測或自動上傳截圖�
 | 查看更新或下載舊版 | [發行紀錄](https://github.com/lamb-liver/dereqina-3d/releases) · [版本變更與回退](docs/release.md) |
 | 自行建置與測試 | [macOS 建置](macos/README.md#建置與啟動) · [Windows 交叉編譯](windows/README.md#從原始碼重建) · [Linux 建置](linux/README.md#建置) · [CI](.github/workflows/ci.yml) |
 | 了解程式與動作設計 | [專案架構](docs/architecture.md) · [渲染規格](docs/render-spec.md) · [角色筆記](docs/character-notes.md) · [動作檢查](docs/audit-motion.md) |
-| 追蹤開發計畫 | [路線圖](docs/roadmap.md) · [0.9 互動計畫](docs/plan-0.9.md) · [歷史計畫與審查](docs/) |
+| 追蹤開發計畫 | [0.10 四線並行規劃](docs/0.10/README.md) · [路線圖](docs/roadmap.md) · [0.9 互動計畫](docs/plan-0.9.md) · [歷史計畫與審查](docs/) |
 
 <a id="rights"></a>
 ## 授權與素材權利
