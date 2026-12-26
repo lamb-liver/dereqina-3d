@@ -19,10 +19,11 @@ extension Companion3D {
         if !quiet && !passThrough && !menuOpen && (notice != nil || hoverEnergyHint || now >= hintHideAt),
            let line = dialogue.candidate(event, hour: hour, now: now) {
             let text = notice.map { $0 + " · " + line } ?? line
-            let size = CGSize(width: PetHintView.width(for: text, dialogue: notice == nil), height: 30)
+            let size = CGSize(width: PetHintView.width(for: text, dialogue: notice == nil, showsGlyph: false), height: 30)
             if speechOrigin(size) != nil {
-                showHint(text, glyph: full ? .battery : .smile, seconds: notice == nil ? 3.2 : 6,
-                         accent: full ? PetIcons.lime : .systemPink, batteryFraction: full ? 1 : nil, speech: true, dialogueFont: notice == nil)
+                showHint(text, glyph: .info, seconds: notice == nil ? 3.2 : 6,
+                         accent: .systemPink, speech: true, dialogueFont: notice == nil, showsGlyph: false)
+                view.emote = nil
                 dialogue.shown(line, now: now)
                 return true
             }
@@ -241,17 +242,18 @@ extension Companion3D {
         tp.setFrameOrigin(NSPoint(x: x, y: min(y, area.maxY - size.height - 2)))
     }
 
-    func showHint(_ text: String, glyph: PetGlyph, seconds: Double, accent: NSColor = PetIcons.lime, batteryFraction: CGFloat? = nil, speech: Bool = false, dialogueFont: Bool = false) {
+    func showHint(_ text: String, glyph: PetGlyph, seconds: Double, accent: NSColor = PetIcons.lime, batteryFraction: CGFloat? = nil, speech: Bool = false, dialogueFont: Bool = false, showsGlyph: Bool = true) {
         guard status.interactive, let tp = hintPanel, let hintView, panel?.isVisible == true else { return }
         talking = speech
         hoverEnergyHint = false
         hintView.usesDialogueFont = dialogueFont
+        hintView.showsGlyph = showsGlyph
         hintView.text = text
         hintView.glyph = glyph
         hintView.accent = accent
-        hintView.batteryFraction = batteryFraction
+        hintView.batteryFraction = showsGlyph ? batteryFraction : nil
         let limit = (screen?.visibleFrame.width ?? 540) - 8
-        let width = min(PetHintView.width(for: text, dialogue: dialogueFont), max(80, limit))
+        let width = min(PetHintView.width(for: text, dialogue: dialogueFont, showsGlyph: showsGlyph), max(80, limit))
         tp.setContentSize(NSSize(width: width, height: 30))
         hintView.frame = NSRect(x: 0, y: 0, width: width, height: 30)
         hintView.needsDisplay = true

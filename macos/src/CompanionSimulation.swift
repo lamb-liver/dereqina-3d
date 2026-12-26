@@ -287,13 +287,14 @@ extension Companion3D {
         candidate = nil
         social.contact(now)
         let reply: String
+        let spoken: Bool
         switch result {
         case .head(let response):
-            speak("pat")
+            spoken = speak("pat")
             reply = pack.hasPoses && social.contacts >= 3 &&
                 (response == "look" || (social.contacts == 8 && response == "drowsy")) ? "nuzzle" : response
         case .body(let response):
-            speak("coat")
+            spoken = speak("coat")
             reply = response
             _ = inactivity.observe(now:now, userMoved:true)
             life.noteInteraction()
@@ -304,11 +305,13 @@ extension Companion3D {
             return true
         }
         triggerAction(reply)
-        switch reply {
-        case "nuzzle","look": break
-        case "greeting": respond("♪",.systemPink)
-        case "tuck": respond("✦",.systemOrange)
-        default: respond("zZ",.systemIndigo)
+        if !spoken {
+            switch reply {
+            case "nuzzle","look": break
+            case "greeting": respond("♪",.systemPink)
+            case "tuck": respond("✦",.systemOrange)
+            default: respond("zZ",.systemIndigo)
+            }
         }
         return true
     }
@@ -324,8 +327,8 @@ extension Companion3D {
         life.remember(reply)
         life.noteInteraction()
         enterState(.action, clip: reply, now: now, autonomous:true)
-        speak("return")
-        if social.contacts < 3 { respond("♪", .systemPink) }
+        let spoken = speak("return")
+        if !spoken && social.contacts < 3 { respond("♪", .systemPink) }
         return true
     }
 
@@ -543,8 +546,8 @@ extension Companion3D {
                     if reminderHoldsSpeech() { return true }
                     let reply = Rules.returnClip(contacts: social.contacts, poses: pack.hasPoses)
                     enterState(.action,clip:reply,now:now, autonomous:true)
-                    speak("return")
-                    if social.contacts < 3 { respond("♪",.systemPink) }
+                    let spoken = speak("return")
+                    if !spoken && social.contacts < 3 { respond("♪",.systemPink) }
                     return true
                 }
             }

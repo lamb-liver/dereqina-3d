@@ -12,9 +12,9 @@ extension Companion3D {
         }
         switch zone {
         case .head, .beret: break
-        case .leftShoe,.rightShoe: respond("!",.systemOrange)
-        case .shoulder: respond("✦",.systemTeal)
-        case .coat: respond("♪",.systemPink)
+        case .leftShoe,.rightShoe: if quiet { respond("!",.systemOrange) }
+        case .shoulder: if quiet { respond("✦",.systemTeal) }
+        case .coat: if quiet { respond("♪",.systemPink) }
         }
         if seat != nil { standAt = max(standAt,PetRuntime.uptime()+6) }
         pendingTap = zone

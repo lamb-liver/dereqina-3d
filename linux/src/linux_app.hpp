@@ -273,7 +273,8 @@ struct LinuxHost : Host {
     }
     bool showDialogue(const std::string& text, bool notice, bool battery) override {
         if (!app->hint || !gtk_widget_get_visible(app->panel) || (!notice && mono() < app->hintUntil)) return false;
-        showHint(text, notice ? "dialogueNotice" : "dialogue", notice ? 6 : 3.2, battery, 1);
+        showHint(text, notice ? "dialogueNotice" : "dialogue", notice ? 6 : 3.2, false, 1);
+        (void)battery;
         return app->talking;
     }
     void showHint(const std::string& text, const std::string& glyph, double seconds, bool battery, double frac) override {

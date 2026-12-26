@@ -42,7 +42,7 @@
 
 右鍵選「角色包 → 打開角色包資料夾」，放入解壓後的資料夾。確認裡面直接看得到 `manifest.json`，再回到「角色包」選擇角色。一次顯示一位，隨時可以切回德蕾琪娜。[查看各平台路徑與格式](docs/character-pack.md)
 
-**[v0.9.8](https://github.com/lamb-liver/dereqina-3d/releases/tag/v0.9.8)**　Windows 支援中文路徑，收起後暫停動畫更新，保留提醒和自動恢復。這版也保留內海字體，並減少待機影格的記憶體用量和縮放運算。[Windows 效能實測](docs/windows-0.9.8-phase2.md)
+**[v0.9.8](https://github.com/lamb-liver/dereqina-3d/releases/tag/v0.9.8)**　Windows 支援中文路徑，收起後暫停動畫更新，保留提醒和自動恢復。這版也保留內海字體，並減少待機影格的記憶體用量和縮放運算。扭動與吹風改用新的重渲染影格；有台詞時只顯示文字，沒有對話的反應仍保留符號。[Windows 效能實測](docs/windows-0.9.8-phase2.md)
 
 <a id="install"></a>
 ## 下載與安裝

@@ -840,11 +840,13 @@ int main(int argc, char** argv) {
         host.now += 0.5;
         talk.tick();
         if (!host.lines.empty()) return fail("double click spoke");
+        if (talk.emoteGlyph != "✦") return fail("stretch keeps sparkle");
         talk.grab(point);
         talk.release(1, point);
         host.now += 0.4;
         talk.tick();
         if (host.lines.size() != 1) return fail("single click speech");
+        if (!talk.emoteGlyph.empty()) return fail("dialogue tap hides decorative glyph");
         talk.grab(point);
         talk.drag({point.x + 40, point.y + 150});
         talk.release(1, {point.x + 40, point.y + 150});
@@ -1376,6 +1378,15 @@ int main(int argc, char** argv) {
         if (morningLine(busyHost.lines.back())) return fail("morning waits for reminder");
         if (!restLine(busyHost.lines.back()) && busyHost.lines.back().find("該起來休息一下囉") == std::string::npos)
             return fail("reminder stays serious");
+        if (!busy.emoteGlyph.empty()) return fail("reminder dialogue hides coffee glyph");
+
+        Companion scheduled;
+        StubHost scheduledHost;
+        if (!scheduled.loadPack(pack, extras)) return fail("schedule reminder pack");
+        scheduled.host = &scheduledHost;
+        scheduled.start(scheduledHost.now);
+        if (!scheduled.remind("water", 45, true) || scheduled.emoteGlyph != "drop")
+            return fail("silent reminder keeps drop glyph");
 
         Rules::Dialogue recent;
         std::vector<std::string> seen;

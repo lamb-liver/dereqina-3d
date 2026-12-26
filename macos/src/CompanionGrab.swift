@@ -38,7 +38,22 @@ extension Companion3D {
             let now = PetRuntime.uptime()
             social.contact(now)
             let key = pack.characterZones.isEmpty || pendingDialogue.isEmpty ? zone.name : pendingDialogue
-            speak(tapRepeat.note(key, now: now) ? "repeat" : key)
+            let spoken = speak(tapRepeat.note(key, now: now) ? "repeat" : key)
+            if !spoken {
+                switch zone {
+                case .head, .beret: break
+                case .leftShoe, .rightShoe: respond("!", .systemOrange)
+                case .shoulder: respond("✦", .systemTeal)
+                case .coat: respond("♪", .systemPink)
+                }
+            }
+        } else {
+            switch zone {
+            case .head, .beret: break
+            case .leftShoe, .rightShoe: respond("!", .systemOrange)
+            case .shoulder: respond("✦", .systemTeal)
+            case .coat: respond("♪", .systemPink)
+            }
         }
         if seat != nil {
             if state == .perched && canRespond && pack.hasPoses { seatedReply(zone) }
