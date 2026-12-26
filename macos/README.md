@@ -1,6 +1,6 @@
-# 德蕾琪娜 3D 0.10.1 · macOS
+# 德蕾琪娜 3D 0.10.2 · macOS
 
-Apple Silicon，macOS 13 以上。版本號 `0.10.1`，Bundle ID `local.dereqina.pet3d.companion`。建置目標為 `arm64-apple-macos13.0`。Intel Mac 不在此版支援範圍。
+Apple Silicon，macOS 13 以上。版本號 `0.10.2`，Bundle ID `local.dereqina.pet3d.companion`。建置目標為 `arm64-apple-macos13.0`。Intel Mac 不在此版支援範圍。
 
 本機產物以 `codesign --sign -` 做臨時簽章，未經公證。若系統無法驗證開發者，先確認來源，參閱[根目錄的開啟說明](../README.md#macos)及 [Apple 安全指引](https://support.apple.com/zh-tw/102445)。
 
