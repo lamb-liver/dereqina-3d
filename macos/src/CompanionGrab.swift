@@ -17,6 +17,7 @@ extension Companion3D {
         if held != nil {
             held = nil
             grabSpeech.end()
+            if sway.grip != nil { sway = DragSway() }
             view.dragTiltDeg = 0
             if dragged { dragged = false; dropToFloor(now:now) }
         }
@@ -137,6 +138,7 @@ extension Companion3D {
             if pack.hasPoses && canRespond && !effectiveLowPower {pack.prefetch("wind")}
             let fromSeat = seat != nil || ["perch","swing","seatpat","seattilt","sit"].contains(view.sample?.clip.spec.id ?? "")
             // A seated pose cannot stay in the air. Start the held pose at once.
+            if pack.externalGrab || sway.grip != nil { sway = DragSway() }
             lastGrabUpdate = PetRuntime.uptime()
             liftTime = lastGrabUpdate - (fromSeat ? Rules.heldPoseDelay : 0)
         }
@@ -215,6 +217,9 @@ extension Companion3D {
         // Pointer events and timer ticks both call this method. Integrate elapsed time once.
         let dt = pack.externalGrab ? max(0, now - lastGrabUpdate) : 1.0/30.0
         lastGrabUpdate = now
+        if pack.externalGrab, let offset = held {
+            sway.grip = CGPoint(x: offset.x / panelSize.width, y: offset.y / panelSize.height)
+        }
         sway.advance(vx: Double(speed), dt: dt, held: true, freedom: perch.preview == nil ? Double(freedom) : 0)
         view.dragTiltDeg = CGFloat(sway.angle)
         _ = inactivity.observe(now: now, userMoved: true)
@@ -231,6 +236,7 @@ extension Companion3D {
         interaction.finish(at:now)
         previousTime = now
         if dragged, tryPerch(at:sitPoint,shown:shown,pointer:point) {
+            if sway.grip != nil { sway = DragSway() }
             respond("♪",.systemTeal)
             dragged = false
             grabSpeech.end()

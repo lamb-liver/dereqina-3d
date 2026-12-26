@@ -178,6 +178,7 @@ void Companion::drag(Pt p) {
                                                        shown->spec.id == "seatpat" || shown->spec.id == "seattilt" ||
                                                        shown->spec.id == "sit"));
         // A seated pose cannot stay in the air. Start the held pose at once.
+        if (pack.externalGrab || sway.grip) sway = DragSway{};
         lastGrabUpdate = now;
         liftTime = fromSeat ? now - Rules::kHeldPoseDelay : now;
         singleTapUntil = 0;
@@ -277,7 +278,11 @@ void Companion::updateHeldPose(double now) {
     }
     double clearance = position.y - floorOrigin(screen.visible);
     double freedom = clampd(clearance / 32, 0, 1);
-    sway.advance(v.dx, dt, true, preview ? 0 : freedom);
+    if (pack.externalGrab && motionReduced()) sway = DragSway{};
+    else {
+        if (pack.externalGrab && held) sway.grip = Pt{held->x / panelW(), held->y / panelH()};
+        sway.advance(v.dx, dt, true, preview ? 0 : freedom);
+    }
     dragTilt = sway.angle;
 }
 
@@ -289,6 +294,7 @@ void Companion::release(int clicks, Pt p) {
     double now = host->uptime();
     previousTime = now;
     if (dragged && tryPerch(sitPoint(), std::nullopt, shownPreview ? &*shownPreview : nullptr, p)) {
+        if (sway.grip) { sway = DragSway{}; dragTilt = 0; }
         respond("♪");
         dragged = false;
         grabSpeech.end();

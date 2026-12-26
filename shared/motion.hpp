@@ -140,7 +140,25 @@ struct DragSway {
     Spring1D spring;
     double angle = 0;
     double cap = 11.0;
+    std::optional<Pt> grip;
+    double previousVX = 0;
+    // Mirror Motion.swift. Keep the rotation center until release has settled.
+    void suspended(double vx, double dt, bool held, double freedom) {
+        if (dt <= 0) return;
+        double speed = held ? clampd(vx, -1100, 1100) : 0;
+        double free = clampd(freedom, 0, 1);
+        if (held) spring.v -= 0.115 * (speed - previousVX) * free;
+        previousVX = speed;
+        double target = -0.002 * speed * free;
+        double t = std::min(dt, 0.5), omega = 13, decay = std::exp(-omega * t);
+        double offset = angle - target, b = spring.v + omega * offset;
+        angle = target + (offset + b * t) * decay;
+        spring.v = (spring.v - omega * b * t) * decay;
+        if (std::abs(angle) > 7) { angle = angle < 0 ? -7 : 7; spring.v = 0; }
+        if (!held && std::abs(angle) < 0.05 && std::abs(spring.v) < 0.5) *this = DragSway{};
+    }
     void advance(double vx, double dt, bool held, double freedom) {
+        if (grip) { suspended(vx, dt, held, freedom); return; }
         double target = 0;
         if (held) target = clampd(-vx * 0.014, -cap, cap) * clampd(freedom, 0, 1);
         spring.advance(target, held ? 11.0 : 9.0, held ? 1.35 : 1.55, dt);
@@ -168,6 +186,8 @@ struct SpriteXform {
     double scaleX = 1, scaleY = 1;
     double tiltDeg = 0;
     double pivotX = 0.5, pivotY = 0.032;
+    std::optional<Pt> grip;
+    double aspect = 1;
     bool identity() const {
         return std::abs(scaleX - 1) < 0.002 && std::abs(scaleY - 1) < 0.002 && std::abs(tiltDeg) < 0.05;
     }
@@ -179,9 +199,10 @@ inline void inverseSprite(double nx, double ny, const SpriteXform& xf, double& o
     if (std::abs(xf.tiltDeg) > 0.05) {
         double a = -xf.tiltDeg * 3.141592653589793 / 180.0;
         double c = std::cos(a), s = std::sin(a);
-        double rx = x * c - y * s, ry = x * s + y * c;
-        x = rx;
-        y = ry;
+        double dx = xf.grip ? xf.grip->x - px : 0, dy = xf.grip ? xf.grip->y - py : 0;
+        double u = (x - dx) * xf.aspect, v = y - dy;
+        x = dx + (u * c - v * s) / xf.aspect;
+        y = dy + u * s + v * c;
     }
     x /= std::max(0.2, xf.scaleX);
     y /= std::max(0.2, xf.scaleY);

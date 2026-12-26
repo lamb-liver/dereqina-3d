@@ -45,3 +45,38 @@ for rate in [8,15,30] {
 }
 PetRuntime.uptime = { CACurrentMediaTime() }
 print("PASS 8/15/30 Hz, long stall, stretch completion and landing")
+
+// External grab. The grip is stable in panel points even on non-square panels.
+do {
+    let anchor = CGPoint(x: 0.514, y: 0.618)
+    for hz in [30, 60, 120] {
+        let dt = 1.0 / Double(hz)
+        var s = DragSway()
+        s.grip = anchor
+        for i in 0..<(2*hz) {
+            let vx = i < hz/2 ? 900.0 : i < hz ? -900.0 : 0.0
+            s.advance(vx: vx, dt: dt, held: true, freedom: 1)
+            let angle = s.angle
+            s.advance(vx: vx, dt: 0, held: true, freedom: 1)
+            check(s.angle == angle && abs(angle) <= 7, "duplicate tick and swing limit")
+            if i == hz/2-1 { check(angle < -1 && angle > -2, "steady drag settles") }
+            if i == hz-1 { check(angle > 1 && angle < 2, "reversal settles") }
+            var xf = SpriteXform()
+            xf.grip = anchor
+            xf.tiltDeg = angle
+            xf.aspect = 216.0/260
+            let a = (abs(angle) > 0.05 ? angle : 0) * Double.pi / 180
+            let x = anchor.x + sin(a)*100/216
+            let y = anchor.y - cos(a)*100/260
+            let pt = inverseSprite(nx: x, ny: y, xf: xf)
+            check(abs(pt.0-anchor.x) < 1e-8 && abs(pt.1-anchor.y+100.0/260) < 1e-8, "rotation matches hit mask")
+        }
+        check(abs(s.angle) < 0.05, "quiet after stopping")
+        s.advance(vx: 700, dt: dt, held: true, freedom: 1)
+        s.advance(vx: 0, dt: dt, held: false, freedom: 1)
+        check(s.grip == anchor, "release retains grip while tilted")
+        for _ in 0..<(hz*2) { s.advance(vx: 0, dt: dt, held: false, freedom: 1) }
+        check(s.grip == nil && s.angle == 0, "release resets grip")
+    }
+}
+print("PASS suspended grip, reversal, timing, inverse mask and release")
