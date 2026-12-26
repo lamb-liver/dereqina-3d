@@ -4,7 +4,7 @@
 1 RT_MANIFEST "DereqinaPet.manifest"
 100 DIALOGEX 0,0,284,108
 STYLE DS_SETFONT | DS_CENTER | WS_POPUP | WS_CAPTION | WS_SYSMENU | WS_MINIMIZEBOX
-CAPTION "德蕾其納  ·  C 線步態預覽"
+CAPTION "德蕾其納  ·  C 線步態預覽 R2"
 FONT 10,"Microsoft JhengHei UI"
 BEGIN
     LTEXT "載入內建角色中…",101,10,8,264,13

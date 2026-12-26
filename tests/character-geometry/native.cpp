@@ -42,6 +42,25 @@ struct Probe : WinHost {
         return result;
     }
     double last=0;
+    // The start clip already reaches cruise speed. Keep one clock through
+    // the loop, then let the stop clip handle deceleration. The stock path
+    // retains the original ease-in and edge approach for comparison.
+    void advance() {
+        auto& p=app->pet;
+        const bool cruise=batch && p.state==PetState::Walk && p.walkGoal.has_value();
+        const double duration=p.walkCycles*.6;
+        const double next=p.walkElapsed+Polish::clampFrameDt(clock-p.previousTime);
+        if(cruise && next>=duration-1e-8) p.walkElapsed=duration;
+        p.tick();
+        if(batch && p.state==PetState::Walk) {
+            p.walkSpeed=p.strideSpeed();
+            if(cruise) {
+                p.walkElapsed=p.clipTime=std::min(duration,next);
+                p.walkCyclesDone=int(p.walkElapsed/.6);
+                p.position.x=p.walkOrigin+(p.facingLeft?-1:1)*p.walkElapsed*p.walkSpeed;
+            }
+        }
+    }
     void frame(bool live) {
         MSG msg;
         while(PeekMessageW(&msg,nullptr,0,0,PM_REMOVE)) DispatchMessageW(&msg);
@@ -51,7 +70,7 @@ struct Probe : WinHost {
             clock+=now-last;
             last=now;
         } else clock+=1./30;
-        app->pet.tick();
+        advance();
     }
 };
 
@@ -210,6 +229,13 @@ int main(int argc,char** argv) try {
     app.panel=makeLayered(L"GeometryProbe",L"C",DefWindowProcW);
     app.hover=makeLayered(L"GeometryHover",L"C",DefWindowProcW);
     require(app.panel && app.hover,"panel");
+    if(argc==3 && std::string(argv[2])=="--no-paint") {
+        // Keep real window geometry for timing regressions without drawing
+        // a second pet over an active user preview.
+        for(HWND w:{app.panel,app.hover})
+            require(SetWindowRgn(w,CreateRectRgn(0,0,0,0),FALSE)!=0,"window region");
+        --argc;
+    }
     setTransparent(app.hover,true);
     setTransparent(app.panel,true);
     ShowWindow(app.panel,SW_SHOWNOACTIVATE);

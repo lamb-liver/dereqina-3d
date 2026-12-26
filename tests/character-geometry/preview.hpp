@@ -7,7 +7,7 @@ struct Preview {
     Probe host;
     Rect work;
     HWND dialog=nullptr;
-    double fraction=0,pending=-1,last=0;
+    double fraction=0,pending=-1,deadline=0;
     bool paused=false,restart=true,manual=false,left=false,done=false;
     int route=0;
     std::wstring status;
@@ -51,7 +51,7 @@ struct Preview {
         auto area=p.screen.visible;
         double speed=p.strideSpeed(),maxX=area.maxX()-p.panelW();
         left=route==1;
-        double start=route?(left?area.x+speed*3.6+.01:maxX-speed*3.6-.01):area.midX()-p.panelW()/2;
+        double start=route==3?area.x+p.panelW()*.5:route?(left?area.x+speed*3.6+.01:maxX-speed*3.6-.01):area.midX()-p.panelW()/2;
         p.position={start,p.floorOrigin(work),p.panelW(),p.panelH()};
         p.facingLeft=left;
         p.previousTime=host.clock;
@@ -63,13 +63,14 @@ struct Preview {
         pending=-1;
         paused=manual=restart=false;
         SetDlgItemTextW(dialog,106,L"暫停");
-        last=mono();
+        deadline=mono();
     }
     void step() {
         auto& p=app.pet;
         if(restart) reset();
-        double now=mono(),dt=std::clamp(now-last,0.,.066);
-        last=now;
+        const double dt=1./30;
+        deadline+=dt;
+        if(deadline<mono()-dt) deadline=mono()+dt;
         if(paused) { message(L"已暫停"); return; }
         Rect area=p.screen.visible;
         if(!p.walking() && !p.deferredWalk) {
@@ -80,7 +81,7 @@ struct Preview {
         }
         if(p.state==PetState::Walk && !p.deferredWalk) {
             double progress=(p.position.midX()-area.midX())*(left?-1:1);
-            bool home=route && left!=(route==1);
+            bool home=(route==1 || route==2) && left!=(route==1);
             if(pending<0 && (manual || (!route && progress>=p.strideSpeed() && p.shownIndex%9>=6)
                     || (home && p.walkElapsed>=1.2))) pending=host.clock;
             if(pending>=0 && (!host.batch || p.shownIndex%9<6 || host.clock-pending>=.25)) {
@@ -95,7 +96,7 @@ struct Preview {
             }
         }
         host.clock+=dt;
-        p.tick();
+        host.advance();
         if(host.batch) presentStep(host);
         std::wstring label=host.batch?L"C 線優化    ":L"原版對照    ";
         if(manual || pending>=0) label+=L"準備反向";
@@ -111,10 +112,10 @@ static INT_PTR CALLBACK controller(HWND w,UINT msg,WPARAM wp,LPARAM lp) {
     auto d=reinterpret_cast<Preview*>(GetWindowLongPtrW(w,DWLP_USER));
     if(msg==WM_INITDIALOG) {
         SetWindowLongPtrW(w,DWLP_USER,lp);
-        for(auto item:{L"途中折返",L"靠左邊折返",L"靠右邊折返"})
+        for(auto item:{L"途中折返",L"靠左邊折返",L"靠右邊折返",L"長距離直走"})
             SendDlgItemMessageW(w,102,CB_ADDSTRING,0,LPARAM(item));
         for(auto item:{L"小",L"中",L"大"}) SendDlgItemMessageW(w,103,CB_ADDSTRING,0,LPARAM(item));
-        SendDlgItemMessageW(w,102,CB_SETCURSEL,0,0);
+        SendDlgItemMessageW(w,102,CB_SETCURSEL,3,0);
         SendDlgItemMessageW(w,103,CB_SETCURSEL,1,0);
         return TRUE;
     }
@@ -126,7 +127,7 @@ static INT_PTR CALLBACK controller(HWND w,UINT msg,WPARAM wp,LPARAM lp) {
         case 102:case 103:if(HIWORD(wp)==CBN_SELCHANGE) d->restart=true;break;
         case 104:case 107:d->restart=true;break;
         case 105:d->manual=true;d->paused=false;SetDlgItemTextW(w,106,L"暫停");break;
-        case 106:d->paused=!d->paused;SetDlgItemTextW(w,106,d->paused?L"繼續":L"暫停");break;
+        case 106:d->paused=!d->paused;d->deadline=mono();SetDlgItemTextW(w,106,d->paused?L"繼續":L"暫停");break;
         default:return FALSE;
     }
     return TRUE;
@@ -143,15 +144,24 @@ int WINAPI wWinMain(HINSTANCE instance,HINSTANCE,PWSTR,int) try {
     ShowWindow(d.dialog,SW_SHOWNOACTIVATE);
     UpdateWindow(d.dialog);
     d.init();
+    // Per-process deadline timer. Do not raise system-wide timer resolution.
+    HANDLE timer=CreateWaitableTimerExW(nullptr,nullptr,0x2,TIMER_MODIFY_STATE|SYNCHRONIZE);
     while(!d.done) {
         MSG msg;
         while(PeekMessageW(&msg,nullptr,0,0,PM_REMOVE)) {
             if(!IsDialogMessageW(d.dialog,&msg)) {TranslateMessage(&msg); DispatchMessageW(&msg);}
         }
         if(d.done) break;
-        if(d.restart || mono()-d.last>=.032) d.step();
-        MsgWaitForMultipleObjects(0,nullptr,FALSE,d.paused?250:33,QS_ALLINPUT);
+        if(d.restart || mono()>=d.deadline) d.step();
+        double wait=std::clamp(d.deadline-mono(),0.,.034);
+        LARGE_INTEGER due;
+        due.QuadPart=-std::max<LONGLONG>(1,LONGLONG(wait*1e7));
+        if(d.paused) MsgWaitForMultipleObjects(0,nullptr,FALSE,INFINITE,QS_ALLINPUT);
+        else if(timer && SetWaitableTimer(timer,&due,0,nullptr,nullptr,FALSE))
+            MsgWaitForMultipleObjects(1,&timer,FALSE,INFINITE,QS_ALLINPUT);
+        else MsgWaitForMultipleObjects(0,nullptr,FALSE,DWORD(std::ceil(wait*1000)),QS_ALLINPUT);
     }
+    if(timer) CloseHandle(timer);
     DestroyWindow(d.app.panel);
     DestroyWindow(d.dialog);
     ReleaseMutex(mutex);
