@@ -583,6 +583,9 @@ int main(int argc, char** argv) {
         kept.clip("wind").spec.frames != 240 || kept.clip("boot").spec.frames != 30 ||
         kept.clip("leftboot").spec.frames != 30)
         return fail("overridden clip frames");
+    kept.trimCache();
+    if (&kept.clip("missing-clip") != &kept.clip("idle") || kept.clip("idle").images.empty())
+        return fail("missing clip must reuse pinned idle after trim");
     if (kept.stretchLimit() >= 0) return fail("overridden stretch stays uncropped");
     {
         auto sameBytes = [](const std::string& a, const std::string& b) {

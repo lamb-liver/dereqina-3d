@@ -232,7 +232,6 @@ void PetPack::adopt(PetPack& other) {
     lruOrder = std::move(other.lruOrder);
     pinned = std::move(other.pinned);
     failed = std::move(other.failed);
-    idleFallback = std::move(other.idleFallback);
 }
 
 bool PetPack::load(const std::string& packDir, const std::string& extrasDir) {
@@ -490,7 +489,6 @@ bool PetPack::load(const std::string& packDir, const std::string& extrasDir) {
     if (!decodeInto("idle", idle)) { error = "無法解碼 idle"; return false; }
     cache["idle"] = std::move(idle);
     lruOrder = {"idle"};
-    idleFallback = cache["idle"];
     return true;
 }
 

@@ -93,7 +93,6 @@ private:
     std::vector<std::string> lruOrder;
     std::vector<std::string> pinned{"idle"};
     std::map<std::string, bool> failed;
-    LoadedClip idleFallback;
     std::mutex mu;
     bool decodeInto(const std::string& id, LoadedClip& out);
     void touchLocked(const std::string& id);
