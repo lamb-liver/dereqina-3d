@@ -547,6 +547,24 @@ int main(int argc, char** argv) {
     }
     PetPack bad;
     if (bad.load((scratch / "dereqina-missing-pack-dir").u8string(), extras)) return fail("missing pack dir");
+    // 2x2 -> 1x1 samples the midpoint of all four neighbours.
+    {
+        RgbaImage image{2, 2, {20,40,60,255, 40,60,80,255, 60,80,100,255, 80,100,120,255}};
+        Canvas c;
+        c.resize(1, 1);
+        c.blitScaled(image, false, 1, false);
+        if (c.px != std::vector<uint8_t>{90,70,50,255}) return fail("scaled midpoint");
+        for (int i = 3; i < 16; i += 4) image.px[i] = 0;
+        c.blitScaled(image, true, .5, true);
+        if (c.px != std::vector<uint8_t>{90,70,50,255}) return fail("transparent sprite preserves background");
+        image.px[15] = 255;
+        c.clear();
+        c.blitScaled(image, true, .5, true);
+        if (c.px != std::vector<uint8_t>{10,8,6,31}) return fail("partial alpha must include fourth neighbour");
+        c.resize(2, 2);
+        c.blitScaled(image, true, 1, false);
+        if (c.px[8] != 120 || c.px[11] != 255 || c.px[15] != 0) return fail("scaled horizontal flip");
+    }
     PetPack kept;
     if (!kept.load(pack, extras)) return fail("reload good pack");
     if (!kept.hasClip("tilt") || !kept.hasClip("seattilt") || !kept.hasClip("twirl"))

@@ -1,10 +1,44 @@
 #include "win_app.hpp"
 #include <psapi.h>
 #include <cstdio>
+#include <pdh.h>
+
+static ULONG64 cycles() {
+    ULONG64 n=0;
+    QueryThreadCycleTime(GetCurrentThread(),&n);
+    return n;
+}
+// Optional Windows RAPL package counter in mW. -1 indicates an unavailable meter.
+struct Meter {
+    PDH_HQUERY q{};
+    PDH_HCOUNTER counter{};
+    Meter() {
+        if (!PdhOpenQueryW(nullptr,0,&q))
+            PdhAddEnglishCounterW(q,L"\\Energy Meter(rapl_package0_pkg)\\Power",0,&counter);
+    }
+    void start() { if(q) PdhCollectQueryData(q); }
+    double watts() {
+        PDH_FMT_COUNTERVALUE value{};
+        if (!counter || PdhCollectQueryData(q) ||
+            PdhGetFormattedCounterValue(counter,PDH_FMT_DOUBLE,nullptr,&value) || value.CStatus>1) return -1;
+        return value.doubleValue/1000.;
+    }
+    ~Meter(){ if(q) PdhCloseQuery(q); }
+};
 
 
 // Run from an extracted build with pack/ and Extras/. No daily preferences or accounts.
 struct BenchHost : WinHost {
+    ULONG64 render=0,submit=0;
+    void requestRedraw() override {
+        if(!app->panel || !IsWindowVisible(app->panel)) return;
+        auto a=cycles();
+        app->pet.render(app->canvas);
+        auto b=cycles();
+        RECT r; GetWindowRect(app->panel,&r);
+        present(app,app->panel,app->canvas,r.left,r.top);
+        render+=b-a; submit+=cycles()-b;
+    }
     std::string configDir() override { return U(exeDir() + L"\\bench-empty"); }
     Pt cursor() override { return {-9999, -9999}; }
 };
@@ -13,7 +47,16 @@ static double cpu() {
     GetProcessTimes(GetCurrentProcess(),&a,&b,&k,&u);
     return (double(k.dwHighDateTime+u.dwHighDateTime)*4294967296.0 + k.dwLowDateTime+u.dwLowDateTime)*1e-7;
 }
-int main() {
+int main(int argc,char** argv) {
+    Meter meter;
+    // Reproduce the previous 10 ms polling loop only when explicitly requested.
+    bool poll=argc>1 && std::string(argv[1])=="poll";
+    if(argc>1 && std::string(argv[1])=="off"){
+        meter.start();
+        Sleep(10000);
+        printf("off W=%.3f\n",meter.watts());
+        return 0;
+    }
     WinApp app;
     BenchHost host;
     gApp = &app;
@@ -60,21 +103,38 @@ int main() {
                 TranslateMessage(&msg);
                 DispatchMessageW(&msg);
             }
-            MsgWaitForMultipleObjects(0,nullptr,FALSE,10,QS_ALLINPUT);
+            MsgWaitForMultipleObjects(0,nullptr,FALSE,poll?10:DWORD(std::max(1.,(end-mono())*1000)),QS_ALLINPUT);
         }
     };
     auto sample = [&](const char* stage, double seconds) {
         frames=activities=0;
         int full=fullPresents;
-        double t=mono(),c=cpu();
+        host.render=host.submit=0;
+        meter.start(); double t=mono(),c=cpu();
+        auto start=cycles();
         pump(seconds);
+        auto total=cycles()-start;
+        double used=cpu()-c, duration=mono()-t, power=meter.watts();
+        printf("W=%.3f cpu_ms_s=%.2f Mcycles_s=%.2f render=%.2f submit=%.2f rest=%.2f ",
+            power,used*1000/duration,
+            total/1e6/duration,host.render/1e6/duration,host.submit/1e6/duration,
+            (total-host.render-host.submit)/1e6/duration);
         PROCESS_MEMORY_COUNTERS_EX m{};
         GetProcessMemoryInfo(GetCurrentProcess(),(PROCESS_MEMORY_COUNTERS*)&m,sizeof m);
         printf("%s sec=%.2f animation=%d activity=%d presents=%d cpu_ms=%.1f private_MiB=%.2f ws_MiB=%.2f visible=%d\n",
-            stage,mono()-t,frames,activities,fullPresents-full,(cpu()-c)*1000,
+            stage,duration,frames,activities,fullPresents-full,used*1000,
             m.PrivateUsage/1048576.,m.WorkingSetSize/1048576.,IsWindowVisible(app.panel));
         fflush(stdout);
     };
+    if (argc>1 && (poll || std::string(argv[1])=="profile")) {
+        pump(2);
+        printf("size %dx%d\n",app.canvas.w,app.canvas.h);
+        sample("idle",15);
+        pet.toggleHide();
+        pump(.3);
+        sample("hidden",8);
+        return 0;
+    }
     pump(3);
     sample("idle",6);
     if(!frames || !IsWindowVisible(app.panel)) return 3;

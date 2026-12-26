@@ -69,27 +69,35 @@ void Canvas::fillEllipse(double cx, double cy, double rx, double ry, uint8_t r, 
 
 void Canvas::blitScaled(const RgbaImage& img, bool flipX, double alpha, bool plusLighter) {
     if (img.w <= 0 || img.h <= 0 || w <= 0 || h <= 0) return;
+    // Every row uses the same horizontal weights. Keep the original operation
+    // order so edge pixels and fractional alpha round exactly as before.
+    struct Column { int left, right; double fraction; };
+    std::vector<Column> columns(w);
+    for (int x = 0; x < w; ++x) {
+        double u = (x + 0.5) * img.w / w - 0.5;
+        if (flipX) u = img.w - 1 - u;
+        int x0 = std::clamp(int(std::floor(u)), 0, img.w - 1);
+        columns[x] = {x0 * 4, std::min(img.w - 1, x0 + 1) * 4, clamp01(u - x0)};
+    }
     for (int y = 0; y < h; y++) {
         double v = (y + 0.5) * img.h / h - 0.5;
-        int y0 = std::max(0, std::min(img.h - 1, int(std::floor(v))));
+        int y0 = std::clamp(int(std::floor(v)), 0, img.h - 1);
         int y1 = std::min(img.h - 1, y0 + 1);
         double fy = clamp01(v - y0);
+        const auto* top = img.px.data() + size_t(y0) * img.w * 4;
+        const auto* bottom = img.px.data() + size_t(y1) * img.w * 4;
         for (int x = 0; x < w; x++) {
-            double u = (x + 0.5) * img.w / w - 0.5;
-            if (flipX) u = img.w - 1 - u;
-            int x0 = std::max(0, std::min(img.w - 1, int(std::floor(u))));
-            int x1 = std::min(img.w - 1, x0 + 1);
-            double fx = clamp01(u - x0);
-            auto sample = [&](int sx, int sy, int c) { return img.px[(sy * img.w + sx) * 4 + c]; };
-            double ch[4];
-            for (int c = 0; c < 4; c++) {
-                double a00 = sample(x0, y0, c), a10 = sample(x1, y0, c);
-                double a01 = sample(x0, y1, c), a11 = sample(x1, y1, c);
-                ch[c] = (a00 * (1 - fx) + a10 * fx) * (1 - fy) + (a01 * (1 - fx) + a11 * fx) * fy;
-            }
-            uint8_t a = sat(int(ch[3] * alpha));
+            const auto& col = columns[x];
+            int l = col.left, rgt = col.right;
+            if (!(top[l+3] | top[rgt+3] | bottom[l+3] | bottom[rgt+3])) continue;
+            double fx = col.fraction;
+            auto channel = [&](int c) {
+                return (top[l+c] * (1 - fx) + top[rgt+c] * fx) * (1 - fy)
+                     + (bottom[l+c] * (1 - fx) + bottom[rgt+c] * fx) * fy;
+            };
+            uint8_t a = sat(int(channel(3) * alpha));
             if (!a) continue;
-            uint8_t r = sat(int(ch[0])), g = sat(int(ch[1])), b = sat(int(ch[2]));
+            uint8_t r = sat(int(channel(0))), g = sat(int(channel(1))), b = sat(int(channel(2)));
             if (plusLighter) {
                 uint8_t* d = px.data() + (size_t(y) * w + x) * 4;
                 d[0] = sat(d[0] + b * a / 255);
