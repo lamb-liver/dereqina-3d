@@ -1,6 +1,6 @@
 # Build 35 驗證紀錄
 
-2026-12-22 · [Build 35 原始碼](../../macos/src/) · [本倉庫 CI 紀錄](https://github.com/lamb-liver/dereqina-3d/actions/workflows/ci.yml)
+2026-12-22 · [Build 35 原始碼](../../macos/src/) · [本倉庫 CI 紀錄](https://github.com/lamb-liver/desktop-pet/actions/workflows/ci.yml)
 
 本頁保留遷移前 Build 35 的開發機觀測、原始資料與複驗方法。新倉庫的 CI 另行執行。macOS 是首階段驗收平台。Windows 只有主機測試與交叉編譯，實機另驗。Linux 有 X11 自動測試，實機不列為發布門檻。CI 通過不表示已完成下載、安裝、電池或長期使用驗收。
 

@@ -29,8 +29,8 @@ jobs:
         run: python3 macos/verification/test.py macos/pack --replay
       - uses: actions/upload-artifact@v4
         with:
-          name: dereqina-macos-0.10.2
-          path: macos/build/*.zip
+          name: desktop-pet-macos-0.10.2
+          path: macos/build/DesktopPet-macOS-arm64-0.10.2.zip
           if-no-files-found: error
 
   linux:
@@ -60,19 +60,19 @@ jobs:
       - name: Package tarball
         run: |
           set -eu
-          stage=dereqina-pet-linux-0.10.2
+          stage=desktop-pet-linux-0.10.2
           rm -rf "$stage"
           mkdir -p "$stage"
-          cp linux/dereqina-pet linux/install.sh linux/dereqina-pet.desktop linux/dereqina-pet.png linux/README.md "$stage/"
+          cp linux/desktop-pet linux/install.sh linux/dereqina-pet.desktop linux/dereqina-pet.png linux/README.md "$stage/"
           cp macos/NOTICE.txt "$stage/"
           cp -a macos/fonts "$stage/fonts"
           cp -a macos/pack "$stage/pack"
           cp -a macos/Extras "$stage/Extras"
-          tar -czf dereqina-pet-linux-0.10.2.tar.gz "$stage"
+          tar -czf desktop-pet-linux-0.10.2.tar.gz "$stage"
       - uses: actions/upload-artifact@v4
         with:
-          name: dereqina-linux-0.10.2
-          path: dereqina-pet-linux-0.10.2.tar.gz
+          name: desktop-pet-linux-0.10.2
+          path: desktop-pet-linux-0.10.2.tar.gz
           if-no-files-found: error
 
   windows:
@@ -98,11 +98,11 @@ jobs:
       - name: Host tests, cross-compile, and PE import check
         run: cd windows && sh build_win.sh
       - name: Package zip
-        run: (cd windows/dist && zip -r ../../DereqinaPet-windows-0.10.2.zip .)
+        run: (cd windows/dist && zip -r ../../DesktopPet-windows-0.10.2.zip .)
       - uses: actions/upload-artifact@v4
         with:
-          name: dereqina-windows-0.10.2
-          path: DereqinaPet-windows-0.10.2.zip
+          name: desktop-pet-windows-0.10.2
+          path: DesktopPet-windows-0.10.2.zip
           if-no-files-found: error
 
   release:

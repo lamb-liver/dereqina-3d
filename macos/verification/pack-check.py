@@ -2,8 +2,8 @@
 from pathlib import Path
 import json, os, subprocess, tempfile, shutil, zlib
 root = Path(__file__).resolve().parents[1]
-app = root.parent / '德蕾琪娜3D.app/Contents'
-exe = app/'MacOS/Dereqina3D'
+app = root.parent / '桌寵.app/Contents'
+exe = app/'MacOS/DesktopPet'
 def run(folder, valid=True, specs=29, reason=None):
     r = subprocess.run([str(exe),'--self-test','--pack',str(folder)],text=True,capture_output=True,timeout=30)
     if valid:

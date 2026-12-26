@@ -2,7 +2,7 @@
 
 **給接手的 Codex**　你只負責 A 線（0.10.0）。統一角色 ID、背景驗證、切換與錯誤提示。其他線的交付只讀。先核對 [總覽與整合順序](README.md)，再依本頁執行。
 
-- 專案為 [lamb-liver/dereqina-3d](https://github.com/lamb-liver/dereqina-3d)。正式對照為 `v0.9.8`（`03f0bae`）。開發起點用含這四份文件、已整合 `34cd7a4` 圖示更新的同一筆 `main`，記錄完整 SHA。
+- 專案為 [lamb-liver/desktop-pet](https://github.com/lamb-liver/desktop-pet)。正式對照為 `v0.9.8`（`03f0bae`）。開發起點用含這四份文件、已整合 `34cd7a4` 圖示更新的同一筆 `main`，記錄完整 SHA。
 - 使用專屬 worktree 和 `feature/pack-runtime`。先核對 `git status -sb`、`git rev-parse HEAD` 與工作目錄。已有同名分支或他人未提交內容時保留原狀，不重設、不清空、不切換共用工作目錄。
 - 下列可寫範圍以倉庫根目錄為準。未列出的共用檔先列出需要的介面、理由與測例，交給整合者分派。不得直接改其他線、共用規格、版本、CI、安裝腳本、README、圖示、內建影格與遮罩、帳號連動、提醒或快捷鍵。用隔離的測試偏好與暫存資料，禁止覆寫使用者資料。
 - 本頁只界定工作範圍。依當次授權操作，不自行合併、推送 main、改標籤、發布、替換安裝或刪除其他工作區。維持單視窗、單實例、一次一位、預渲染 15 fps。不得依角色名、S／M／L 或身高區間加行為分支。
@@ -51,14 +51,14 @@
 ## 驗收三｜ID 與相容
 
 - 新 ID 建議採 1–64 個小寫英數、底線或連字號，`dereqina` 保留給既有內建識別。名稱和資料夾可用中文。分開測「中文資料夾＋有效 ID」與「中文 ID」。
-- [Swift](https://github.com/lamb-liver/dereqina-3d/blob/v0.9.8/macos/src/CharacterPack.swift) 與 [C++](https://github.com/lamb-liver/dereqina-3d/blob/v0.9.8/shared/pack_catalog.hpp) 的字元過濾不同。不得刪字後默認合併。新包遇非法或重複 ID 時，顯示哪個資料夾有問題，不靜默消失或覆寫另一包。
+- [Swift](https://github.com/lamb-liver/desktop-pet/blob/v0.9.8/macos/src/CharacterPack.swift) 與 [C++](https://github.com/lamb-liver/desktop-pet/blob/v0.9.8/shared/pack_catalog.hpp) 的字元過濾不同。不得刪字後默認合併。新包遇非法或重複 ID 時，顯示哪個資料夾有問題，不靜默消失或覆寫另一包。
 - 既有 v1 手動選包、舊路徑、大小寫 ID 和偏好先做相容測試。若無法唯一對應，保留原資料及原載入入口，不自行改名或搬檔。
 - **驗收**　同名不同 ID、同 ID 不同資料夾、中文路徑、舊包無 ID、重新啟動都在三平台得到一致結果。切換不重設連動、快捷鍵及提醒倒數。
 
 ## 驗收四｜台詞與互動
 
 - 保留現有自訂檔整份取代的語意，讓停用的句子維持停用。有效自訂檔只從該檔的事件與 general 選句。未啟用、缺檔或格式錯誤時讀該角色包預設。新角色無可用句就保持安靜。內建台詞限德蕾琪娜使用，功能提醒獨立顯示。
-- [Swift](https://github.com/lamb-liver/dereqina-3d/blob/v0.9.8/macos/src/Rules.swift) 和 [C++](https://github.com/lamb-liver/dereqina-3d/blob/v0.9.8/shared/dialogue_file.hpp) 的自訂範本及事件清單需納入當前包。切換時直接使用目標 ID 讀偏好，避免先套用上一位的檔案。清除未播出的舊角色台詞。
+- [Swift](https://github.com/lamb-liver/desktop-pet/blob/v0.9.8/macos/src/Rules.swift) 和 [C++](https://github.com/lamb-liver/desktop-pet/blob/v0.9.8/shared/dialogue_file.hpp) 的自訂範本及事件清單需納入當前包。切換時直接使用目標 ID 讀偏好，避免先套用上一位的檔案。清除未播出的舊角色台詞。
 - 核對現有 headPat 與 click 的動作、事件鍵及舊區域回退。未知動作只做一般點擊，不執行包內程式。
 - **驗收**　沿用現有 hat 測例，同一區分別設定兩種 action，核對實際反應和台詞。測自訂、停用、缺檔、壞檔、重啟、切回、切換時仍有待播氣泡。不得出現其他角色的台詞。
 

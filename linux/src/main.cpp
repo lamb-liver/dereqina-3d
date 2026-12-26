@@ -9,7 +9,7 @@ int main(int argc, char** argv) {
         std::string a = argv[i];
         if (a == "--self-test") selfTest = true;
         else if (a == "--check-masks") checkMasks = true;
-        else if (a == "--version") { std::printf("dereqina-pet %s (Linux)\n", DEREQINA_VERSION); return 0; }
+        else if (a == "--version") { std::printf("desktop-pet %s (Linux)\n", DEREQINA_VERSION); return 0; }
         else if (a == "--pack" && i + 1 < argc) packOverride = argv[++i];
         else if (a == "--extras" && i + 1 < argc) extrasOverride = argv[++i];
         else if (a == "--quit-after" && i + 1 < argc) quitAfter = std::atof(argv[++i]);

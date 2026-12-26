@@ -2,7 +2,7 @@
 
 Win32 x64 分層視窗、系統匣、認證管理員、WinHTTP。版本字串 `0.10.2`。需求：Windows 10 1703 以上或 Windows 11，64 位元。資訊清單宣告 Per-Monitor V2 DPI。
 
-與 macOS 共用 `macos/pack` 與 `macos/Extras`。`DereqinaPet.exe` 必須與 `pack`、`Extras` 放在同一層。
+與 macOS 共用 `macos/pack` 與 `macos/Extras`。`DesktopPet.exe` 必須與 `pack`、`Extras` 放在同一層。
 
 交叉編譯產物以 `-static` 連結，執行期只依賴系統 DLL。產物未做 Authenticode 簽章。SmartScreen 可能顯示「Windows 已保護您的電腦」；確認來源後選「其他資訊」再執行。
 
@@ -10,8 +10,8 @@ Win32 x64 分層視窗、系統匣、認證管理員、WinHTTP。版本字串 `0
 
 ## 開啟已建置的資料夾
 
-1. 確認 `DereqinaPet.exe`、`pack`、`Extras` 在同一層。
-2. 雙擊 `DereqinaPet.exe`。
+1. 確認 `DesktopPet.exe`、`pack`、`Extras` 在同一層。
+2. 雙擊 `DesktopPet.exe`。
 
 ## 從原始碼重建
 
@@ -23,7 +23,7 @@ cd windows
 sh build_win.sh
 ```
 
-`build_win.sh` 會先跑主機端 `tests/host_tests`，再產出 `dist/DereqinaPet.exe`，並把 `macos/pack`、`macos/Extras` 與本說明複製到 `dist/`。接著檢查 PE 匯入是否只有系統 DLL。
+`build_win.sh` 會先跑主機端 `tests/host_tests`，再產出 `dist/DesktopPet.exe`，並把 `macos/pack`、`macos/Extras` 與本說明複製到 `dist/`。接著檢查 PE 匯入是否只有系統 DLL。
 
 把整個 `dist/` 複製到 Windows 使用。
 
@@ -41,7 +41,7 @@ HoYoLAB 連動入口在系統匣「提醒與電量」。需填 UID、伺服器�
 
 ## 恢復控制
 
-同一時間只會有一個行程（mutex `Local\Dereqina3D`）。再次執行 `DereqinaPet.exe` 會通知既有行程，並跳出「桌寵 · 恢復控制」：
+同一時間只會有一個行程（mutex `Local\Dereqina3D`）。再次執行 `DesktopPet.exe` 會通知既有行程，並跳出「桌寵 · 恢復控制」：
 
 - 是：顯示角色
 - 否：恢復互動
@@ -70,7 +70,7 @@ HoYoLAB 連動入口在系統匣「提醒與電量」。需填 UID、伺服器�
 ## 疑難排解
 
 **看不到角色**  
-看系統匣。再執行一次 `DereqinaPet.exe`，選「是」以顯示角色。若正在遊戲或全螢幕避讓，先結束該視窗。
+看系統匣。再執行一次 `DesktopPet.exe`，選「是」以顯示角色。若正在遊戲或全螢幕避讓，先結束該視窗。
 
 **無法點選**  
 再執行一次，選「否」以恢復互動。也可從系統匣關閉穿透。

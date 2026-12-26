@@ -2,7 +2,7 @@
 
 單視窗一次只載入一個角色包。把資料夾放進角色包目錄後，從選單「角色包」切換即可。
 
-本頁說明 0.10.0 開發中的角色包切換流程，沿用 v1 格式。使用 v0.9.8 時請參考[該版說明](https://github.com/lamb-liver/dereqina-3d/blob/v0.9.8/docs/character-pack.md)。
+本頁說明 0.10.0 開發中的角色包切換流程，沿用 v1 格式。使用 v0.9.8 時請參考[該版說明](https://github.com/lamb-liver/desktop-pet/blob/v0.9.8/docs/character-pack.md)。
 
 ## 放置路徑
 

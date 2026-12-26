@@ -9,7 +9,7 @@ int WINAPI wWinMain(HINSTANCE, HINSTANCE, PWSTR, int) {
     for (int i = 1; i < argc; i++) {
         std::wstring a = argv[i];
         if (a == L"--self-test" || a == L"--check-masks") selfTest = true;
-        else if (a == L"--version") { std::printf("DereqinaPet %s (Windows)\n", DEREQINA_VERSION); return 0; }
+        else if (a == L"--version") { std::printf("DesktopPet %s (Windows)\n", DEREQINA_VERSION); return 0; }
         else if (a == L"--pack" && i + 1 < argc) packW = argv[++i];
         else if (a == L"--extras" && i + 1 < argc) extrasW = argv[++i];
         else if (a == L"--quit-after" && i + 1 < argc) quitAfter = _wtof(argv[++i]);

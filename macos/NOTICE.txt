@@ -13,7 +13,7 @@ MIT 僅適用於本專案有權授權的原創程式碼（含建置腳本與測�
 
 原作及素材權利歸 miHoYo／HoYoverse 及各自權利人。模型編輯署名為杏子酱Kyouko。
 本專案不授予上述素材的使用或再散布權。第三方程式碼沿用各自條款。
-權利人如不同意公開，請至 https://github.com/lamb-liver/dereqina-3d/issues 聯絡下架。
+權利人如不同意公開，請至 https://github.com/lamb-liver/desktop-pet/issues 聯絡下架。
 
 The MIT License below covers only original project code, including build and
 test scripts. It excludes all art, characters, models, textures, motion data,

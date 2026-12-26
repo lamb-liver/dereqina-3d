@@ -6,7 +6,7 @@ Apple Silicon，macOS 13 以上。版本號 `0.10.2`，Bundle ID `local.dereqina
 
 ## 第一次開啟
 
-App 顯示名稱為「桌寵」。保留原本的 `德蕾琪娜3D.app` 檔名和 `Dereqina3D` 執行檔。桌寵沒有 Dock 圖示。點螢幕頂端選單列的角色圖示，或在角色身上按右鍵，就能開啟選單。
+App 顯示名稱為「桌寵」。從 v0.10.2 起，請開啟 `桌寵.app`，內部執行檔為 `DesktopPet`。桌寵沒有 Dock 圖示。點螢幕頂端選單列的角色圖示，或在角色身上按右鍵，就能開啟選單。
 
 | 想做的事 | 操作 |
 |---|---|
@@ -25,10 +25,10 @@ App 顯示名稱為「桌寵」。保留原本的 `德蕾琪娜3D.app` 檔名和
 
 ```bash
 bash macos/build.sh
-open ./德蕾琪娜3D.app
+open ./桌寵.app
 ```
 
-`macos/build.sh` 會把 `macos/pack`、`macos/Extras` 與 `macos/NOTICE.txt` 複製進 App，輸出到專案根目錄的 `德蕾琪娜3D.app`。若根目錄已有其他版本或不同 Bundle ID 的同名 App，建置會停止，避免覆寫。
+`macos/build.sh` 會把 `macos/pack`、`macos/Extras` 與 `macos/NOTICE.txt` 複製進 App，輸出到專案根目錄的 `桌寵.app`。若根目錄已有其他版本或不同 Bundle ID 的同名 App，建置會停止，避免覆寫。
 
 需要 Swift、以及系統內建的 `codesign`。CI 使用 `macos/build_p0.sh`，會在建置後跑 Safety／Product／Polish／HoYoLAB／連動狀態測試並打包。
 
@@ -182,7 +182,7 @@ security delete-generic-password -s local.dereqina3d.hoyolab -a ltoken_v2
 ```
 
 3. 「設定 → 一般」關閉「登入時啟動」，或到系統設定的登入項目移除。
-4. 結束 App，刪除 `德蕾琪娜3D.app`。
+4. 結束 App，刪除 `桌寵.app`。
 5. 刪除本機偏好與備用素材：
 
 ```bash

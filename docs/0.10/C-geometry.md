@@ -2,7 +2,7 @@
 
 **給接手的 Codex**　你只負責 C 線（0.10.1 數值檢查、0.10.2 寬畫布與 Windows 驗證）。先跑合成數值，再用 B 的實測資料驗證。其他線的交付只讀。先核對 [總覽與整合順序](README.md)，再依本頁執行。
 
-- 專案為 [lamb-liver/dereqina-3d](https://github.com/lamb-liver/dereqina-3d)。正式對照為 `v0.9.8`（`03f0bae`）。開發起點用含這四份文件、已整合 `34cd7a4` 圖示更新的同一筆 `main`，記錄完整 SHA。
+- 專案為 [lamb-liver/desktop-pet](https://github.com/lamb-liver/desktop-pet)。正式對照為 `v0.9.8`（`03f0bae`）。開發起點用含這四份文件、已整合 `34cd7a4` 圖示更新的同一筆 `main`，記錄完整 SHA。
 - 使用專屬 worktree 和 `feature/character-geometry`。先核對 `git status -sb`、`git rev-parse HEAD` 與工作目錄。已有同名分支或他人未提交內容時保留原狀，不重設、不清空、不切換共用工作目錄。
 - 下列可寫範圍以倉庫根目錄為準。未列出的共用檔先列出需要的介面、理由與測例，交給整合者分派。不得直接改其他線、共用規格、版本、CI、安裝腳本、README、圖示、內建影格與遮罩、帳號連動、提醒或快捷鍵。用隔離的測試偏好與暫存資料，禁止覆寫使用者資料。
 - 本頁只界定工作範圍。依當次授權操作，不自行合併、推送 main、改標籤、發布、替換安裝或刪除其他工作區。維持單視窗、單實例、一次一位、預渲染 15 fps。不得依角色名、S／M／L 或身高區間加行為分支。
@@ -21,7 +21,7 @@ B 提供資料後，用相同測試入口重跑。局部 px 左上起算、x 向
 
 ### 顯示身高、畫布與步幅
 
-相同視窗寬度下，288 px 畫布改為 400 px、只加左右透明邊，角色會縮為 288 ÷ 400 = **72%**。現有 [Swift](https://github.com/lamb-liver/dereqina-3d/blob/v0.9.8/macos/src/CompanionGrab.swift) 和 [C++](https://github.com/lamb-liver/dereqina-3d/blob/v0.9.8/shared/companion.cpp) 步速則仍依視窗寬度換算，可能造成滑步。
+相同視窗寬度下，288 px 畫布改為 400 px、只加左右透明邊，角色會縮為 288 ÷ 400 = **72%**。現有 [Swift](https://github.com/lamb-liver/desktop-pet/blob/v0.9.8/macos/src/CompanionGrab.swift) 和 [C++](https://github.com/lamb-liver/desktop-pet/blob/v0.9.8/shared/companion.cpp) 步速則仍依視窗寬度換算，可能造成滑步。
 
 先做同一動作加透明邊的對照，再換真實樣本。以同一站立基準量測，排除翅膀、飄帶和頭飾。保持每個角色跨動作的取景倍率固定。以下為待驗公式，暫不寫入必填欄位。
 

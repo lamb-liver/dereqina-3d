@@ -3,7 +3,7 @@
 <plist version="1.0">
 <dict>
 	<key>CFBundleExecutable</key>
-	<string>Dereqina3D</string>
+	<string>DesktopPet</string>
 	<key>CFBundleIdentifier</key>
 	<string>local.dereqina.pet3d.companion</string>
 	<key>CFBundleName</key>

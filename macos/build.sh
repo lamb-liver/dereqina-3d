@@ -2,10 +2,10 @@
 set -euo pipefail
 cd "$(dirname "$0")"
 # Build in an empty staging directory. Publish just one signed artifact.
-dest="../德蕾琪娜3D.app"
+dest="../桌寵.app"
 stage="$(mktemp -d ../.build-XXXXXX)"
 trap 'if [[ -d "$stage/previous.app" && ! -e "$dest" ]]; then mv "$stage/previous.app" "$dest"; fi; if [[ ! -d "$stage/previous.app" ]]; then rm -rf "$stage"; fi' EXIT
-app="$stage/德蕾琪娜3D.app"
+app="$stage/桌寵.app"
 mkdir -p "$app/Contents/MacOS" "$app/Contents/Resources"
 plist="$app/Contents/Info.plist"
 cp src/Info-pet.plist "$plist"
@@ -26,7 +26,7 @@ ditto Extras "$app/Contents/Resources/Extras"
 ditto pack "$app/Contents/Resources/pack"
 # Only remove Finder metadata in staging, before signing.
 find "$app/Contents/Resources" -type f -name .DS_Store -delete
-swiftc -O -target arm64-apple-macos13.0 src/*.swift -o "$app/Contents/MacOS/Dereqina3D"
+swiftc -O -target arm64-apple-macos13.0 src/*.swift -o "$app/Contents/MacOS/DesktopPet"
 codesign --force --sign - "$app"
 codesign --verify --strict "$app"
 if [[ -e "$dest" ]]; then

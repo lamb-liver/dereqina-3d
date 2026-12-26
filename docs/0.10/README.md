@@ -11,7 +11,7 @@
 
 ## 起點與隔離
 
-正式對照為 [v0.9.8](https://github.com/lamb-liver/dereqina-3d/releases/tag/v0.9.8)（`03f0bae`）。後續 [`34cd7a4`](https://github.com/lamb-liver/dereqina-3d/commit/34cd7a42e450941e49540bd52bbba6c507bf8eea) 更新首頁與兩平台圖示。開工以包含本目錄的共同提交為準，保留這兩批變更。舊規劃的 v0.9.6 只作歷史參考。
+正式對照為 [v0.9.8](https://github.com/lamb-liver/desktop-pet/releases/tag/v0.9.8)（`03f0bae`）。後續 [`34cd7a4`](https://github.com/lamb-liver/desktop-pet/commit/34cd7a42e450941e49540bd52bbba6c507bf8eea) 更新首頁與兩平台圖示。開工以包含本目錄的共同提交為準，保留這兩批變更。舊規劃的 v0.9.6 只作歷史參考。
 
 1. 整合者先核對 `git status -sb`、`git worktree list`、`git branch -a`，同步遠端後記錄包含本目錄的 `origin/main` 完整 SHA。四個工作區共用該 SHA，跨電腦也要核對。已存在的同名工作區先查所有者，不覆蓋。
 2. 以下為日後獲准開工時的範例，在同一台機器由整合者建立一次。分散到不同電腦時各自只建被指派的那一條，使用相同的基準 SHA。不要在主工作區直接切分支。
@@ -80,6 +80,6 @@ B、C 以同一個樣本代號和量測修訂號對接。畫布與局部位置�
 
 ## 整合與回退
 
-- 每次整合先核對 PR 的基準 SHA、檔案歸屬、測試環境與未驗項。A 與 D 的工具可各自審查，B 和 C 的研究結果不阻塞 0.10.0。正式產品沿用 v1，角色包具體例子見 [v0.9.8 格式說明](https://github.com/lamb-liver/dereqina-3d/blob/v0.9.8/docs/character-pack.md)。
+- 每次整合先核對 PR 的基準 SHA、檔案歸屬、測試環境與未驗項。A 與 D 的工具可各自審查，B 和 C 的研究結果不阻塞 0.10.0。正式產品沿用 v1，角色包具體例子見 [v0.9.8 格式說明](https://github.com/lamb-liver/desktop-pet/blob/v0.9.8/docs/character-pack.md)。
 - 僅在具備可交付變更、完成驗收並獲發布授權後，依序合併、推送、標記正式提交，確認三平台產物與安裝，再清理本機舊版。保留 GitHub 歷史。試作、報告或 PR 通過本身都不觸發發布。
 - 目前已發布的回退點為 `v0.9.8`（`03f0bae`），其後使用上一個已驗證正式版。程式與影格一起回退，保留使用者角色包、台詞、偏好和帳號資料。

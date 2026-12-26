@@ -6,6 +6,7 @@
 dist/
 build/
 linux/dereqina-pet
+linux/desktop-pet
 linux/tests/host_tests
 linux/tests/fakewin
 linux/tests/xprobe

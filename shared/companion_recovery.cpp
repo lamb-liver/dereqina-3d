@@ -51,7 +51,7 @@ std::string Companion::selfTest() {
     DragSway sw;
     for (int i = 0; i < 20; i++) sw.advance(900, 1.0 / 60.0, true, 1);
     if (std::abs(sw.angle) <= 2 || std::abs(sw.angle) > 11.01) return "ERROR: drag sway\n";
-    o << "PASS Dereqina3D standalone self-test (specs=" << pack.specCount()
+    o << "PASS DesktopPet standalone self-test (specs=" << pack.specCount()
       << ", cached=" << pack.cachedClipCount() << "/" << pack.maxCachedClips
       << ", seatYFrac=" << pack.manifest.seatYFrac << ", footYFrac=" << pack.manifest.footYFrac
       << ", version=" << DEREQINA_VERSION << ")\n";

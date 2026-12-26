@@ -16,7 +16,7 @@ BEGIN
       VALUE "ProductName", "桌寵"
       VALUE "FileVersion", "0.10.2"
       VALUE "ProductVersion", "0.10.2"
-      VALUE "OriginalFilename", "DereqinaPet.exe"
+      VALUE "OriginalFilename", "DesktopPet.exe"
     END
   END
   BLOCK "VarFileInfo"

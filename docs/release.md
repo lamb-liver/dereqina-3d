@@ -34,28 +34,28 @@
 | 0.9.6 | `v0.9.6` | 單視窗可切換角色包。畫布尺寸改由影格包清單決定。德蕾琪娜預設行為、偏好與台詞檔維持相容。 |
 | 0.9.7 | `v0.9.7` | 以 Extras 覆寫 stretch、flight、wriggle、wind、greeting、boot、leftboot 的重渲染影格。對話氣泡改顯示台詞，不再附帶愛心。 |
 
-0.9.7 回退至 [v0.9.6](https://github.com/lamb-liver/dereqina-3d/releases/tag/v0.9.6)（`5575178`）。結束桌寵後換回完整發行檔，並把 `pack` 與 `Extras` 一起換回。偏好、台詞檔、角色包目錄、連動、憑證與登入項目不變。合併後才打 `v0.9.7` 標籤。
+0.9.7 回退至 [v0.9.6](https://github.com/lamb-liver/desktop-pet/releases/tag/v0.9.6)（`5575178`）。結束桌寵後換回完整發行檔，並把 `pack` 與 `Extras` 一起換回。偏好、台詞檔、角色包目錄、連動、憑證與登入項目不變。合併後才打 `v0.9.7` 標籤。
 
 | 0.9.7 | `v0.9.7` | 更新七段動作與對話氣泡。 |
 | 0.9.8 | `v0.9.8` | 保留內海字體，修正 Windows 中文路徑，優化隱藏排程、待機快取與縮放。覆寫扭動與吹風影格；有台詞時不附帶表情或裝飾符號。揮手 greeting 留待 0.9.9。 |
 
-0.9.8 沿用 0.9.7 的偏好、角色包、憑證與登入項目。回退時先結束桌寵，再換回完整的 [v0.9.7](https://github.com/lamb-liver/dereqina-3d/releases/tag/v0.9.7) 壓縮檔。Windows 舊版請使用純英文路徑。保留使用者資料。
+0.9.8 沿用 0.9.7 的偏好、角色包、憑證與登入項目。回退時先結束桌寵，再換回完整的 [v0.9.7](https://github.com/lamb-liver/desktop-pet/releases/tag/v0.9.7) 壓縮檔。Windows 舊版請使用純英文路徑。保留使用者資料。
 
-0.9.6 回退至 [v0.9.5](https://github.com/lamb-liver/dereqina-3d/releases/tag/v0.9.5)（`d176716`）。結束桌寵後換回完整發行檔。保留 `pet.activePackId` 以外的既有偏好、`dialogue.txt`、角色包目錄、連動、憑證與登入項目。舊版會忽略 `pet.activePackId`，並繼續使用內建德蕾琪娜。合併後才打 `v0.9.6` 標籤。
+0.9.6 回退至 [v0.9.5](https://github.com/lamb-liver/desktop-pet/releases/tag/v0.9.5)（`d176716`）。結束桌寵後換回完整發行檔。保留 `pet.activePackId` 以外的既有偏好、`dialogue.txt`、角色包目錄、連動、憑證與登入項目。舊版會忽略 `pet.activePackId`，並繼續使用內建德蕾琪娜。合併後才打 `v0.9.6` 標籤。
 
-0.9.5 回退至 [v0.9.4](https://github.com/lamb-liver/dereqina-3d/releases/tag/v0.9.4)（`86f21f2`）。結束桌寵後換回完整發行檔，並把 `pack` 與 `Extras` 一起換回。偏好、台詞檔、連動、憑證與登入項目不變。合併後才打 `v0.9.5` 標籤。
+0.9.5 回退至 [v0.9.4](https://github.com/lamb-liver/desktop-pet/releases/tag/v0.9.4)（`86f21f2`）。結束桌寵後換回完整發行檔，並把 `pack` 與 `Extras` 一起換回。偏好、台詞檔、連動、憑證與登入項目不變。合併後才打 `v0.9.5` 標籤。
 
-0.9.4 回退至 [v0.9.3](https://github.com/lamb-liver/dereqina-3d/releases/tag/v0.9.3)（`47e5ed2`）。結束桌寵後換回完整發行檔。舊版會忽略自訂檔裡多出來的 `return` 事件；若整份因此無法載入，會改用該版內建台詞。保留偏好目錄中的 `dialogue.txt`、`pet.dialogue.builtin` 與 `pet.lastMorningGreetDay`。連動、憑證與登入項目不變。合併後才打 `v0.9.4` 標籤。
+0.9.4 回退至 [v0.9.3](https://github.com/lamb-liver/desktop-pet/releases/tag/v0.9.3)（`47e5ed2`）。結束桌寵後換回完整發行檔。舊版會忽略自訂檔裡多出來的 `return` 事件；若整份因此無法載入，會改用該版內建台詞。保留偏好目錄中的 `dialogue.txt`、`pet.dialogue.builtin` 與 `pet.lastMorningGreetDay`。連動、憑證與登入項目不變。合併後才打 `v0.9.4` 標籤。
 
-0.9.3 回退至 [v0.9.2](https://github.com/lamb-liver/dereqina-3d/releases/tag/v0.9.2)（`255b46d`）。結束桌寵後換回完整發行檔。舊版會忽略自訂檔裡多出來的 `struggle` 與 `hold` 事件；若整份因此無法載入，會改用該版內建台詞。保留偏好目錄中的 `dialogue.txt` 與 `pet.dialogue.builtin`。連動、憑證與登入項目不變。
+0.9.3 回退至 [v0.9.2](https://github.com/lamb-liver/desktop-pet/releases/tag/v0.9.2)（`255b46d`）。結束桌寵後換回完整發行檔。舊版會忽略自訂檔裡多出來的 `struggle` 與 `hold` 事件；若整份因此無法載入，會改用該版內建台詞。保留偏好目錄中的 `dialogue.txt` 與 `pet.dialogue.builtin`。連動、憑證與登入項目不變。
 
-0.9.2 回退至 [v0.9.1](https://github.com/lamb-liver/dereqina-3d/releases/tag/v0.9.1)（`d7201c7`）。結束桌寵後換回完整發行檔。舊版會忽略 `character.json` 多出來的貝雷帽區，點帽子仍算頭部。保留偏好目錄中的 `dialogue.txt` 與 `pet.dialogue.builtin`。連動、憑證與登入項目不變。
+0.9.2 回退至 [v0.9.1](https://github.com/lamb-liver/desktop-pet/releases/tag/v0.9.1)（`d7201c7`）。結束桌寵後換回完整發行檔。舊版會忽略 `character.json` 多出來的貝雷帽區，點帽子仍算頭部。保留偏好目錄中的 `dialogue.txt` 與 `pet.dialogue.builtin`。連動、憑證與登入項目不變。
 
-0.9.1 回退至 [v0.9.0](https://github.com/lamb-liver/dereqina-3d/releases/tag/v0.9.0)（`f923713`）。結束桌寵後換回完整發行檔。保留偏好目錄中的 `dialogue.txt` 與 `pet.dialogue.builtin`，舊版會忽略兩者。連動、憑證與登入項目不變。
+0.9.1 回退至 [v0.9.0](https://github.com/lamb-liver/desktop-pet/releases/tag/v0.9.0)（`f923713`）。結束桌寵後換回完整發行檔。保留偏好目錄中的 `dialogue.txt` 與 `pet.dialogue.builtin`，舊版會忽略兩者。連動、憑證與登入項目不變。
 
-0.9.0 回退至 [v0.8.9](https://github.com/lamb-liver/dereqina-3d/releases/tag/v0.8.9)（`75f3a75`）。結束桌寵後換回該平台的完整發行檔。氣泡與最近三句只存在記憶體，沒有新增偏好鍵或使用者檔案。保留既有連動狀態、憑證與登入項目。
+0.9.0 回退至 [v0.8.9](https://github.com/lamb-liver/desktop-pet/releases/tag/v0.8.9)（`75f3a75`）。結束桌寵後換回該平台的完整發行檔。氣泡與最近三句只存在記憶體，沒有新增偏好鍵或使用者檔案。保留既有連動狀態、憑證與登入項目。
 
-0.8.9 回退至 [v0.8.8](https://github.com/lamb-liver/dereqina-3d/releases/tag/v0.8.8)（`c161124`）。先退出桌寵，換回對應平台的完整程式與影格包。偏好鍵、憑證位置、帳號連動與登入項目均未改動，無須清除設定。
+0.8.9 回退至 [v0.8.8](https://github.com/lamb-liver/desktop-pet/releases/tag/v0.8.8)（`c161124`）。先退出桌寵，換回對應平台的完整程式與影格包。偏好鍵、憑證位置、帳號連動與登入項目均未改動，無須清除設定。
 
 標籤推上去之後，CI 會把該次建置產物掛到同名 GitHub Release。回退時優先用這些產物，不必重編。
 

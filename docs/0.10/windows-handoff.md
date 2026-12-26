@@ -17,11 +17,15 @@
 ```powershell
 $ErrorActionPreference = 'Stop'
 $version = '0.10.0'
-$repo = 'lamb-liver/dereqina-3d'
+$repo = 'lamb-liver/desktop-pet'
+$renamed = [version]$version -ge [version]'0.10.2'
+$processName = if ($renamed) { 'DesktopPet' } else { 'DereqinaPet' }
+$artifact = if ($renamed) { "desktop-pet-windows-$version" } else { "dereqina-windows-$version" }
+$exe = "$processName.exe"
 $branch = "integration/v$version"
 $src = (Get-Location).Path
 $root = Join-Path $env:APPDATA 'DereqinaPet'
-if ((Test-Path $root) -or (Get-Process DereqinaPet -ErrorAction SilentlyContinue)) {
+if ((Test-Path $root) -or (Get-Process -Name DesktopPet,DereqinaPet -ErrorAction SilentlyContinue)) {
     throw '已有資料或執行個體，請改用乾淨的測試帳戶'
 }
 $pr = gh pr view $branch --repo $repo --json number,headRefOid,baseRefOid,baseRefName,url | ConvertFrom-Json
@@ -32,18 +36,18 @@ $run = $runs | Select-Object -First 1
 if (!$run -or $run.headSha -ne $pr.headRefOid -or $run.conclusion -ne 'success') { throw '等本次 PR 的 CI 通過，勿改用舊檔' }
 $run
 $work = Join-Path $env:TEMP ("桌寵 驗收 " + [guid]::NewGuid())
-gh run download $run.databaseId --repo $repo --name "dereqina-windows-$version" --dir $work
+gh run download $run.databaseId --repo $repo --name $artifact --dir $work
 if ($LASTEXITCODE) { throw '下載失敗，確認權限及成品是否過期' }
-$zip = Join-Path $work "DereqinaPet-windows-$version.zip"
+$zip = Join-Path $work "$processName-windows-$version.zip"
 Get-FileHash -LiteralPath $zip -Algorithm SHA256
 $app = Join-Path $work 'app'
 Expand-Archive -LiteralPath $zip -DestinationPath $app
 Set-Location -LiteralPath $app
-foreach ($f in 'DereqinaPet.exe','pack\manifest.json','Extras\manifest.json','fonts\NaikaiFont-Regular.ttf') {
+foreach ($f in $exe,'pack\manifest.json','Extras\manifest.json','fonts\NaikaiFont-Regular.ttf') {
     if (!(Test-Path -LiteralPath $f)) { throw "缺少 $f" }
 }
-if ((Get-Item .\DereqinaPet.exe).VersionInfo.ProductVersion -ne $version) { throw '版本不符' }
-$p = Start-Process .\DereqinaPet.exe -ArgumentList '--self-test' -Wait -PassThru -RedirectStandardOutput "$work\out.txt" -RedirectStandardError "$work\err.txt"
+if ((Get-Item -LiteralPath $exe).VersionInfo.ProductVersion -ne $version) { throw '版本不符' }
+$p = Start-Process -FilePath (Join-Path $app $exe) -ArgumentList '--self-test' -Wait -PassThru -RedirectStandardOutput "$work\out.txt" -RedirectStandardError "$work\err.txt"
 Get-Content "$work\out.txt","$work\err.txt"
 if ($p.ExitCode -ne 0) { throw '內建包自測失敗' }
 ```
@@ -52,7 +56,30 @@ if ($p.ExitCode -ne 0) { throw '內建包自測失敗' }
 
 ## v0.10.0　選包、失敗回復與效能基準
 
-留在解壓後的 app 目錄。只執行[既有測試資料步驟](../windows-handoff.md#隔離測試資料)的 PowerShell 區塊。它在乾淨測試帳戶產生 qa-a、qa-b、qa-c，啟動測試程式。不要執行舊文件的下載區塊。先跑[原有操作表](../windows-handoff.md#實機驗收順序)，再做下列補測。
+留在解壓後的 app 目錄。以下沿用既有測試資料步驟，在乾淨帳戶產生 qa-a、qa-b、qa-c 並啟動對應版本。先跑[原有操作表](../windows-handoff.md#實機驗收順序)，再做下列補測。
+
+```powershell
+$root = Join-Path $env:APPDATA 'DereqinaPet'
+if (Test-Path $root) { throw '已有使用資料，請改用乾淨測試環境' }
+$packs = Join-Path $root 'packs'
+New-Item -ItemType Directory -Path $packs -Force | Out-Null
+$utf = [Text.UTF8Encoding]::new($false)
+foreach ($id in 'qa-a','qa-b','qa-c') {
+    $dir = Join-Path $packs $id
+    Copy-Item .\pack $dir -Recurse
+    [IO.File]::AppendAllText("$dir\manifest.json", "`n", $utf)
+    $meta = @{id=$id; name=$id; zones=@(@{name='hat';standMinY=0.72;standMaxY=1;seatMinY=0.56;seatMaxY=1;action='headPat';dialogue='hat'})}
+    [IO.File]::WriteAllText("$dir\character.json", ($meta | ConvertTo-Json -Depth 8), $utf)
+}
+[IO.File]::WriteAllText("$packs\qa-b\dialogue.json", '{"hat":["B-default"]}', $utf)
+$extra = "$packs\qa-a\Extras"
+Copy-Item .\Extras $extra -Recurse
+$m = Get-Content "$extra\manifest.json" -Raw -Encoding UTF8 | ConvertFrom-Json
+$m.clips = @($m.clips | Where-Object { $_.id -eq 'wriggle' })
+if ($m.clips.Count -ne 1) { throw '檢查 Extras 版本' }
+[IO.File]::WriteAllText("$extra\manifest.json", ($m | ConvertTo-Json -Depth 16 -Compress), $utf)
+Start-Process -FilePath (Join-Path $app $exe)
+```
 
 1. 中文與空白路徑下啟動，確認內海字體、系統匣、懸停三點、左右走、拖曳與穿透切換。雙螢幕分別點桌面及一般程式，檢查不會誤隱藏。全螢幕避讓開啟時測進入與退出，記錄動態桌布軟體及螢幕配置。
 2. 連開選單 10 次，分別記第一次與後九次中位時間。選包前不應解碼外部 PNG。清單與「提醒與電量 → 選擇影格包…」兩種入口都測。快速 A → B → A，最後一次選擇生效。驗證中可操作選單，結束後再啟動仍為正確包。
@@ -72,7 +99,7 @@ if ($p.ExitCode -ne 0) { throw '內建包自測失敗' }
 4. 固定螢幕與尺寸，暖機 60 秒。記錄待機、行走、長拖、收起、再次顯示各 60 秒。另做 50 次來回切換，每 10 次記一次回到同角色後的低點。用下列指令在各時段前後取樣，確認 PID 未變。CPU 秒差除以牆鐘秒數得到單核利用率。工作集、私有位元組分欄，工作集沒有回落不單獨判定洩漏。
 
 ```powershell
-Get-Process DereqinaPet | Select-Object Id,CPU,WorkingSet64,PrivateMemorySize64,Handles,Responding
+Get-Process -Name $processName | Select-Object Id,CPU,WorkingSet64,PrivateMemorySize64,Handles,Responding
 Push-Location $src
 try {
     if ((git rev-parse HEAD) -ne $pr.headRefOid) { throw '數值測試需要相同 PR 的原始碼' }
@@ -87,7 +114,7 @@ try {
 
 ## v0.10.2　C 線 Windows 幾何與窗沿
 
-先測 CI 的產品程式，再關閉它。檔案內容的產品名稱與檔案描述、系統匣提示、設定視窗及結束選單都應顯示「桌寵」。執行檔仍為 `DereqinaPet.exe`，內建角色選項仍叫「德蕾琪娜」。下列測試只驗證 C 的幾何候選碼，產品尚未套用這套座標公式。[Windows 原生測試說明](results/C/handoff.md)及 [R3.1 紀錄](results/C/windows-r3.md)屬於先前環境。不得用舊 ZIP 或該次結果代替本次驗收。
+先測 CI 的產品程式，再關閉它。檔案內容的產品名稱與檔案描述、系統匣提示、設定視窗及結束選單都應顯示「桌寵」。執行檔為 `DesktopPet.exe`，內建角色選項仍叫「德蕾琪娜」。下列測試只驗證 C 的幾何候選碼，產品尚未套用這套座標公式。[Windows 原生測試說明](results/C/handoff.md)及 [R3.1 紀錄](results/C/windows-r3.md)屬於先前環境。不得用舊 ZIP 或該次結果代替本次驗收。
 
 在有 MinGW-w64、Node.js 24 的同一台測試機，以相同 PR head 的完整原始碼執行。腳本在 TEMP 建置測試工具，從倉庫根目錄讀取內建素材。若編譯器不在預設目錄，將其目錄傳給 build-native.ps1 的 -CompilerDir。缺少工具時仍可完成上一節的產品實測。
 
