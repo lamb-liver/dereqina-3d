@@ -1620,6 +1620,17 @@ int main(int argc, char** argv) {
             }
             return pet2.packProgress.empty();
         };
+        // A valid external pack reached via ".." must still be rejected, even
+        // when an incorrect menu listing claims it is the bundled character.
+        auto externalParent = (packs / "broken" / ".." / "squarecat").u8string();
+        pet2.requestExternalPack(externalParent);
+        if (!finishSelection() || pet2.packError.empty() || pet2.currentPackId != "dereqina")
+            return fail("external pack traversal");
+        auto mismatched = pet2.builtinListing();
+        mismatched.path = externalParent;
+        pet2.requestPack(mismatched);
+        if (!finishSelection() || pet2.packError.empty() || pet2.packDir != pack)
+            return fail("only the original builtin path is trusted");
         pet2.singleTapUntil = 42;
         pet2.pendingClicks = 1;
         pet2.requestPack(listed.front());

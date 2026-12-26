@@ -93,13 +93,23 @@ PackListing manualListing(const std::string& path) {
     return describePack(dir, catalogMetadata(dir / "character.json", 20000));
 }
 
-std::unique_ptr<PetPack> validateCandidate(const Companion::PackRequest& request) {
+std::unique_ptr<PetPack> validateCandidate(const Companion::PackRequest& request,
+                                           const std::string& builtinDir) {
     auto next = std::make_unique<PetPack>();
     const auto& path = request.target.path;
+    // Only the original host-supplied pack may contain parent components.
+    // A listing flag alone must never grant that exception to an external path.
+    const bool allowed = request.target.builtin
+        ? request.target.id == "dereqina" && path == builtinDir && !path.empty() && path.find('\0') == std::string::npos
+        : Polish::packPathSafe(path);
+    if (!allowed) {
+        next->error = "路徑不合法或資料夾無法讀取";
+        return next;
+    }
     auto local = fs::u8path(path) / "Extras";
     std::error_code ec;
     auto extras = !request.target.builtin && fs::is_directory(local, ec) ? local.u8string() : request.extras;
-    if (!Polish::packPathSafe(path) || !next->load(path, extras)) {
+    if (!next->load(path, extras)) {
         if (next->error.empty()) next->error = "路徑不合法或資料夾無法讀取";
     }
     return next;
@@ -148,7 +158,7 @@ void Companion::startPackWorker() {
     waitingPack.reset();
     try {
         // No UI objects or references to Companion escape to the worker.
-        packWorker = std::async(std::launch::async, validateCandidate, *checkingPack);
+        packWorker = std::async(std::launch::async, validateCandidate, *checkingPack, builtinPackDir);
     } catch (const std::exception&) {
         checkingPack.reset();
         rejectPack("無法啟動角色包檢查");
@@ -227,7 +237,7 @@ bool Companion::commitPack(const PackRequest& request, PetPack& next, bool start
 // Synchronous entry points are reserved for startup and isolated controller tests.
 bool Companion::tryExternalPack(const std::string& path, const std::string& extras) {
     PackRequest request{manualListing(path), extras, false};
-    auto candidate = validateCandidate(request);
+    auto candidate = validateCandidate(request, builtinPackDir);
     return commitPack(request, *candidate, true);
 }
 
@@ -235,7 +245,7 @@ bool Companion::restoreBuiltinPack() {
     checkingPack.reset();
     waitingPack.reset();
     PackRequest request{builtinListing(), builtinExtrasDir, false};
-    auto candidate = validateCandidate(request);
+    auto candidate = validateCandidate(request, builtinPackDir);
     return commitPack(request, *candidate);
 }
 
@@ -245,7 +255,7 @@ bool Companion::switchCharacterPack(const std::string& id) {
         if (id.empty() || item.id != id) continue;
         if (!item.problem.empty()) return rejectPack(item.problem);
         PackRequest request{item, builtinExtrasDir, true};
-        auto candidate = validateCandidate(request);
+        auto candidate = validateCandidate(request, builtinPackDir);
         return commitPack(request, *candidate);
     }
     return rejectPack("找不到角色包");
