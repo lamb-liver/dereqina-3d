@@ -123,6 +123,8 @@ struct WinApp {
     std::vector<ActivityWindow> cachedWins;
     double winsAt = -1;
     NOTIFYICONDATAW nid{};
+    bool animationTimer = false;
+    void syncAnimationTimer();
     bool pass = false;
     std::string hintText;
     double hintUntil = 0;
@@ -136,6 +138,7 @@ struct WinApp {
     std::vector<std::string> menuPackIds;
 };
 
+inline constexpr UINT_PTR animationId = 1, activityId = 2;
 extern WinApp* gApp;
 inline constexpr UINT WM_TRAY = WM_APP + 1;
 inline constexpr UINT WM_NOTE = WM_APP + 2;

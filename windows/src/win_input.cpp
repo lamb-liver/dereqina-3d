@@ -111,6 +111,8 @@ LRESULT CALLBACK trayProc(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp) {
         return 0;
     }
     if (msg == WM_TIMER) {
+        // KillTimer does not remove WM_TIMER messages already in the queue.
+        if (wp != activityId && (wp != animationId || !gApp->animationTimer)) return 0;
         static double lastTick = 0;
         static std::vector<double> tickMs;
         double now = mono();
@@ -121,9 +123,16 @@ LRESULT CALLBACK trayProc(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp) {
             resUser0 = int(GetGuiResources(GetCurrentProcess(), GR_USEROBJECTS));
             resHandle0 = int(handles);
         }
-        if (gApp->quitAfter > 0 && lastTick > 0) tickMs.push_back((now - lastTick) * 1000.0);
-        lastTick = now;
-        gApp->pet.tick();
+        if (wp == activityId) {
+            // Reminders, timed hiding and fullscreen detection must survive suspension.
+            gApp->pet.refreshActivity();
+            gApp->syncAnimationTimer();
+            if (!gApp->animationTimer) lastTick = 0;
+        } else {
+            if (gApp->quitAfter > 0 && lastTick > 0) tickMs.push_back((now - lastTick) * 1000.0);
+            lastTick = now;
+            gApp->pet.tick();
+        }
         if (gApp->talking && IsWindowVisible(gApp->hint)) {
             auto& surface = gApp->hintSurf;
             auto box = Rules::bubble(gApp->pet.position, gApp->pet.screen.visible, surface.w, surface.h);
@@ -143,7 +152,6 @@ LRESULT CALLBACK trayProc(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp) {
             if (gApp->hintCheck) std::fprintf(stderr, "hint hidden\n");
             gApp->hintUntil = 0;
         }
-        if (wp == 2) gApp->pet.refreshActivity();
         if (gApp->recoverEvent && WaitForSingleObject(gApp->recoverEvent, 0) == WAIT_OBJECT_0)
             showRecovery(gApp);
         if (gApp->quitAfter > 0 && now - gApp->start >= gApp->quitAfter) {

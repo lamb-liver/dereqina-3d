@@ -193,7 +193,23 @@ void WinHost::hideChrome() {
     if (app->hover) ShowWindow(app->hover, SW_HIDE);
     if (app->hint) ShowWindow(app->hint, SW_HIDE);
 }
+void WinApp::syncAnimationTimer() {
+    if (!trayWnd) return;
+    const bool visible = !pet.shielded.value_or(false);
+    if (visible == animationTimer) return;
+    if (!visible) {
+        KillTimer(trayWnd, animationId);
+        animationTimer = false;
+        return;
+    }
+    // Never advance a motion by the time spent hidden. The activity timer retries on failure.
+    pet.previousTime = host.uptime();
+    pet.lastDrawnIndex = -1;
+    animationTimer = SetTimer(trayWnd, animationId, 33, nullptr) != 0;
+}
+
 void WinHost::setVisible(bool visible) {
+    app->syncAnimationTimer();
     if (app->panel) ShowWindow(app->panel, visible ? SW_SHOWNOACTIVATE : SW_HIDE);
     if (!visible) hideChrome();
 }

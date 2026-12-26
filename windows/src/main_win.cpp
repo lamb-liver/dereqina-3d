@@ -106,15 +106,18 @@ int WINAPI wWinMain(HINSTANCE, HINSTANCE, PWSTR, int) {
         app.pet.hotkeyUpgradeNotice = false;
     }
     app.pet.refreshActivity();
-    SetTimer(app.trayWnd, 1, 33, nullptr);
-    SetTimer(app.trayWnd, 2, 1000, nullptr);
-    MSG msg;
+    app.syncAnimationTimer();
+    if (!app.trayWnd || !SetTimer(app.trayWnd, activityId, 1000, nullptr)) {
+        MessageBoxW(app.panel, L"無法啟動背景計時器，請重新開啟桌寵。", L"德蕾琪娜", MB_ICONERROR);
+        PostQuitMessage(1);
+    }
+    MSG msg{};
     while (GetMessageW(&msg, nullptr, 0, 0)) {
         TranslateMessage(&msg);
         DispatchMessageW(&msg);
     }
-    KillTimer(app.trayWnd, 1);
-    KillTimer(app.trayWnd, 2);
+    KillTimer(app.trayWnd, animationId);
+    KillTimer(app.trayWnd, activityId);
     if (app.quitAfter <= 0) app.pet.savePrefs();
     Shell_NotifyIconW(NIM_DELETE, &app.nid);
     unregisterHotkeys(&app);
@@ -127,7 +130,7 @@ int WINAPI wWinMain(HINSTANCE, HINSTANCE, PWSTR, int) {
     if (ev) { SetEvent(ev); CloseHandle(ev); }
     if (app.mutex) { ReleaseMutex(app.mutex); CloseHandle(app.mutex); }
     gApp = nullptr;
-    return 0;
+    return int(msg.wParam);
 }
 
 int main() { return wWinMain(GetModuleHandleW(nullptr), nullptr, GetCommandLineW(), SW_SHOW); }
