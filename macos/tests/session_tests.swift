@@ -24,6 +24,8 @@ enum SessionTests {
             writes += 1
             if let denied { throw PetKeychain.Failure.status(denied) }
             items[key] = value
+        }, insertIfAbsent: { key, value in
+            if items[key] == nil { items[key] = value }
         }, remove: { key in
             removals += 1
             if let denied, denyRemovalOf == nil || denyRemovalOf == key {
@@ -56,6 +58,18 @@ enum SessionTests {
         precondition(!clean.linked && !clean.canRefresh && reads.isEmpty && replies.isEmpty)
         prefs.set(true, forKey: "pet.hoyolab.enabled")
         prefs.set("1300000000", forKey: "pet.hoyolab.role")
+        // A mismatched existing item must survive, and never become the active format.
+        items[EnergySession.account] = "other"
+        denied = nil
+        let conflict = session()
+        conflict.refresh(userInitiated:true, confirmedKeychain:true)
+        replies.removeFirst()(.success(ZZZNote(current:100,max:240,restore:20)))
+        precondition(conflict.error != nil && !prefs.bool(forKey:"pet.hoyolab.combined"))
+        precondition(items.removeValue(forKey:EnergySession.account) == "other" && reads.last == false)
+        prefs.removeObject(forKey:"pet.hoyolab.legacyApproved")
+        prefs.removeObject(forKey:"pet.hoyolab.snapshot.v2")
+        reads.removeAll()
+        denied = errSecUserCanceled
         let old = session()
         for _ in 0..<3 { old.refresh(force:true) }
         old.refresh(userInitiated:true)
@@ -71,6 +85,14 @@ enum SessionTests {
         precondition(reads == [true,true,true] && replies.count == 1 && !old.canRefresh)
         let note = ZZZNote(current:239,max:240,restore:30)
         replies.removeFirst()(.success(note))
+        precondition(reads == [true,true,true,false] && old.error == nil)
+        precondition(items["ltuid_v2"] == "123" && items["ltoken_v2"] == "fake")
+        precondition(prefs.bool(forKey:"pet.hoyolab.combined") && items[EnergySession.account] != nil)
+        let restarted = session()
+        restarted.refresh(force:true)
+        precondition(reads.count == 5 && reads.last == false && replies.count == 1)
+        replies.removeFirst()(.success(note))
+        precondition(restarted.pause == nil && restarted.error == nil)
         let fetched = old.snapshot!.fetchedAt
         precondition(old.canRefresh && old.statusLine(at: fetched, compact: true).contains("約 1 分後滿"))
         precondition(old.statusLine(at: fetched.addingTimeInterval(30)).contains("推算已滿，待同步確認"))
@@ -79,7 +101,7 @@ enum SessionTests {
                               userInfo:[NSLocalizedDescriptionKey:"private-test-value"])
         replies.removeFirst()(.failure(timeout))
         precondition(old.error == ZZZNoteError.network.localizedDescription)
-        precondition(old.pause == nil && old.freshness() == .offline && reads.count == 3)
+        precondition(old.pause == nil && old.freshness() == .offline && reads.count == 5)
         precondition(old.freshnessLine().contains("上次同步") && old.freshnessLine(compact:true) == "離線")
         precondition(old.unlink().ok)
         try old.link(role:"1300000000",server:"prod_gf_jp",id:"123",token:"fake",verified:note)
@@ -87,29 +109,29 @@ enum SessionTests {
         precondition(writes == 1 && replies.isEmpty && old.snapshot?.current == 239)
         let combined = session()
         combined.refresh(userInitiated:true)
-        precondition(reads.last == false && reads.count == 4)
+        precondition(reads.last == false && reads.count == 6)
         replies.removeFirst()(.success(note))
         combined.refresh(force:true)
-        precondition(reads.count == 4)
+        precondition(reads.count == 6)
         replies.removeFirst()(.failure(ZZZNoteError.notLoggedIn))
         for _ in 0..<10 { combined.refresh(force:true); session().refresh(force:true) }
-        precondition(replies.isEmpty && reads.count == 4 && combined.pause == .expired && !combined.canRefresh && !combined.confirmedFull)
+        precondition(replies.isEmpty && reads.count == 6 && combined.pause == .expired && !combined.canRefresh && !combined.confirmedFull)
         blockedLink(combined)
         precondition(combined.unlink().ok)
         try combined.link(role:"1300000000",server:"prod_gf_jp",id:"123",token:"fake",verified:note)
         denied = errSecInteractionNotAllowed
         let blocked = session()
         for _ in 0..<3 { blocked.refresh(force:true) }
-        precondition(reads.count == 5 && !reads.last! && blocked.pause == .keychain && blocked.freshness() != .authExpired)
+        precondition(reads.count == 7 && !reads.last! && blocked.pause == .keychain && blocked.freshness() != .authExpired)
         blocked.refresh(userInitiated:true)
         session().refresh(force:true)
-        precondition(reads.count == 5 && replies.isEmpty)
+        precondition(reads.count == 7 && replies.isEmpty)
         denied = nil
         blocked.refresh(userInitiated:true, confirmedKeychain:true)
-        precondition(reads.count == 6 && reads.last == true && replies.count == 1 && blocked.pause == nil)
+        precondition(reads.count == 8 && reads.last == true && replies.count == 1 && blocked.pause == nil)
         replies.removeFirst()(.success(note))
         blocked.refresh(force:true)
-        precondition(reads.count == 6 && replies.count == 1)
+        precondition(reads.count == 8 && replies.count == 1)
         replies.removeFirst()(.success(note))
         denied = errSecInteractionNotAllowed
         let priorRemovals = removals

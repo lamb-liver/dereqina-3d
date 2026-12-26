@@ -33,9 +33,10 @@ final class EnergySession {
     struct Store {
         var read = PetKeychain.read
         var write = PetKeychain.write
+        var insertIfAbsent: (String, String) throws -> Void = { _, _ in throw PetKeychain.Failure.invalid }
         var remove: (String) -> Safety.SecretDeleteResult = { PetKeychain.delete($0) }
     }
-    private struct Credentials: Codable {
+    private struct Credentials: Codable, Equatable {
         let role, server, id, token: String
     }
     static let account = "session.v1"
@@ -93,7 +94,7 @@ final class EnergySession {
     var updated: (() -> Void)?
     var maskedRole: String { Safety.maskUID(role) }
 
-    init(defaults: UserDefaults = PetRuntime.defaults, store: Store = Store(), fetch: @escaping Fetch = HoYoLABZZZ.fetch) {
+    init(defaults: UserDefaults = PetRuntime.defaults, store: Store = Store(insertIfAbsent: PetKeychain.insertIfAbsent), fetch: @escaping Fetch = HoYoLABZZZ.fetch) {
         self.defaults = defaults
         self.store = store
         self.fetch = fetch
@@ -292,6 +293,25 @@ final class EnergySession {
         error = message
     }
 
+    // Run only after the server accepts this account. Keep both legacy items
+    // for rollback. A failed migration must not discard the live session.
+    private func migrateLegacyCredentials() {
+        guard !defaults.bool(forKey: Self.formatKey), let pair = credentials else { return }
+        defaults.set(true, forKey: Self.legacyConsent)
+        do {
+            let encoded = String(decoding: try JSONEncoder().encode(pair), as: UTF8.self)
+            try store.insertIfAbsent(Self.account, encoded)
+            let raw = try store.read(Self.account, false)
+            guard try JSONDecoder().decode(Credentials.self, from: Data(raw.utf8)) == pair else {
+                throw PetKeychain.Failure.invalid
+            }
+            defaults.set(true, forKey: Self.formatKey)
+            defaults.removeObject(forKey: Self.legacyConsent)
+        } catch {
+            self.error = "同步成功，未能驗證合併憑證。舊資料已保留，重開後可能需要授權。"
+        }
+    }
+
     private func accept(_ note: ZZZNote) {
         error = nil
         pause = nil
@@ -303,7 +323,7 @@ final class EnergySession {
         cardSign = note.cardSignDone
         videoStore = note.videoStore
         if !temporary {
-            if !defaults.bool(forKey: Self.formatKey) { defaults.set(true, forKey: Self.legacyConsent) }
+            migrateLegacyCredentials()
             defaults.set(try? JSONEncoder().encode(value), forKey: Self.cacheKey)
         }
     }

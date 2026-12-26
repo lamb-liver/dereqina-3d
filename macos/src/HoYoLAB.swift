@@ -35,6 +35,30 @@ enum PetKeychain {
         var query = base(account)
         query[kSecReturnData as String] = true
         query[kSecMatchLimit as String] = kSecMatchLimitOne
+        return try withQuery(query, interactive: interactive) { request in
+            var item: CFTypeRef?
+            let status = SecItemCopyMatching(request, &item)
+            guard status == errSecSuccess else { throw Failure.status(status) }
+            guard let data = item as? Data, let value = String(data: data, encoding: .utf8) else { throw Failure.invalid }
+            return value
+        }
+    }
+
+    // Never update a pre-existing item during migration. The caller must
+    // read it back silently and compare all fields, including on duplicate.
+    static func insertIfAbsent(_ account: String, _ value: String) throws {
+        var add = base(account)
+        add[kSecValueData as String] = Data(value.utf8)
+        add[kSecAttrAccessible as String] = kSecAttrAccessibleAfterFirstUnlock
+        try withQuery(add, interactive: false) { request in
+            let status = SecItemAdd(request, nil)
+            guard status == errSecSuccess || status == errSecDuplicateItem else { throw Failure.status(status) }
+        }
+    }
+
+    private static func withQuery<T>(_ attributes: [String: Any], interactive: Bool,
+                                     perform: (CFDictionary) throws -> T) throws -> T {
+        var query = attributes
         // This ad-hoc Mac build uses the file-based login keychain (TN3137).
         // Scope its legacy UI switch to one synchronous operation. Fail closed.
         var previous: DarwinBoolean = false
@@ -49,11 +73,7 @@ enum PetKeychain {
             }
         }
         defer { if !interactive { SecKeychainSetUserInteractionAllowed(previous.boolValue) } }
-        var item: CFTypeRef?
-        let status = SecItemCopyMatching(query as CFDictionary, &item)
-        guard status == errSecSuccess else { throw Failure.status(status) }
-        guard let data = item as? Data, let value = String(data: data, encoding: .utf8) else { throw Failure.invalid }
-        return value
+        return try perform(query as CFDictionary)
     }
 
     static func write(_ account: String, _ value: String) throws {
