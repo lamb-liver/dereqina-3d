@@ -63,9 +63,12 @@ extension Companion3D: NSMenuDelegate {
             let current = PetRuntime.defaults.string(forKey: "pet.activePackId") ?? "dereqina"
             let builtin = add(sub, "德蕾琪娜", "", #selector(selectCharacterPack(_:)), checked: current == "dereqina" || current.isEmpty)
             builtin.representedObject = "dereqina"
+            if !packMessage.isEmpty { note(sub, packMessage) }
+            if !packDialogueWarning.isEmpty { note(sub, packDialogueWarning) }
             for listing in CharacterPackCatalog.scan() {
-                let item = add(sub, listing.name, "", #selector(selectCharacterPack(_:)), checked: current == listing.id)
-                item.representedObject = listing.id
+                if !listing.problem.isEmpty { note(sub, listing.problem); continue }
+                let item = add(sub, listing.title, "", #selector(selectCharacterPack(_:)), checked: current == listing.id)
+                item.representedObject = listing
             }
             sub.addItem(.separator())
             add(sub, "打開角色包資料夾", "folder", #selector(openCharacterPackFolder))

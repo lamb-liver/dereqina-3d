@@ -12,6 +12,8 @@
 #include "settings.hpp"
 #include "shield.hpp"
 #include <functional>
+#include <future>
+#include <memory>
 #include <optional>
 #include <string>
 #include <vector>
@@ -162,7 +164,23 @@ struct Companion {
     bool energyOffline = false;
     bool energyAuthExpired = false;
     double lastEnergyOkAt = 0;
-    std::string packError;
+    std::string packError, packProgress, dialogueError;
+    struct PackRequest {
+        PackListing target;
+        std::string extras;
+        bool catalog = false;
+    };
+    // One worker owns one candidate. Replacing the waiting request never joins a busy worker.
+    std::future<std::unique_ptr<PetPack>> packWorker;
+    std::optional<PackRequest> checkingPack, waitingPack;
+    PackListing builtinListing() const;
+    void requestPack(PackListing target, bool catalog = true);
+    void requestExternalPack(const std::string& path);
+    void pollPack();
+    void startPackWorker();
+    bool commitPack(const PackRequest& request, PetPack& candidate, bool startup = false);
+    bool rejectPack(const std::string& problem);
+    bool manualPackPending = false;
     bool packFallbackNotice = false;
     std::string builtinPackDir, builtinExtrasDir;
     std::string currentPackId = "dereqina";

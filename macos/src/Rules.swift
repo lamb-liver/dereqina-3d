@@ -196,7 +196,8 @@ struct Dialogue {
         lines.joined(separator: "\n") + "\n"
     }
 
-    mutating func restore() { custom = nil }
+    private(set) var loadIssue = ""
+    mutating func restore() { custom = nil; loadIssue = "" }
 
     mutating func usePackDefault(_ text: String, builtin: Bool, events: [String]) {
         var seen = Set<String>()
@@ -210,6 +211,8 @@ struct Dialogue {
 
     mutating func load(_ url: URL) -> Bool {
         restore()
+        guard FileManager.default.fileExists(atPath: url.path) else { return false }
+        loadIssue = "dialogue.txt 無法讀取、超過 64 KiB 或非 UTF-8"
         guard let info = try? url.resourceValues(forKeys: [.isRegularFileKey, .isSymbolicLinkKey, .fileSizeKey]),
               info.isRegularFile == true, info.isSymbolicLink != true, (info.fileSize ?? 0) <= 65536,
               let data = try? Data(contentsOf: url), data.count <= 65536,
@@ -217,18 +220,27 @@ struct Dialogue {
         if text.first == "\u{feff}" { text.removeFirst() }
         let events = Set(builtIn.map { $0[0] } + defaults.map { $0[0] } + zoneEvents + ["general"])
         var result: [[String]] = []
-        for raw in text.components(separatedBy: "\n") {
+        let lines = text.replacingOccurrences(of: "\r\n", with: "\n").components(separatedBy: "\n")
+        for (index, raw) in lines.enumerated() {
             let line = raw.trimmingCharacters(in: CharacterSet(charactersIn: " \t\r"))
             if line.isEmpty || line.hasPrefix("#") { continue }
             let fields = line.components(separatedBy: "|")
-            guard fields.count == 3, events.contains(fields[0]),
-                  fields[1] == "*" || DayPart(rawValue: fields[1]) != nil,
-                  !fields[2].isEmpty, fields[2].utf8.count <= 96,
+            let prefix = "dialogue.txt 第 \(index + 1) 行 · "
+            guard fields.count == 3 else { loadIssue = prefix + "需要三欄"; return false }
+            guard events.contains(fields[0]) else { loadIssue = prefix + "未知事件"; return false }
+            guard fields[1] == "*" || DayPart(rawValue: fields[1]) != nil
+            else { loadIssue = prefix + "無效時段"; return false }
+            guard !fields[2].isEmpty, fields[2].utf8.count <= 96,
                   !fields[2].unicodeScalars.contains(where: { $0.value < 32 || $0.value == 127 })
-            else { return false }
+            else { loadIssue = prefix + "台詞空白、超過 96 位元組或含控制字元"; return false }
             result.append(fields)
         }
-        if result.isEmpty { return defaults.isEmpty && text.contains("#") }
+        loadIssue = ""
+        if result.isEmpty {
+            if defaults.isEmpty && text.contains("#") { return true }
+            loadIssue = "dialogue.txt 沒有有效台詞"
+            return false
+        }
         custom = result
         return true
     }

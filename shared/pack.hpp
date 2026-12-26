@@ -60,7 +60,7 @@ public:
     std::string characterVersion;
     HitZones hitZones;
     std::vector<CharacterZone> characterZones;
-    std::string packDialogue;
+    std::string packDialogue, dialogueWarning;
     const int maxCachedClips = 4;
     bool hasPoses = false;
     std::string error;

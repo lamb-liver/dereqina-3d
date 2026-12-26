@@ -135,14 +135,8 @@ void showSettings(LinuxApp* app) {
         if (gtk_dialog_run(GTK_DIALOG(chooser)) == GTK_RESPONSE_ACCEPT) {
             char* folder = gtk_file_chooser_get_filename(GTK_FILE_CHOOSER(chooser));
             if (folder) {
-                if (!app->pet.tryExternalPack(folder, findExtras(folder))) {
-                    GtkWidget* err = gtk_message_dialog_new(nullptr, GTK_DIALOG_MODAL, GTK_MESSAGE_ERROR, GTK_BUTTONS_NONE,
-                        "%s", Polish::packFallbackMessage(app->pet.packError).c_str());
-                    gtk_dialog_add_button(GTK_DIALOG(err), "回到內建素材", GTK_RESPONSE_ACCEPT);
-                    gtk_dialog_add_button(GTK_DIALOG(err), "關閉", GTK_RESPONSE_CANCEL);
-                    if (gtk_dialog_run(GTK_DIALOG(err)) == GTK_RESPONSE_ACCEPT) app->pet.restoreBuiltinPack();
-                    gtk_widget_destroy(err);
-                }
+                app->pet.requestExternalPack(folder);
+                app->watchPack();
                 g_free(folder);
             }
         }
@@ -150,7 +144,7 @@ void showSettings(LinuxApp* app) {
     }), app);
     gtk_box_pack_start(GTK_BOX(support), packBtn, FALSE, FALSE, 0);
     GtkWidget* builtinBtn = gtk_button_new_with_label("回到內建素材");
-    g_signal_connect(builtinBtn, "clicked", G_CALLBACK(+[](GtkWidget*, gpointer d) { static_cast<LinuxApp*>(d)->pet.restoreBuiltinPack(); }), app);
+    g_signal_connect(builtinBtn, "clicked", G_CALLBACK(+[](GtkWidget*, gpointer d) { static_cast<LinuxApp*>(d)->selectBuiltin(); }), app);
     gtk_box_pack_start(GTK_BOX(support), builtinBtn, FALSE, FALSE, 0);
     GtkWidget* reset = gtk_button_new_with_label("重設為預設值…");
     g_signal_connect(reset, "clicked", G_CALLBACK(+[](GtkWidget*, gpointer d) {

@@ -66,7 +66,11 @@ inline bool loadPackDialogue(Rules::Dialogue& dialogue, const std::string& rows)
     return !rows.empty();
 }
 
-inline bool load(Rules::Dialogue& dialogue, const fs::path& path) {
+inline bool load(Rules::Dialogue& dialogue, const fs::path& path, std::string* issue = nullptr) {
+    if (issue) {
+        std::error_code ec;
+        *issue = fs::exists(path, ec) ? "dialogue.txt 無法讀取、超過 64 KiB 或非 UTF-8" : "";
+    }
     dialogue.custom.clear();
     if (!regular(path)) return false;
     std::ifstream file(path, std::ios::binary);
@@ -83,22 +87,34 @@ inline bool load(Rules::Dialogue& dialogue, const fs::path& path) {
         if (row.find('|') != std::string::npos) groups.insert(row.substr(0, row.find('|')));
     std::istringstream input(data);
     std::string result;
+    int number = 0;
+    auto invalid = [&](const char* reason) {
+        if (issue) *issue = "dialogue.txt 第 " + std::to_string(number) + " 行 · " + reason;
+        return false;
+    };
     for (std::string row; std::getline(input, row); ) {
+        ++number;
         auto start = row.find_first_not_of(" \t\r");
         if (start == std::string::npos || row[start] == '#') continue;
         row = row.substr(start, row.find_last_not_of(" \t\r") - start + 1);
         auto a = row.find('|');
-        if (a == std::string::npos || !groups.count(row.substr(0, a))) return false;
+        if (a == std::string::npos) return invalid("需要三欄");
         auto b = row.find('|', a + 1);
-        if (b == std::string::npos || row.find('|', b + 1) != std::string::npos) return false;
+        if (b == std::string::npos || row.find('|', b + 1) != std::string::npos) return invalid("需要三欄");
+        if (!groups.count(row.substr(0, a))) return invalid("未知事件");
         auto part = row.substr(a + 1, b - a - 1);
-        if (part != "*" && part != "morning" && part != "day" && part != "evening" && part != "night") return false;
+        if (part != "*" && part != "morning" && part != "day" && part != "evening" && part != "night") return invalid("無效時段");
         auto line = row.substr(b + 1);
-        if (line.empty() || line.size() > 96) return false;
-        for (unsigned char c : line) if (c < 32 || c == 127) return false;
+        if (line.empty() || line.size() > 96) return invalid("台詞空白或超過 96 位元組");
+        for (unsigned char c : line) if (c < 32 || c == 127) return invalid("台詞含控制字元");
         result += row + "\n";
     }
-    if (result.empty()) return dialogue.defaults().empty() && data.find('#') != std::string::npos;
+    if (issue) issue->clear();
+    if (result.empty()) {
+        if (dialogue.defaults().empty() && data.find('#') != std::string::npos) return true;
+        if (issue) *issue = "dialogue.txt 沒有有效台詞";
+        return false;
+    }
     dialogue.custom = std::move(result);
     return true;
 }

@@ -117,7 +117,7 @@ void rebuildMenu(LinuxApp* app) {
     if (!app->pet.reminderStatus().empty()) addDisabled(remindMenu, app->pet.reminderStatus());
     if (app->pet.hoyolabLinked) addDisabled(remindMenu, app->pet.hoyolabStatus(true));
     if (app->pet.packFallbackNotice) {
-        addItem(remindMenu, "回到內建素材", G_CALLBACK(+[](GtkWidget*, gpointer d) { static_cast<LinuxApp*>(d)->pet.restoreBuiltinPack(); }), app);
+        addItem(remindMenu, "回到內建素材", G_CALLBACK(+[](GtkWidget*, gpointer d) { static_cast<LinuxApp*>(d)->selectBuiltin(); }), app);
     }
     gtk_menu_item_set_submenu(GTK_MENU_ITEM(remind), remindMenu);
     gtk_menu_shell_append(GTK_MENU_SHELL(app->menu), remind);
@@ -144,20 +144,23 @@ void rebuildMenu(LinuxApp* app) {
     GtkWidget* packsItem = gtk_menu_item_new_with_label("角色包");
     GtkWidget* packsMenu = gtk_menu_new();
     auto currentId = app->pet.currentPackId.empty() ? std::string("dereqina") : app->pet.currentPackId;
-    app->menuPackIds = {"dereqina"};
+    app->menuPacks = {app->pet.builtinListing()};
+    for (const auto& note : {app->pet.packProgress, app->pet.packError, app->pet.dialogueError})
+        if (!note.empty()) addDisabled(packsMenu, note);
     addItem(packsMenu, currentId == "dereqina" ? "✓ 德蕾琪娜" : "德蕾琪娜", G_CALLBACK(+[](GtkWidget*, gpointer d) {
-        static_cast<LinuxApp*>(d)->pet.switchCharacterPack("dereqina");
+        static_cast<LinuxApp*>(d)->selectBuiltin();
     }), app);
     for (auto& pack : app->pet.listCharacterPacks()) {
-        app->menuPackIds.push_back(pack.id);
-        std::string title = (currentId == pack.id ? "✓ " : "") + pack.name;
+        if (!pack.problem.empty()) { addDisabled(packsMenu, pack.problem); continue; }
+        app->menuPacks.push_back(pack);
+        std::string title = (currentId == pack.id ? "✓ " : "") + pack.title();
         GtkWidget* item = gtk_menu_item_new_with_label(title.c_str());
-        g_object_set_data(G_OBJECT(item), "pack-index", GINT_TO_POINTER(int(app->menuPackIds.size()) - 1));
+        g_object_set_data(G_OBJECT(item), "pack-index", GINT_TO_POINTER(int(app->menuPacks.size()) - 1));
         g_signal_connect(item, "activate", G_CALLBACK(+[](GtkWidget* widget, gpointer d) {
             auto* app = static_cast<LinuxApp*>(d);
             int index = GPOINTER_TO_INT(g_object_get_data(G_OBJECT(widget), "pack-index"));
-            if (index >= 0 && index < int(app->menuPackIds.size()))
-                app->pet.switchCharacterPack(app->menuPackIds[size_t(index)]);
+            if (index >= 0 && index < int(app->menuPacks.size()))
+                app->selectPack(app->menuPacks[size_t(index)]);
         }), app);
         gtk_menu_shell_append(GTK_MENU_SHELL(packsMenu), item);
     }

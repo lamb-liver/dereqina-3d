@@ -302,6 +302,9 @@ final class Companion3D: NSObject, NSApplicationDelegate {
     var previousTime: Double = 0
 
     var packCheck: UUID?
+    var packMessage = ""
+    var packDialogueWarning = ""
+    var packJob: DispatchWorkItem?
 
     let packQueue = DispatchQueue(label: "local.dereqina.pet3d.pack", qos: .userInitiated)
 
@@ -553,6 +556,11 @@ final class Companion3D: NSObject, NSApplicationDelegate {
     func installPack(_ loaded: PetPack, persist: Bool = true) {
         cancelTap()
         tapRepeat.reset()
+        if talking {
+            hintPanel?.orderOut(nil)
+            hintHideAt = 0
+            talking = false
+        }
         if persist { rememberPack(loaded.rootURL) }
         pack = loaded
         PetSizes.adopt(loaded.manifest)
@@ -606,7 +614,15 @@ final class Companion3D: NSObject, NSApplicationDelegate {
         reduceMotionPreference = DesktopFlag.reduceMotion.stored(in: defaults)
     }
 
+    @objc private func invalidatePackRequest(_ note: Notification) {
+        packCheck = nil
+        packJob?.cancel()
+        packJob = nil
+    }
+
     func applicationDidFinishLaunching(_ note: Notification) {
+        NotificationCenter.default.addObserver(self, selector: #selector(invalidatePackRequest(_:)),
+            name: NSApplication.willTerminateNotification, object: nil)
         let args = CommandLine.arguments
         if let i = args.firstIndex(of:"--secondary-only") {
             guard args.indices.contains(i+1) else { exit(4) }
@@ -642,8 +658,8 @@ final class Companion3D: NSObject, NSApplicationDelegate {
             exit(0)
         }
 
-        applyPackDialogue()
         applySavedCharacterPack()
+        applyPackDialogue()
         checkSessionScreen()
         loadPlacement(PetRuntime.defaults)
         panel = PetChromePanel(size: panelSize, hasShadow: false)
