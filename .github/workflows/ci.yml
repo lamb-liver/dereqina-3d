@@ -86,6 +86,15 @@ jobs:
           sudo apt-get update
           sudo apt-get install -y --no-install-recommends \
             g++ g++-mingw-w64-x86-64-posix binutils-mingw-w64-x86-64 zip zlib1g-dev
+      - name: Validate character export and geometry fixtures
+        run: |
+          node --test tools/character-export/*.test.mjs tests/character-geometry/geometry.test.mjs
+          node tests/character-geometry/run.mjs > /dev/null
+          node tests/character-geometry/run.mjs docs/0.10/results/C/FIO-01-contact.json > /dev/null
+      - name: Check Windows geometry probe against current host headers
+        run: |
+          x86_64-w64-mingw32-g++-posix -std=c++17 -fsyntax-only -fno-access-control \
+            -Ishared -Iwindows/src tests/character-geometry/native.cpp
       - name: Host tests, cross-compile, and PE import check
         run: cd windows && sh build_win.sh
       - name: Package zip
