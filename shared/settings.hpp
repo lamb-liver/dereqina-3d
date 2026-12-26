@@ -1,5 +1,6 @@
 #pragma once
 #include "json.hpp"
+#include <filesystem>
 #include <fstream>
 #include <map>
 #include <string>
@@ -18,7 +19,7 @@ struct Settings {
     Settings() { root.type = Json::OBJ; }
     bool load(const std::string& file) {
         path = file;
-        std::ifstream f(file);
+        std::ifstream f(std::filesystem::u8path(file));
         if (!f) { root.type = Json::OBJ; return false; }
         std::string text((std::istreambuf_iterator<char>(f)), std::istreambuf_iterator<char>());
         try { root = parseJson(text); if (root.type != Json::OBJ) root.type = Json::OBJ; }
@@ -29,7 +30,7 @@ struct Settings {
         if (path.empty()) return;
         std::string tmp = path + ".tmp";
         {
-            std::ofstream f(tmp);
+            std::ofstream f(std::filesystem::u8path(tmp));
             if (!f) return;
             f << "{\n";
             bool first = true;
@@ -47,14 +48,8 @@ struct Settings {
             if (!f) return;
         }
 #ifdef _WIN32
-        auto wide = [](const std::string& s) {
-            if (s.empty()) return std::wstring();
-            int n = MultiByteToWideChar(CP_UTF8, 0, s.data(), int(s.size()), nullptr, 0);
-            std::wstring w(n, 0);
-            MultiByteToWideChar(CP_UTF8, 0, s.data(), int(s.size()), &w[0], n);
-            return w;
-        };
-        MoveFileExW(wide(tmp).c_str(), wide(path).c_str(), MOVEFILE_REPLACE_EXISTING | MOVEFILE_WRITE_THROUGH);
+        MoveFileExW(std::filesystem::u8path(tmp).c_str(), std::filesystem::u8path(path).c_str(),
+                    MOVEFILE_REPLACE_EXISTING | MOVEFILE_WRITE_THROUGH);
 #else
         std::rename(tmp.c_str(), path.c_str());
 #endif

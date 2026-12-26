@@ -31,7 +31,7 @@ int WINAPI wWinMain(HINSTANCE, HINSTANCE, PWSTR, int) {
     if (selfTest) {
         Companion pet;
         if (!pet.loadPack(U(packW), U(extrasW))) {
-            std::fprintf(stderr, "ERROR: %s\n", pet.pack.error.c_str());
+            std::fprintf(stderr, "ERROR: %s\n", pet.packError.c_str());
             return 1;
         }
         std::string report = pet.selfTest();

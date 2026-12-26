@@ -28,6 +28,9 @@ static int fail(const char* msg) {
 }
 
 int main(int argc, char** argv) {
+    static const auto scratch = std::filesystem::temp_directory_path() /
+        ("dereqina-host-" + std::to_string(std::chrono::steady_clock::now().time_since_epoch().count()));
+    std::filesystem::create_directories(scratch);
     std::string pack = argc > 1 ? argv[1] : "../macos/pack";
     std::string extras = argc > 2 ? argv[2] : "../macos/Extras";
     Companion pet;
@@ -350,7 +353,7 @@ int main(int argc, char** argv) {
     lifeSrc.batteryPause = false;
     if (!Product::effectiveLife(lifeSrc) || !Product::lifeAnnotation(lifeSrc).empty()) return fail("life preference stays");
 
-    const char* snapPath = "/tmp/dereqina-product-settings.json";
+    auto snapPath = (scratch / "dereqina-product-settings.json").u8string();
     Settings store;
     store.path = snapPath;
     Product::PersistSnapshot persistSnap;
@@ -449,10 +452,10 @@ int main(int argc, char** argv) {
     persist.pinned = false;
     persist.lockClickThrough = true;
     persist.mode = CompanionMode::Stay;
-    persist.prefs.path = "/tmp/dereqina-companion-persist.json";
+    persist.prefs.path = (scratch / "dereqina-companion-persist.json").u8string();
     persist.savePrefs();
     Companion restored;
-    restored.loadPrefs("/tmp/dereqina-companion-persist.json");
+    restored.loadPrefs((scratch / "dereqina-companion-persist.json").u8string());
     if (restored.approachCursor != true || restored.seekSill != false || restored.pinned || !restored.lockClickThrough)
         return fail("companion persistence round-trip");
     if (restored.mode != CompanionMode::Stay) return fail("companion mode persist");
@@ -530,7 +533,7 @@ int main(int argc, char** argv) {
     if (Polish::packPathSafe("../secret") || Polish::packPathSafe("/tmp/pack/../../etc")) return fail("pack traversal");
     if (!Polish::packPathSafe("/tmp/pack")) return fail("safe pack path");
     {
-        const char* persistPath = "/tmp/dereqina-atomic-settings.json";
+        auto persistPath = (scratch / "dereqina-atomic-settings.json").u8string();
         Settings atomic;
         atomic.path = persistPath;
         atomic.setStr("keep", "old");
@@ -539,11 +542,11 @@ int main(int argc, char** argv) {
         atomic.save();
         Settings reread;
         if (!reread.load(persistPath) || reread.str("keep") != "new") return fail("atomic settings save");
-        std::ifstream leftover(std::string(persistPath) + ".tmp");
+        std::ifstream leftover(std::filesystem::u8path(persistPath + ".tmp"));
         if (leftover) return fail("settings tmp leftover");
     }
     PetPack bad;
-    if (bad.load("/tmp/dereqina-missing-pack-dir", extras)) return fail("missing pack dir");
+    if (bad.load((scratch / "dereqina-missing-pack-dir").u8string(), extras)) return fail("missing pack dir");
     PetPack kept;
     if (!kept.load(pack, extras)) return fail("reload good pack");
     if (!kept.hasClip("tilt") || !kept.hasClip("seattilt") || !kept.hasClip("twirl"))
@@ -594,24 +597,25 @@ int main(int argc, char** argv) {
             !differs(pack + "/masks/stretch.deflate", extras + "/masks/stretch.deflate") ||
             !differs(pack + "/masks/greeting.deflate", extras + "/masks/greeting.deflate"))
             return fail("extras overrides must differ from base pack");
-        auto brokenRoot = std::filesystem::temp_directory_path() / "dereqina-broken-extras-override";
+        auto brokenRoot = scratch / "dereqina-broken-extras-override";
         std::filesystem::remove_all(brokenRoot);
         std::filesystem::create_directories(brokenRoot);
         std::filesystem::copy(extras, brokenRoot / "Extras", std::filesystem::copy_options::recursive);
         std::ofstream(brokenRoot / "Extras" / "frames" / "stretch" / "000.png", std::ios::binary) << "bad";
         PetPack brokenOverride;
-        if (brokenOverride.load(pack, (brokenRoot / "Extras").string()))
+        if (brokenOverride.load(pack, (brokenRoot / "Extras").u8string()))
             return fail("broken extras stretch must fail so override is required");
         std::filesystem::remove_all(brokenRoot);
     }
     {
-        auto oldRoot = std::filesystem::temp_directory_path() / "dereqina-old-extras";
+        auto oldRoot = scratch / "dereqina-old-extras";
         std::filesystem::remove_all(oldRoot);
         std::filesystem::create_directories(oldRoot);
         std::filesystem::copy(extras, oldRoot / "Extras", std::filesystem::copy_options::recursive);
         auto manPath = oldRoot / "Extras" / "manifest.json";
         std::ifstream in(manPath);
         std::string text((std::istreambuf_iterator<char>(in)), std::istreambuf_iterator<char>());
+        in.close();
         auto tiltAt = text.find("\"id\": \"tilt\"");
         if (tiltAt == std::string::npos) return fail("extras manifest missing tilt");
         auto tiltObj = text.rfind('{', tiltAt);
@@ -625,7 +629,7 @@ int main(int argc, char** argv) {
         std::filesystem::remove(oldRoot / "Extras" / "masks" / "seattilt.deflate");
         std::filesystem::remove(oldRoot / "Extras" / "masks" / "twirl.deflate");
         PetPack oldPack;
-        if (!oldPack.load(pack, (oldRoot / "Extras").string())) return fail("old extras should still load");
+        if (!oldPack.load(pack, (oldRoot / "Extras").u8string())) return fail("old extras should still load");
         if (!oldPack.hasPoses || oldPack.specCount() != 26 || oldPack.hasClip("tilt") ||
             oldPack.hasClip("seattilt") || oldPack.hasClip("twirl"))
             return fail("missing optional clips must be skipped");
@@ -634,20 +638,20 @@ int main(int argc, char** argv) {
     }
     int specs = kept.specCount();
     PetPack broken;
-    if (broken.load("/tmp/dereqina-missing-pack-dir", extras) || kept.specCount() != specs) return fail("failed load keeps previous");
+    if (broken.load((scratch / "dereqina-missing-pack-dir").u8string(), extras) || kept.specCount() != specs) return fail("failed load keeps previous");
     if (Polish::packFallbackMessage("資料夾已移動").find("內建素材") == std::string::npos) return fail("fallback copy");
 
     {
         Settings stamp;
-        stamp.path = "/tmp/dereqina-fireat.json";
+        stamp.path = (scratch / "dereqina-fireat.json").u8string();
         stamp.setNum("pet.reminder.fireAt", 1797851234.5);
         stamp.save();
-        std::ifstream raw("/tmp/dereqina-fireat.json");
+        std::ifstream raw(scratch / "dereqina-fireat.json");
         std::string body((std::istreambuf_iterator<char>(raw)), std::istreambuf_iterator<char>());
         if (body.find("1.79785e+09") != std::string::npos || body.find("e+09") != std::string::npos)
             return fail("fireAt scientific truncation");
         Settings loaded;
-        if (!loaded.load("/tmp/dereqina-fireat.json")) return fail("fireAt reload");
+        if (!loaded.load((scratch / "dereqina-fireat.json").u8string())) return fail("fireAt reload");
         if (std::abs(loaded.num("pet.reminder.fireAt", 0) - 1797851234.5) >= 1e-3) return fail("fireAt precision");
     }
 
@@ -675,10 +679,10 @@ int main(int argc, char** argv) {
         saved.hoyolabServer = code;
         saved.hoyolabRole = "1500123489";
         saved.hoyolabLinked = true;
-        saved.prefs.path = "/tmp/dereqina-hoyolab-server.json";
+        saved.prefs.path = (scratch / "dereqina-hoyolab-server.json").u8string();
         saved.savePrefs();
         Companion loaded;
-        loaded.loadPrefs("/tmp/dereqina-hoyolab-server.json");
+        loaded.loadPrefs((scratch / "dereqina-hoyolab-server.json").u8string());
         if (loaded.hoyolabServer != code) return fail("hoyolab server persist");
     }
 
@@ -723,8 +727,8 @@ int main(int argc, char** argv) {
         }
         void announcePass(bool) override {}
         void syncChrome() override {}
-        std::string packsRoot = "/tmp/dereqina-test-packs";
-        std::string configDir() override { return packsRoot.empty() ? "/tmp" : packsRoot + "/../config"; }
+        std::string packsRoot = (scratch / "dereqina-test-packs").u8string();
+        std::string configDir() override { return packsRoot.empty() ? scratch.u8string() : packsRoot + "/../config"; }
         std::string packsDir() override { return packsRoot; }
         bool secretRead(const std::string& account, std::string& value) override {
             auto it = secrets.find(account);
@@ -1037,7 +1041,7 @@ int main(int argc, char** argv) {
             "    \"standShoeY\": 0.28,\n    \"seatShoeY\": 0.30,\n"
             "    \"shoulderY\": 0.42,\n    \"shoulderX\": 0.089\n  }\n}\n";
         Companion legacy;
-        if (!legacy.loadPack(dir.string(), extras)) return fail("legacy pack");
+        if (!legacy.loadPack(dir.u8string(), extras)) return fail("legacy pack");
         if (legacy.pack.hitZones.hasBeret()) return fail("legacy pack keeps old zones");
         if (touchZone(0.5, 0.90, false, legacy.pack.hitZones) != PetTouch::Head)
             return fail("legacy hat stays head");
@@ -1260,7 +1264,7 @@ int main(int argc, char** argv) {
         StubHost morningHost;
         if (!morning.loadPack(pack, extras)) return fail("morning pack");
         morning.host = &morningHost;
-        morning.prefs.path = prefs.string();
+        morning.prefs.path = prefs.u8string();
         morning.fakeClock = Companion::LocalClock{2026, 12, 25, 8, 0};
         morning.start(morningHost.now);
         morning.nextLifeAt = 1e18;
@@ -1280,7 +1284,7 @@ int main(int argc, char** argv) {
         StubHost relaunchHost;
         if (!relaunch.loadPack(pack, extras)) return fail("relaunch pack");
         relaunch.host = &relaunchHost;
-        relaunch.loadPrefs(prefs.string());
+        relaunch.loadPrefs(prefs.u8string());
         relaunch.fakeClock = Companion::LocalClock{2026, 12, 25, 9, 30};
         relaunch.start(relaunchHost.now);
         relaunch.nextLifeAt = 1e18;
@@ -1492,7 +1496,7 @@ int main(int argc, char** argv) {
             return fail("builtin manifest hash changed");
 
         auto root = std::filesystem::temp_directory_path() /
-            ("dereqina-packfw-" + std::to_string(std::chrono::steady_clock::now().time_since_epoch().count()));
+            std::filesystem::u8path(u8"桌寵 測試-packfw-" + std::to_string(std::chrono::steady_clock::now().time_since_epoch().count()));
         auto square = root / "square";
         writePack(square, 24, 32, R"({
           "id": "squarecat",
@@ -1505,7 +1509,7 @@ int main(int argc, char** argv) {
           ]
         })", R"({"hat":["帽子專用句"],"general":["方塊貓在這裡"]})");
         PetPack loaded;
-        if (!loaded.load(square.string(), "")) return fail("non 12:13 pack loads");
+        if (!loaded.load(square.u8string(), "")) return fail("non 12:13 pack loads");
         if (loaded.manifest.frameWidth != 24 || loaded.manifest.frameHeight != 32) return fail("manifest size kept");
         if (loaded.characterId != "squarecat" || loaded.characterName != "方塊貓") return fail("character metadata");
         if (loaded.characterZones.size() != 3) return fail("data driven zones");
@@ -1523,14 +1527,14 @@ int main(int argc, char** argv) {
             "    \"standShoeY\": 0.28,\n    \"seatShoeY\": 0.30,\n"
             "    \"shoulderY\": 0.42,\n    \"shoulderX\": 0.089\n  }\n}\n";
         PetPack old;
-        if (!old.load(legacy.string(), extras)) return fail("legacy character pack");
+        if (!old.load(legacy.u8string(), extras)) return fail("legacy character pack");
         if (!old.hitZones.hasBeret() || !old.characterZones.empty()) return fail("legacy zones stay compatible");
         if (touchPack(0.5, 0.90, false, old) != PetTouch::Beret) return fail("legacy beret hit");
 
         auto brokenDialogue = root / "baddialogue";
         writePack(brokenDialogue, 24, 24, "{\"id\":\"baddialogue\",\"name\":\"壞台詞\"}", "{not json");
         PetPack badLines;
-        if (!badLines.load(brokenDialogue.string(), "")) return fail("broken dialogue still loads pack");
+        if (!badLines.load(brokenDialogue.u8string(), "")) return fail("broken dialogue still loads pack");
         if (!badLines.packDialogue.empty()) return fail("broken dialogue falls back");
 
         auto packs = root / "packs";
@@ -1538,12 +1542,12 @@ int main(int argc, char** argv) {
         std::filesystem::copy(square, packs / "squarecat", std::filesystem::copy_options::recursive);
         std::filesystem::create_directories(packs / "broken");
         std::ofstream(packs / "broken" / "manifest.json") << "{";
-        auto listed = scanCharacterPacks(packs.string(), "");
+        auto listed = scanCharacterPacks(packs.u8string(), "");
         if (listed.size() != 1 || listed.front().id != "squarecat") return fail("scan keeps only valid packs");
 
         Companion pet2;
         StubHost host2;
-        host2.packsRoot = packs.string();
+        host2.packsRoot = packs.u8string();
         if (!pet2.loadPack(pack, extras)) return fail("framework builtin");
         if (pet2.pack.specCount() != 29 || !pet2.pack.hasClip("tilt") || !pet2.pack.hasClip("seattilt") ||
             !pet2.pack.hasClip("twirl"))
@@ -1554,7 +1558,7 @@ int main(int argc, char** argv) {
         auto customPath = config / "characters" / "squarecat" / "dialogue.txt";
         std::ofstream(customPath) << "hat|*|target\n";
         pet2.host = &host2;
-        pet2.loadPrefs((root / "settings.json").string());
+        pet2.loadPrefs((root / "settings.json").u8string());
         if (!pet2.switchCharacterPack("squarecat")) return fail("switch to scanned pack");
         if (pet2.currentPackId != "squarecat" || pet2.pack.manifest.frameWidth != 24) return fail("switched pack active");
         if (pet2.pack.specCount() != 12 || pet2.pack.hasClip("tilt") || pet2.pack.hasClip("twirl"))
@@ -1607,14 +1611,15 @@ int main(int argc, char** argv) {
         {
             Companion isolated;
             StubHost host3;
-            host3.packsRoot = packs.string();
+            host3.packsRoot = packs.u8string();
             isolated.host = &host3;
             if (!isolated.loadPack(pack, extras)) return fail("namespace builtin");
-            isolated.loadPrefs(prefsFile.string());
+            isolated.loadPrefs(prefsFile.u8string());
             isolated.savePrefs();
         }
         std::ifstream saved(prefsFile);
         std::string prefText((std::istreambuf_iterator<char>(saved)), {});
+        saved.close();
         if (prefText.find("pet.contacts.v1") == std::string::npos) return fail("dereqina keeps pet.contacts.v1");
         if (prefText.find("\"pet.activePackId\"") == std::string::npos) return fail("active pack id stored");
 
@@ -1626,5 +1631,6 @@ int main(int argc, char** argv) {
     if (!DEREQINA_HOST_TEST_HOOK()) return fail("win decide");
 #endif
     std::puts("PASS host tests");
+    std::filesystem::remove_all(scratch);
     return 0;
 }

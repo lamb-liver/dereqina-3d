@@ -6,6 +6,7 @@
 #include <cmath>
 #include <cstdio>
 #include <cstring>
+#include <filesystem>
 #include <fstream>
 #include <map>
 #include <set>
@@ -17,15 +18,8 @@
 #define STBI_NO_FAILURE_STRINGS
 #include "stb_image.h"
 
-#ifdef _WIN32
-#include <windows.h>
-#else
-#include <dirent.h>
-#include <sys/stat.h>
-#endif
-
 static bool readFile(const std::string& path, std::vector<uint8_t>& out, size_t limit) {
-    std::ifstream f(path, std::ios::binary);
+    std::ifstream f(std::filesystem::u8path(path), std::ios::binary);
     if (!f) return false;
     f.seekg(0, std::ios::end);
     auto n = f.tellg();
@@ -257,19 +251,11 @@ bool PetPack::load(const std::string& packDir, const std::string& extrasDir) {
     croppedFrames.clear();
     rootURL = packDir;
     extrasURL = extrasDir;
-#ifdef _WIN32
-    DWORD attr = GetFileAttributesA(packDir.c_str());
-    if (attr == INVALID_FILE_ATTRIBUTES || !(attr & FILE_ATTRIBUTE_DIRECTORY)) {
+    std::error_code ec;
+    if (!std::filesystem::is_directory(std::filesystem::u8path(packDir), ec)) {
         error = "找不到影格包資料夾";
         return false;
     }
-#else
-    struct stat st{};
-    if (stat(packDir.c_str(), &st) != 0 || !S_ISDIR(st.st_mode)) {
-        error = "找不到影格包資料夾";
-        return false;
-    }
-#endif
     std::vector<uint8_t> manBytes;
     if (!readFile(joinPath(packDir, "manifest.json"), manBytes, 2000000)) {
         error = "缺少檔案、無法讀取或超出容量 · manifest.json";
@@ -474,13 +460,7 @@ bool PetPack::load(const std::string& packDir, const std::string& extrasDir) {
 
     if (!hasPoses) {
         std::string localExtras = joinPath(packDir, "Extras");
-#ifdef _WIN32
-        DWORD extraAttr = GetFileAttributesA(localExtras.c_str());
-        bool extraDir = extraAttr != INVALID_FILE_ATTRIBUTES && (extraAttr & FILE_ATTRIBUTE_DIRECTORY);
-#else
-        struct stat extraSt{};
-        bool extraDir = stat(localExtras.c_str(), &extraSt) == 0 && S_ISDIR(extraSt.st_mode);
-#endif
+        bool extraDir = std::filesystem::is_directory(std::filesystem::u8path(localExtras), ec);
         std::vector<uint8_t> extraBytes;
         if (extraDir && readFile(joinPath(localExtras, "manifest.json"), extraBytes, 200000)) {
             PackManifest extra;
