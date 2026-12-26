@@ -22,9 +22,9 @@
 
 <div align="center">
 
-<img src="docs/desktop-macos.gif" width="520" alt="德蕾琪娜走路，滑鼠靠近時顯示工具列，點衣服後揮手並說話">
+<img src="docs/desktop-macos.gif" width="520" alt="依序點左右靴、拖起德蕾琪娜左右晃動、放手落地，再拖到導引線上坐穩">
 
-*macOS v0.9.6 實機錄製，約 14 秒。新版已更新揮手動作，對話氣泡只顯示文字。*
+*v0.9.9 動作預覽 · 約 18 秒。以 macOS AppKit 測試視窗模擬點擊和拖曳，錄下桌寵實際播放的畫面。*
 
 </div>
 
@@ -52,11 +52,14 @@
 
 ## 在桌面上陪你
 
-| 拖起她 | 坐上窗沿 | 晃晃腳 | 起身 |
-| :---: | :---: | :---: | :---: |
-| <img src="docs/實測/p-drop-0.png" width="138" alt="拖起角色"> | <img src="docs/實測/perch-end.png" width="138" alt="坐在窗沿"> | <img src="docs/實測/swing1.png" width="138" alt="坐著晃腳"> | <img src="docs/實測/rise.png" width="138" alt="從窗沿起身"> |
+跟著上方動圖試試這次更新的六段動作。
 
-*揮手與窗沿畫面取自[早期 3D 版實機截圖](docs/實機與需求.md)。*
+| 動圖時間 | 操作 | 觀察重點 |
+| --- | --- | --- |
+| 0–6 秒 | 先點一隻靴子，等她站穩再點另一隻 | 看她分別抬起左右腳 |
+| 6–10 秒 | 抓起來停一下，再快速左右拖曳 | 她先扭動身體，拖快時頭髮和衣襬會跟著飄動 |
+| 10–12 秒 | 在空中放手 | 看她從懸空轉為下落，再站穩 |
+| 12–18 秒 | 拖到視窗上緣，等導引線亮起再放手 | 她會調整姿勢，在窗沿坐穩 |
 
 - **動作與對話**　她會散步、歪頭、繞側髮，偶爾伸個懶腰。內建 29 個動作，含方向與姿勢變體。摸摸她的頭，或離開一陣子再回來，都可能看到不同的問候。
 - **《絕區零》電量提醒**　輸入目前電量就能離線估算回滿時間，也可選用 [HoYoLAB 連動](#privacy)。休息和喝水提醒都不需要帳號。
@@ -66,13 +69,13 @@
 <a id="install"></a>
 ## 下載與安裝
 
-點選下表的檔名即可下載 **v0.9.8**。更新前先結束舊版桌寵，再解壓完整的新版資料夾。
+點選下表的檔名即可下載 **v0.9.9**。更新前先結束舊版桌寵，再解壓完整的新版資料夾。
 
 | 系統需求與平台指南 | 下載檔案 | 解壓後啟動 |
 | --- | --- | --- |
-| [macOS 13 以上](macos/README.md) · Apple Silicon | [Dereqina3D-macOS-arm64-0.9.8.zip](https://github.com/lamb-liver/dereqina-3d/releases/download/v0.9.8/Dereqina3D-macOS-arm64-0.9.8.zip) | 將 `德蕾琪娜3D.app` 移到「應用程式」後開啟 |
-| [Windows 10 1703 以上或 11](windows/README.md) · x64 | [DereqinaPet-windows-0.9.8.zip](https://github.com/lamb-liver/dereqina-3d/releases/download/v0.9.8/DereqinaPet-windows-0.9.8.zip) | 解壓整個資料夾，保留同層的 `pack`、`Extras` 與 `fonts`，執行 `DereqinaPet.exe` |
-| [Linux](linux/README.md) · X11 | [dereqina-pet-linux-0.9.8.tar.gz](https://github.com/lamb-liver/dereqina-3d/releases/download/v0.9.8/dereqina-pet-linux-0.9.8.tar.gz) | 保留同層資源，在解壓目錄執行 `./dereqina-pet` |
+| [macOS 13 以上](macos/README.md) · Apple Silicon | [Dereqina3D-macOS-arm64-0.9.9.zip](https://github.com/lamb-liver/dereqina-3d/releases/download/v0.9.9/Dereqina3D-macOS-arm64-0.9.9.zip) | 將 `德蕾琪娜3D.app` 移到「應用程式」後開啟 |
+| [Windows 10 1703 以上或 11](windows/README.md) · x64 | [DereqinaPet-windows-0.9.9.zip](https://github.com/lamb-liver/dereqina-3d/releases/download/v0.9.9/DereqinaPet-windows-0.9.9.zip) | 解壓整個資料夾，保留同層的 `pack`、`Extras` 與 `fonts`，執行 `DereqinaPet.exe` |
+| [Linux](linux/README.md) · X11 | [dereqina-pet-linux-0.9.9.tar.gz](https://github.com/lamb-liver/dereqina-3d/releases/download/v0.9.9/dereqina-pet-linux-0.9.9.tar.gz) | 保留同層資源，在解壓目錄執行 `./dereqina-pet` |
 
 macOS 版採臨時簽章，未經 Apple 公證。Windows 和 Linux 版未簽章，Windows SmartScreen 可能顯示警告。Linux 需要 X11，Wayland 工作階段需提供 XWayland。
 
@@ -80,7 +83,7 @@ macOS 版採臨時簽章，未經 Apple 公證。Windows 和 Linux 版未簽章�
 <details>
 <summary>如何核對下載檔？macOS 無法驗證開發者時怎麼辦？</summary>
 
-解壓前可用 macOS 的 `shasum -a 256 "檔名"`、Linux 的 `sha256sum "檔名"` 或 PowerShell 的 `Get-FileHash "檔名" -Algorithm SHA256`，對照[發行頁](https://github.com/lamb-liver/dereqina-3d/releases/tag/v0.9.8)該檔案的 SHA-256。若不符請停止。雜湊只能確認檔案一致，仍須確認下載來源。
+解壓前可用 macOS 的 `shasum -a 256 "檔名"`、Linux 的 `sha256sum "檔名"` 或 PowerShell 的 `Get-FileHash "檔名" -Algorithm SHA256`，對照[發行頁](https://github.com/lamb-liver/dereqina-3d/releases/tag/v0.9.9)該檔案的 SHA-256。若不符請停止。雜湊只能確認檔案一致，仍須確認下載來源。
 
 若 macOS 無法驗證開發者，請先核對來源與建置內容。只有在確定信任這份 App 時，才依 [Apple 開啟 App 的說明](https://support.apple.com/zh-tw/102445) 操作。
 
@@ -93,7 +96,11 @@ macOS 版採臨時簽章，未經 Apple 公證。Windows 和 Linux 版未簽章�
 
 <a id="updates"></a>
 <details>
-<summary><strong>最近更新 · v0.9.8</strong></summary>
+<summary><strong>v0.9.9 動作預覽與 v0.9.8 正式版</strong></summary>
+
+**v0.9.9 預覽**　更新左靴、右靴、抓起扭動、吹風、空中放手與窗沿坐下的銜接動作，沿用原本的操作方式。[查看動作變更](https://github.com/lamb-liver/desktop-pet/pull/23)
+
+**v0.9.8 正式版**
 
 - 更新揮手、扭動和吹風動作。對話氣泡使用內海字體，有台詞時只顯示文字，沒有台詞的反應仍保留符號。
 - Windows 支援中文路徑，修正雙螢幕桌面誤觸全螢幕避讓，以及滑鼠移到懸浮工具列時按不到「⋯」的問題。
