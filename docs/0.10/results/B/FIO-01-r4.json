@@ -1,0 +1,208 @@
+{
+  "idle": {
+    "edgeFrames": [],
+    "endToStartMAE": 0.36222400284900286,
+    "isolatedPixelFrames": [],
+    "medianAdjacentMAE": 0.4946052573005698,
+    "peakAdjacentMAE": 0.7696675792378918,
+    "frames": 90,
+    "pngBytes": 3448895,
+    "maskBytes": 129102
+  },
+  "start": {
+    "edgeFrames": [],
+    "endToStartMAE": 18.92233963230057,
+    "isolatedPixelFrames": [],
+    "medianAdjacentMAE": 5.739480390847579,
+    "peakAdjacentMAE": 10.70225972667379,
+    "frames": 24,
+    "pngBytes": 878396,
+    "maskBytes": 36151
+  },
+  "walk": {
+    "edgeFrames": [],
+    "endToStartMAE": 6.662982995014245,
+    "isolatedPixelFrames": [],
+    "medianAdjacentMAE": 7.764484285968661,
+    "peakAdjacentMAE": 11.199446892806268,
+    "frames": 18,
+    "pngBytes": 691853,
+    "maskBytes": 28195
+  },
+  "stop": {
+    "edgeFrames": [],
+    "endToStartMAE": 20.63512453258547,
+    "isolatedPixelFrames": [
+      16
+    ],
+    "medianAdjacentMAE": 1.9942185274216524,
+    "peakAdjacentMAE": 8.918205239494302,
+    "frames": 18,
+    "pngBytes": 646558,
+    "maskBytes": 26446
+  },
+  "stretch": {
+    "edgeFrames": [],
+    "endToStartMAE": 2.2914635639245016,
+    "isolatedPixelFrames": [],
+    "medianAdjacentMAE": 2.7071675792378915,
+    "peakAdjacentMAE": 5.59590344551282,
+    "frames": 69,
+    "pngBytes": 2895779,
+    "maskBytes": 101615
+  },
+  "tuck": {
+    "edgeFrames": [],
+    "endToStartMAE": 2.586474470263533,
+    "isolatedPixelFrames": [],
+    "medianAdjacentMAE": 1.018070579594017,
+    "peakAdjacentMAE": 3.5314280626780628,
+    "frames": 57,
+    "pngBytes": 2313844,
+    "maskBytes": 72665
+  },
+  "look": {
+    "edgeFrames": [],
+    "endToStartMAE": 2.043708823005698,
+    "isolatedPixelFrames": [],
+    "medianAdjacentMAE": 0.791816907051282,
+    "peakAdjacentMAE": 2.651550814636752,
+    "frames": 63,
+    "pngBytes": 2426091,
+    "maskBytes": 79285
+  },
+  "greeting": {
+    "edgeFrames": [],
+    "endToStartMAE": 1.9671196136039886,
+    "isolatedPixelFrames": [],
+    "medianAdjacentMAE": 1.4313039752492878,
+    "peakAdjacentMAE": 4.264745815527066,
+    "frames": 60,
+    "pngBytes": 2451497,
+    "maskBytes": 79781
+  },
+  "drowsy": {
+    "edgeFrames": [],
+    "endToStartMAE": 0.1778651397792023,
+    "isolatedPixelFrames": [],
+    "medianAdjacentMAE": 0.4209735576923077,
+    "peakAdjacentMAE": 1.3045289129273505,
+    "frames": 90,
+    "pngBytes": 3425402,
+    "maskBytes": 110292
+  },
+  "sit": {
+    "edgeFrames": [],
+    "endToStartMAE": 38.534922542735046,
+    "isolatedPixelFrames": [],
+    "medianAdjacentMAE": 4.18981759704416,
+    "peakAdjacentMAE": 9.235771679131053,
+    "frames": 36,
+    "pngBytes": 1535806,
+    "maskBytes": 58916
+  },
+  "perch": {
+    "edgeFrames": [],
+    "endToStartMAE": 0.3843482905982906,
+    "isolatedPixelFrames": [
+      68
+    ],
+    "medianAdjacentMAE": 1.2508624910968662,
+    "peakAdjacentMAE": 2.2932831419159543,
+    "frames": 75,
+    "pngBytes": 3026471,
+    "maskBytes": 123779
+  },
+  "rise": {
+    "edgeFrames": [],
+    "endToStartMAE": 38.518218037749286,
+    "isolatedPixelFrames": [],
+    "medianAdjacentMAE": 3.59555010238604,
+    "peakAdjacentMAE": 8.613834913639602,
+    "frames": 36,
+    "pngBytes": 1494175,
+    "maskBytes": 57578
+  },
+  "rightstart": {
+    "edgeFrames": [],
+    "endToStartMAE": 18.83787949608262,
+    "isolatedPixelFrames": [
+      8
+    ],
+    "medianAdjacentMAE": 5.632884837962963,
+    "peakAdjacentMAE": 10.655857705662394,
+    "frames": 24,
+    "pngBytes": 852283,
+    "maskBytes": 36278
+  },
+  "rightwalk": {
+    "edgeFrames": [],
+    "endToStartMAE": 6.62602942485755,
+    "isolatedPixelFrames": [],
+    "medianAdjacentMAE": 7.7196347489316235,
+    "peakAdjacentMAE": 11.150059539707977,
+    "frames": 18,
+    "pngBytes": 674580,
+    "maskBytes": 28335
+  },
+  "rightstop": {
+    "edgeFrames": [],
+    "endToStartMAE": 20.546087629095442,
+    "isolatedPixelFrames": [],
+    "medianAdjacentMAE": 1.9421435407763532,
+    "peakAdjacentMAE": 8.886295851139602,
+    "frames": 18,
+    "pngBytes": 624964,
+    "maskBytes": 26499
+  },
+  "boot": {
+    "edgeFrames": [],
+    "endToStartMAE": 6.744774973290598,
+    "isolatedPixelFrames": [],
+    "medianAdjacentMAE": 2.210308716168091,
+    "peakAdjacentMAE": 4.790665064102564,
+    "frames": 30,
+    "pngBytes": 1201676,
+    "maskBytes": 47028
+  },
+  "leftboot": {
+    "edgeFrames": [],
+    "endToStartMAE": 6.744774973290598,
+    "isolatedPixelFrames": [],
+    "medianAdjacentMAE": 2.1206652866809117,
+    "peakAdjacentMAE": 5.14740807514245,
+    "frames": 30,
+    "pngBytes": 1207921,
+    "maskBytes": 47712
+  },
+  "tilt": {
+    "edgeFrames": [],
+    "endToStartMAE": 6.824986645299146,
+    "isolatedPixelFrames": [],
+    "medianAdjacentMAE": 0.5676749465811965,
+    "peakAdjacentMAE": 0.6924328926282052,
+    "frames": 36,
+    "pngBytes": 1382844,
+    "maskBytes": 51637
+  },
+  "seattilt": {
+    "edgeFrames": [],
+    "endToStartMAE": 8.495030938390313,
+    "isolatedPixelFrames": [],
+    "medianAdjacentMAE": 1.51171875,
+    "peakAdjacentMAE": 2.5329109909188032,
+    "frames": 36,
+    "pngBytes": 1447661,
+    "maskBytes": 59676
+  },
+  "twirl": {
+    "edgeFrames": [],
+    "endToStartMAE": 4.053722066417379,
+    "isolatedPixelFrames": [],
+    "medianAdjacentMAE": 0.7539396367521367,
+    "peakAdjacentMAE": 1.4078553463319088,
+    "frames": 48,
+    "pngBytes": 1883864,
+    "maskBytes": 71176
+  }
+}
