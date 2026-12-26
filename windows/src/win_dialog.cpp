@@ -108,7 +108,7 @@ void showSettings(HWND hwnd) {
     text += L"\n永遠置頂："; text += pet.pinned ? L"開" : L"關";
     text += L"\nHoYoLAB："; text += pet.hoyolabLinked ? (L"已連動 · UID " + W(pet.maskedRole()) + L" · " + W(zzzServerTitle(pet.hoyolabServer))) : L"尚未連動";
     text += L"\n\n是：切換靠近游標\n否：切換自己找窗沿\n取消：關閉";
-    int cmd = MessageBoxW(hwnd, text.c_str(), L"德蕾琪娜 3D 設定", MB_YESNOCANCEL | MB_ICONINFORMATION);
+    int cmd = MessageBoxW(hwnd, text.c_str(), L"桌寵 設定", MB_YESNOCANCEL | MB_ICONINFORMATION);
     if (cmd == IDYES) pet.toggleApproachCursor();
     else if (cmd == IDNO) pet.toggleSeekSill();
 }

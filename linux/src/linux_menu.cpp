@@ -190,7 +190,7 @@ void rebuildMenu(LinuxApp* app) {
         gtk_widget_destroy(dlg);
         (void)app;
     }), app);
-    addItem(app->menu, "結束德蕾琪娜 3D", G_CALLBACK(+[](GtkWidget*, gpointer) { gtk_main_quit(); }), app);
+    addItem(app->menu, "結束桌寵", G_CALLBACK(+[](GtkWidget*, gpointer) { gtk_main_quit(); }), app);
     gtk_widget_show_all(app->menu);
 }
 

@@ -1,4 +1,4 @@
-德蕾琪娜 3D 0.10.2 授權範圍與第三方聲明
+桌寵 0.10.2 授權範圍與第三方聲明
 
 對話氣泡使用內海字體 TW Regular（NaikaiFont，源自 Nozomi Seto 的瀨戶字體，由 max32002 維護）。
 字型原檔依 SIL Open Font License 1.1 散布，授權全文見 fonts/OFL.txt。

@@ -21,7 +21,7 @@ extension Pet3DView {
     }
     override func isAccessibilityElement() -> Bool { true }
     override func accessibilityRole() -> NSAccessibility.Role? { .menuButton }
-    override func accessibilityLabel() -> String? { "德蕾琪娜 3D 選單" }
+    override func accessibilityLabel() -> String? { "桌寵 選單" }
     override func isAccessibilityEnabled() -> Bool { companion?.canOpenPetMenu == true }
     override func accessibilityPerformShowMenu() -> Bool {
         guard let companion, companion.canOpenPetMenu else { return false }

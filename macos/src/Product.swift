@@ -11,7 +11,7 @@ enum Product {
 
     static func versionLabel(version: String?) -> String {
         let ver = version.flatMap { $0.isEmpty ? nil : $0 } ?? "0.0.0"
-        return "德蕾琪娜 3D · \(ver)"
+        return "桌寵 · \(ver)"
     }
 
     static func supportVersion(_ info: [String: Any]) -> String {

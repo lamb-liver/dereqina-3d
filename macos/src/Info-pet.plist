@@ -7,7 +7,9 @@
 	<key>CFBundleIdentifier</key>
 	<string>local.dereqina.pet3d.companion</string>
 	<key>CFBundleName</key>
-	<string>德蕾琪娜3D</string>
+	<string>桌寵</string>
+	<key>CFBundleDisplayName</key>
+	<string>桌寵</string>
 	<key>CFBundlePackageType</key>
 	<string>APPL</string>
 	<key>CFBundleShortVersionString</key>

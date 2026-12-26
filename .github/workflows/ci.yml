@@ -132,7 +132,7 @@ jobs:
             gh release create "$tag" "${files[@]}" \
               --repo "$GH_REPO" \
               --title "$tag" \
-              --notes "德蕾琪娜 3D ${tag}：macOS、Linux、Windows 建置產物。"
+              --notes "桌寵 ${tag} 提供 macOS、Linux 與 Windows 版本。"
           fi
 
   republish:
@@ -196,7 +196,7 @@ jobs:
             gh release create "$tag" "${files[@]}" \
               --repo "$GH_REPO" \
               --title "$tag" \
-              --notes "德蕾琪娜 3D ${tag}：macOS、Linux、Windows 建置產物。"
+              --notes "桌寵 ${tag} 提供 macOS、Linux 與 Windows 版本。"
             published=$((published + 1))
           done
           echo "published $published missing releases"

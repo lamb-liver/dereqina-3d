@@ -79,9 +79,9 @@ int WINAPI wWinMain(HINSTANCE, HINSTANCE, PWSTR, int) {
     }
     app.pet.start(mono());
 
-    app.panel = makeLayered(L"Dereqina3DPanel", L"德蕾琪娜 3D", panelProc);
-    app.hover = makeLayered(L"Dereqina3DHover", L"德蕾琪娜工具列", hoverProc);
-    app.hint = makeLayered(L"Dereqina3DHint", L"德蕾琪娜提示", DefWindowProcW);
+    app.panel = makeLayered(L"Dereqina3DPanel", L"桌寵", panelProc);
+    app.hover = makeLayered(L"Dereqina3DHover", L"桌寵工具列", hoverProc);
+    app.hint = makeLayered(L"Dereqina3DHint", L"桌寵提示", DefWindowProcW);
     app.host.place(app.pet.position);
     ShowWindow(app.panel, SW_SHOWNOACTIVATE);
 
@@ -108,7 +108,7 @@ int WINAPI wWinMain(HINSTANCE, HINSTANCE, PWSTR, int) {
     app.pet.refreshActivity();
     app.syncAnimationTimer();
     if (!app.trayWnd || !SetTimer(app.trayWnd, activityId, 1000, nullptr)) {
-        MessageBoxW(app.panel, L"無法啟動背景計時器，請重新開啟桌寵。", L"德蕾琪娜", MB_ICONERROR);
+        MessageBoxW(app.panel, L"無法啟動背景計時器，請重新開啟桌寵。", L"桌寵", MB_ICONERROR);
         PostQuitMessage(1);
     }
     MSG msg{};

@@ -674,7 +674,7 @@ final class Companion3D: NSObject, NSApplicationDelegate {
         // Floating top-right Close Pill (matching 2D 1.9.17)
         let btn = PetCloseButton(title: "關閉桌寵", target: self, action: #selector(quitApp))
         btn.image = PetIcons.glyph(.power, size: 14, color: .labelColor, template: true)
-        btn.toolTip = "結束德蕾琪娜 3D 桌寵（也可從狀態列選單或懸停工具列的 × 操作）"
+        btn.toolTip = "結束桌寵（也可從狀態列選單或懸停工具列的 × 操作）"
         btn.imagePosition = .imageLeading
         btn.bezelStyle = .rounded
         btn.font = .systemFont(ofSize: 13, weight: .medium)
@@ -780,7 +780,7 @@ final class Companion3D: NSObject, NSApplicationDelegate {
         showHint(summary, glyph: .info, seconds: 5)
         NSApp.activate(ignoringOtherApps: true)
         let alert = NSAlert()
-        alert.messageText = "德蕾琪娜 3D · 恢復控制"
+        alert.messageText = "桌寵 · 恢復控制"
         alert.informativeText = summary
         let reveal = alert.addButton(withTitle: "顯示角色")
         let restore = alert.addButton(withTitle: "恢復互動")
@@ -958,7 +958,7 @@ final class Companion3D: NSObject, NSApplicationDelegate {
             let info = summary + " · " + activityName + banner
             if button.toolTip != info {
                 button.toolTip = info
-                button.setAccessibilityLabel("德蕾琪娜 3D")
+                button.setAccessibilityLabel("桌寵")
                 button.setAccessibilityValue(summary)
                 button.image?.accessibilityDescription = summary
                 button.setAccessibilityHelp(info)

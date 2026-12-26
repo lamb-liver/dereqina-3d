@@ -94,7 +94,7 @@ func verifyPointerControls() {
     opensMenu("accessibility") { check(p.view.accessibilityPerformShowMenu(),"show pet menu") }
     reveal()
     let controls = bar.accessibilityChildren() as! [NSAccessibilityElement]
-    check(controls.map { $0.accessibilityLabel() ?? "" } == ["選單","滑鼠穿透","立即收起","結束德蕾琪娜 3D"],"four accessible commands")
+    check(controls.map { $0.accessibilityLabel() ?? "" } == ["選單","滑鼠穿透","立即收起","結束桌寵"],"four accessible commands")
     check(controls.allSatisfy { $0.accessibilityRole() == .button && $0.isAccessibilityEnabled() }, "toolbar enabled")
     opensMenu("toolbar") { check(controls[0].accessibilityPerformPress(), "press first button") }
     check(!controls[1].accessibilityPerformPress(), "hidden button cannot run")

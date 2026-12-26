@@ -1,5 +1,5 @@
 #!/bin/sh
-# 德蕾琪娜 3D 0.10.2 Windows x64：主機端測試 → 交叉編譯 → PE 相依檢查。
+# 桌寵 0.10.2 Windows x64：主機端測試 → 交叉編譯 → PE 相依檢查。
 set -eu
 cd "$(dirname "$0")"
 PACK="${PACK:-../macos/pack}"

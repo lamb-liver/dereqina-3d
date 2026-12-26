@@ -2,9 +2,9 @@
 
 <img src="docs/實測/wave-3.png" width="104" alt="德蕾琪娜向你揮手">
 
-# 德蕾琪娜桌寵
+# 桌寵
 
-**Dracaene Sunbringer Desktop Pet**
+**Desktop Pet**
 
 [![最新正式版](https://img.shields.io/github/v/release/lamb-liver/dereqina-3d?label=Release&color=41644a)](https://github.com/lamb-liver/dereqina-3d/releases/latest)
 [![支援 macOS、Windows 和 Linux](https://img.shields.io/badge/macOS%20%C2%B7%20Windows%20%C2%B7%20Linux-364152)](#install)
@@ -15,7 +15,7 @@
 
 把《絕區零》的德蕾琪娜・挽晝（Dracaene Sunbringer）拖到視窗上緣，等導引線出現再放手，她就會坐在窗沿陪你。點點她的貝雷帽，或讓她在遊戲電量回滿時提醒你。
 
-**[下載與安裝](#install)** · [最近更新](#updates) · [效能實測](#performance) · [自訂台詞](#dialogue) · [角色包](#pack) · [HoYoLAB 與隱私](#privacy) · [常見問題](#help)
+**[下載與安裝](#install)** · [最近更新](#updates) · [開發進度](#development) · [效能實測](#performance) · [自訂台詞](#dialogue) · [角色包](#pack) · [HoYoLAB 與隱私](#privacy) · [常見問題](#help)
 
 > 本專案是免費、非商業的《絕區零》同人創作，與官方無關。<br>
 > [MIT 授權](LICENSE)僅涵蓋本專案有權授權的原創程式碼，角色及美術素材除外。[完整權利聲明與聯絡方式](#rights)
@@ -66,7 +66,7 @@
 <a id="install"></a>
 ## 下載與安裝
 
-點選下表的檔名即可下載 **v0.9.8**。更新前先結束舊版桌寵，再解壓完整的新版資料夾。
+下表提供 **v0.9.8 正式版**。此版本仍顯示舊名稱「德蕾琪娜 3D」。更新前先結束舊版桌寵，再解壓完整的新版資料夾。
 
 | 系統需求與平台指南 | 下載檔案 | 解壓後啟動 |
 | --- | --- | --- |
@@ -100,6 +100,27 @@ macOS 版採臨時簽章，未經 Apple 公證。Windows 和 Linux 版未簽章�
 - 減少待機影格的記憶體用量和縮放運算。Windows 收起角色後暫停動畫，保留提醒和自動恢復。
 
 [本版完整變更](https://github.com/lamb-liver/dereqina-3d/compare/v0.9.7...v0.9.8) · [發行紀錄](https://github.com/lamb-liver/dereqina-3d/releases) · [Windows 效能實測](#performance)
+
+</details>
+
+<a id="development"></a>
+## 開發進度
+
+以下改動正在審查。想直接使用桌寵，請選上方的[正式版下載](#install)。
+
+| 版本 | 可以試什麼 |
+| --- | --- |
+| [v0.9.9](https://github.com/lamb-liver/dereqina-3d/pull/23) | 點左右靴、拖起德蕾琪娜再放手，觀察六段動作的銜接。 |
+| [v0.10.0](https://github.com/lamb-liver/dereqina-3d/pull/24) | 在背景檢查角色包。切換失敗會提示原因，原本的角色繼續留在桌面。 |
+| [v0.10.1](https://github.com/lamb-liver/dereqina-3d/pull/25) | 外部角色以抓點為中心晃動。抓久了仍維持原動畫速度。[菲歐妮試作紀錄](docs/0.10/results/B/README.md)收錄製作工具與接地檢查，模型及角色包未隨附。 |
+| [v0.10.2](https://github.com/lamb-liver/dereqina-3d/pull/26) | 三平台顯示名稱統一為「桌寵」。加入 Windows 窗沿、折返與縮放測試工具，正式程式仍沿用既有定位方式。 |
+
+名稱更新後，內建角色仍是德蕾琪娜。原有執行檔名、設定位置、台詞及帳號連動都保留。蕾米埃爾的泳裝造型排在 v0.11 驗證。
+
+<details>
+<summary>參與試用與驗收</summary>
+
+Windows 測試請看[分版實機交接](docs/0.10/windows-handoff.md)，依 PR 取得對應成品。開發者可以查閱[幾何與接地測試](docs/0.10/results/C/FIO-01.md)、[切換角色時的記憶體量測](docs/0.10/results/D/memory.md)與[四線規劃](docs/0.10/README.md)。
 
 </details>
 

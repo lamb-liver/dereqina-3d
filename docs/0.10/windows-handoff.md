@@ -87,7 +87,7 @@ try {
 
 ## v0.10.2　C 線 Windows 幾何與窗沿
 
-先測 CI 的正式程式，再關閉它。下列測試只驗證 C 的幾何候選碼，產品尚未套用這套座標公式。[Windows 原生測試說明](results/C/handoff.md)及 [R3.1 紀錄](results/C/windows-r3.md)屬於先前環境。不得用舊 ZIP 或該次結果代替本次驗收。
+先測 CI 的產品程式，再關閉它。檔案內容的產品名稱與檔案描述、系統匣提示、設定視窗及結束選單都應顯示「桌寵」。執行檔仍為 `DereqinaPet.exe`，內建角色選項仍叫「德蕾琪娜」。下列測試只驗證 C 的幾何候選碼，產品尚未套用這套座標公式。[Windows 原生測試說明](results/C/handoff.md)及 [R3.1 紀錄](results/C/windows-r3.md)屬於先前環境。不得用舊 ZIP 或該次結果代替本次驗收。
 
 在有 MinGW-w64、Node.js 24 的同一台測試機，以相同 PR head 的完整原始碼執行。腳本在 TEMP 建置測試工具，從倉庫根目錄讀取內建素材。若編譯器不在預設目錄，將其目錄傳給 build-native.ps1 的 -CompilerDir。缺少工具時仍可完成上一節的產品實測。
 
