@@ -158,6 +158,10 @@ final class Pet3DView: NSView {
         }
     }
 
+    private var grip: CGPoint? {
+        guard let pet = companion, pet.pack?.externalGrab == true else { return nil }
+        return pet.sway.grip
+    }
     var dragTiltDeg: CGFloat = 0.0 { didSet { if abs(oldValue - dragTiltDeg) > 0.05 { invalidateFrame() } } }
     var flipX = false { didSet { if oldValue != flipX { invalidateFrame() } } }
     weak var companion: Companion3D?
@@ -175,6 +179,8 @@ final class Pet3DView: NSView {
         xf.scaleY = Double(squashY)
         xf.tiltDeg = Double(dragTiltDeg)
         xf.pivotY = Double(shadowYFrac)
+        xf.grip = grip
+        if xf.grip != nil { xf.aspect = bounds.width / bounds.height }
         let mapped = inverseSprite(nx: Double((point.x - bounds.minX)/bounds.width),
                                    ny: Double((point.y - bounds.minY)/bounds.height), xf: xf)
         if mapped.0 < 0 || mapped.1 < 0 || mapped.0 >= 1 || mapped.1 >= 1 { return 0 }
@@ -411,8 +417,10 @@ final class Pet3DView: NSView {
         if hasPoseTransform {
             let pivot = NSPoint(x: bounds.midX, y: bounds.height * shadowYFrac)
             let pose = NSAffineTransform()
-            pose.translateX(by: pivot.x, yBy: pivot.y)
+            let anchor = grip.map { NSPoint(x: $0.x * bounds.width, y: $0.y * bounds.height) } ?? pivot
+            pose.translateX(by: anchor.x, yBy: anchor.y)
             if abs(dragTiltDeg) > 0.05 { pose.rotate(byDegrees: dragTiltDeg) }
+            pose.translateX(by: pivot.x - anchor.x, yBy: pivot.y - anchor.y)
             pose.scaleX(by: squashX, yBy: squashY)
             pose.translateX(by: -pivot.x, yBy: -pivot.y)
             pose.concat()

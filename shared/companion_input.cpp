@@ -178,6 +178,8 @@ void Companion::drag(Pt p) {
                                                        shown->spec.id == "seatpat" || shown->spec.id == "seattilt" ||
                                                        shown->spec.id == "sit"));
         // A seated pose cannot stay in the air. Start the held pose at once.
+        if (pack.externalGrab || sway.grip) sway = DragSway{};
+        lastGrabUpdate = now;
         liftTime = fromSeat ? now - Rules::kHeldPoseDelay : now;
         singleTapUntil = 0;
         anticipation.reset();
@@ -237,11 +239,13 @@ void Companion::updateHeldPose(double now) {
     Vec v = dragMotion.velocity(now);
     auto level = lowPower() ? std::optional<int>{} : motion.sample(v, now, panelW() / 144.0);
     if (t >= 0 && canRespond() && pack.hasPoses) {
+        if (!pack.hasDragWind()) level.reset();
         std::string name = level ? "wind" : "wriggle";
         LoadedClip& c = pack.clip(name);
         if (c.spec.id == name) {
-            double f = std::min(t, 2.4) + std::max(0.0, t - 2.4) * 0.36;
-            int index = (level.value_or(0)) * 24 + int(f * c.spec.fps) % 24;
+            const double f = pack.externalGrab ? t + 0.003 : std::min(t, 2.4) + std::max(0.0, t - 2.4) * 0.36;
+            const int period = level ? 24 : c.spec.frames;
+            const int index = level.value_or(0) * 24 + int(std::fmod(f * c.spec.fps, period));
             if (!shown || (shown->spec.id != "wriggle" && shown->spec.id != "wind")) {
                 bool fromSeat = shown && (shown->spec.id == "perch" || shown->spec.id == "swing" ||
                                           shown->spec.id == "seatpat" || shown->spec.id == "seattilt" ||
@@ -262,8 +266,10 @@ void Companion::updateHeldPose(double now) {
             setSample(c, index, false);
         }
     }
+    const double dt = pack.externalGrab ? clampd(now - lastGrabUpdate, 0, 0.05) : 1.0 / 30.0;
+    lastGrabUpdate = now;
     if (prevShown) {
-        crossfadeElapsed += 1.0 / 30.0;
+        crossfadeElapsed += dt;
         if (crossfadeDuration <= 0 || crossfadeElapsed >= crossfadeDuration) { prevShown = nullptr; crossfade = 1; }
         else {
             double u = crossfadeElapsed / crossfadeDuration;
@@ -272,8 +278,11 @@ void Companion::updateHeldPose(double now) {
     }
     double clearance = position.y - floorOrigin(screen.visible);
     double freedom = clampd(clearance / 32, 0, 1);
-    double dt = 1.0 / 30.0;
-    sway.advance(v.dx, dt, true, preview ? 0 : freedom);
+    if (pack.externalGrab && motionReduced()) sway = DragSway{};
+    else {
+        if (pack.externalGrab && held) sway.grip = Pt{held->x / panelW(), held->y / panelH()};
+        sway.advance(v.dx, dt, true, preview ? 0 : freedom);
+    }
     dragTilt = sway.angle;
 }
 
@@ -285,6 +294,7 @@ void Companion::release(int clicks, Pt p) {
     double now = host->uptime();
     previousTime = now;
     if (dragged && tryPerch(sitPoint(), std::nullopt, shownPreview ? &*shownPreview : nullptr, p)) {
+        if (sway.grip) { sway = DragSway{}; dragTilt = 0; }
         respond("♪");
         dragged = false;
         grabSpeech.end();

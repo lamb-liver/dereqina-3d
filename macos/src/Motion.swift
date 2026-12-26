@@ -118,7 +118,29 @@ struct DragSway {
     var spring = Spring1D()
     var angle = 0.0
     let cap = 11.0
+    // Retain the normalized grip through release. Scaling still acts at the soles.
+    var grip: CGPoint?
+    private var previousVX = 0.0
+    private mutating func suspended(_ vx: Double, _ dt: Double, _ held: Bool, _ freedom: Double) {
+        guard dt > 0 else { return }
+        // A velocity change adds angular impulse. At constant speed only mild drag remains.
+        let speed = held ? min(1100, max(-1100, vx)) : 0
+        let free = min(1, max(0, freedom))
+        if held { spring.v -= 0.115 * (speed - previousVX) * free }
+        previousVX = speed
+        // Exact critically damped response over this sample interval.
+        let target = -0.002 * speed * free
+        let t = min(dt, 0.5), omega = 13.0, decay = exp(-omega * t)
+        let offset = angle - target, b = spring.v + omega * offset
+        angle = target + (offset + b * t) * decay
+        spring.v = (spring.v - omega * b * t) * decay
+        if abs(angle) > 7 { angle = angle < 0 ? -7 : 7; spring.v = 0 }
+        if !held && abs(angle) < 0.05 && abs(spring.v) < 0.5 {
+            self = DragSway()
+        }
+    }
     mutating func advance(vx: Double, dt: Double, held: Bool, freedom: Double) {
+        if grip != nil { suspended(vx, dt, held, freedom); return }
         var target = 0.0
         if held { target = min(cap, max(-cap, -vx * 0.014)) * min(1, max(0, freedom)) }
         spring.advance(target: target, freq: held ? 11.0 : 9.0, damp: held ? 1.35 : 1.55, dt: dt)
@@ -146,6 +168,8 @@ struct SpriteXform {
     var scaleX = 1.0, scaleY = 1.0
     var tiltDeg = 0.0
     var pivotX = 0.5, pivotY = 0.032
+    var grip: CGPoint?
+    var aspect = 1.0
 }
 
 func inverseSprite(nx: Double, ny: Double, xf: SpriteXform) -> (Double, Double) {
@@ -153,8 +177,11 @@ func inverseSprite(nx: Double, ny: Double, xf: SpriteXform) -> (Double, Double) 
     if abs(xf.tiltDeg) > 0.05 {
         let a = -xf.tiltDeg * Double.pi / 180
         let c = cos(a), s = sin(a)
-        let rx = x * c - y * s, ry = x * s + y * c
-        x = rx; y = ry
+        let dx = (xf.grip.map { Double($0.x) } ?? xf.pivotX) - xf.pivotX
+        let dy = (xf.grip.map { Double($0.y) } ?? xf.pivotY) - xf.pivotY
+        let u = (x - dx) * xf.aspect, v = y - dy
+        x = dx + (u * c - v * s) / xf.aspect
+        y = dy + u * s + v * c
     }
     x /= max(0.2, xf.scaleX)
     y /= max(0.2, xf.scaleY)

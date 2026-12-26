@@ -114,6 +114,7 @@ final class Companion3D: NSObject, NSApplicationDelegate {
     var responsive = true
 
     var liftTime = 0.0
+    var lastGrabUpdate = 0.0
 
     var gazeReference:CGPoint?
 
