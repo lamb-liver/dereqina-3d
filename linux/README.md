@@ -1,6 +1,6 @@
-# 德蕾琪娜 3D 0.9.8 · Linux
+# 德蕾琪娜 3D 0.10.0 · Linux
 
-C++17、GTK 3、Cairo、Xlib（EWMH）。版本字串 `0.9.8`。與 macOS 共用 `macos/pack` 與 `macos/Extras`。
+C++17、GTK 3、Cairo、Xlib（EWMH）。版本字串 `0.10.0`。與 macOS 共用 `macos/pack` 與 `macos/Extras`。
 
 程式啟動時執行 `gdk_set_allowed_backends("x11")`，只走 X11。Wayland 工作階段必須提供 XWayland；沒有 XWayland 時無法啟動。原生 Wayland 的窗沿、全螢幕與全域快捷鍵不在支援範圍。
 
