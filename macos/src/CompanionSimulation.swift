@@ -301,12 +301,11 @@ extension Companion3D {
         }
         if seat != nil {
             if pack.hasPoses { seatedReply(.head) }
-            respond("♥",.systemPink)
             return true
         }
         triggerAction(reply)
         switch reply {
-        case "nuzzle","look": respond("♥",.systemPink)
+        case "nuzzle","look": break
         case "greeting": respond("♪",.systemPink)
         case "tuck": respond("✦",.systemOrange)
         default: respond("zZ",.systemIndigo)
@@ -326,7 +325,7 @@ extension Companion3D {
         life.noteInteraction()
         enterState(.action, clip: reply, now: now, autonomous:true)
         speak("return")
-        respond(social.contacts >= 3 ? "♥" : "♪", .systemPink)
+        if social.contacts < 3 { respond("♪", .systemPink) }
         return true
     }
 
@@ -545,7 +544,7 @@ extension Companion3D {
                     let reply = Rules.returnClip(contacts: social.contacts, poses: pack.hasPoses)
                     enterState(.action,clip:reply,now:now, autonomous:true)
                     speak("return")
-                    respond(social.contacts >= 3 ? "♥" : "♪",.systemPink)
+                    if social.contacts < 3 { respond("♪",.systemPink) }
                     return true
                 }
             }

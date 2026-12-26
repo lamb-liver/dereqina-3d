@@ -11,7 +11,7 @@ extension Companion3D {
             return
         }
         switch zone {
-        case .head, .beret: respond("♥",.systemPink)
+        case .head, .beret: break
         case .leftShoe,.rightShoe: respond("!",.systemOrange)
         case .shoulder: respond("✦",.systemTeal)
         case .coat: respond("♪",.systemPink)

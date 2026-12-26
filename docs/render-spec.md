@@ -96,4 +96,4 @@
 | seattilt | 35 | 否 | 是 |
 | twirl | 0 | 否 | 否 |
 
-`Extras` 裡也有 `start`、`stop`，yaw 與核心包相同。重繪前要再對一次原工具，不要只靠這張表。
+`Extras` 裡也有 `start`、`stop`，yaw 與核心包相同。0.9.7 起 `stretch` 與 `greeting` 也放在 `Extras`，用來覆寫核心包同名片段。重繪前要再對一次原工具，不要只靠這張表。

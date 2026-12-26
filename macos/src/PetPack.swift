@@ -463,7 +463,8 @@ final class PetPack {
             let counts = ["gaze":90,"wriggle":24,"nuzzle":32,"breath":90,
                           "start":24,"stop":18,"rightstart":24,"rightwalk":18,
                           "rightstop":18,"settle":9,"flight":18,
-                          "swing":75,"seatpat":24,"boot":30,"leftboot":30,"wind":240]
+                          "swing":75,"seatpat":24,"boot":30,"leftboot":30,"wind":240,
+                          "stretch":69,"greeting":60]
             // New idle clips are optional so an older Extras folder still loads.
             let optional = ["tilt":36,"seattilt":36,"twirl":48]
             let ids = extra.clips.map(\.id)

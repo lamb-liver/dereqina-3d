@@ -566,6 +566,43 @@ int main(int argc, char** argv) {
             extraText.find("\"id\": \"seattilt\"") == std::string::npos ||
             extraText.find("\"id\": \"twirl\"") == std::string::npos)
             return fail("extras manifest missing new clips");
+        if (extraText.find("\"id\": \"stretch\"") == std::string::npos ||
+            extraText.find("\"id\": \"greeting\"") == std::string::npos ||
+            extraText.find("\"id\": \"flight\"") == std::string::npos ||
+            extraText.find("\"id\": \"wriggle\"") == std::string::npos ||
+            extraText.find("\"id\": \"wind\"") == std::string::npos ||
+            extraText.find("\"id\": \"boot\"") == std::string::npos ||
+            extraText.find("\"id\": \"leftboot\"") == std::string::npos)
+            return fail("extras manifest missing overridden clips");
+    }
+    if (kept.clip("stretch").spec.frames != 69 || kept.clip("greeting").spec.frames != 60 ||
+        kept.clip("flight").spec.frames != 18 || kept.clip("wriggle").spec.frames != 24 ||
+        kept.clip("wind").spec.frames != 240 || kept.clip("boot").spec.frames != 30 ||
+        kept.clip("leftboot").spec.frames != 30)
+        return fail("overridden clip frames");
+    if (kept.stretchLimit() >= 0) return fail("overridden stretch stays uncropped");
+    {
+        auto sameBytes = [](const std::string& a, const std::string& b) {
+            std::ifstream fa(a, std::ios::binary), fb(b, std::ios::binary);
+            if (!fa || !fb) return false;
+            return std::string((std::istreambuf_iterator<char>(fa)), std::istreambuf_iterator<char>()) ==
+                   std::string((std::istreambuf_iterator<char>(fb)), std::istreambuf_iterator<char>());
+        };
+        auto differs = [&](const std::string& a, const std::string& b) { return !sameBytes(a, b); };
+        if (!differs(pack + "/frames/stretch/000.png", extras + "/frames/stretch/000.png") ||
+            !differs(pack + "/frames/greeting/000.png", extras + "/frames/greeting/000.png") ||
+            !differs(pack + "/masks/stretch.deflate", extras + "/masks/stretch.deflate") ||
+            !differs(pack + "/masks/greeting.deflate", extras + "/masks/greeting.deflate"))
+            return fail("extras overrides must differ from base pack");
+        auto brokenRoot = std::filesystem::temp_directory_path() / "dereqina-broken-extras-override";
+        std::filesystem::remove_all(brokenRoot);
+        std::filesystem::create_directories(brokenRoot);
+        std::filesystem::copy(extras, brokenRoot / "Extras", std::filesystem::copy_options::recursive);
+        std::ofstream(brokenRoot / "Extras" / "frames" / "stretch" / "000.png", std::ios::binary) << "bad";
+        PetPack brokenOverride;
+        if (brokenOverride.load(pack, (brokenRoot / "Extras").string()))
+            return fail("broken extras stretch must fail so override is required");
+        std::filesystem::remove_all(brokenRoot);
     }
     {
         auto oldRoot = std::filesystem::temp_directory_path() / "dereqina-old-extras";
@@ -765,6 +802,7 @@ int main(int argc, char** argv) {
         StubHost host;
         if (!talk.loadPack(pack, extras)) return fail("dialogue pack");
         talk.host = &host;
+        talk.fakeClock = Companion::LocalClock{2026, 12, 25, 15, 0};
         talk.start(host.now);
         Pt point{talk.position.midX(), talk.position.midY()};
         talk.grab(point);

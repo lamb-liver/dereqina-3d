@@ -21,7 +21,7 @@ extension Companion3D {
             let text = notice.map { $0 + " · " + line } ?? line
             let size = CGSize(width: PetHintView.width(for: text), height: 30)
             if speechOrigin(size) != nil {
-                showHint(text, glyph: full ? .battery : .heart, seconds: notice == nil ? 3.2 : 6,
+                showHint(text, glyph: full ? .battery : .smile, seconds: notice == nil ? 3.2 : 6,
                          accent: full ? PetIcons.lime : .systemPink, batteryFraction: full ? 1 : nil, speech: true)
                 dialogue.shown(line, now: now)
                 return true

@@ -187,7 +187,8 @@ void Companion::tick() {
                 previousLife = reply;
                 speak("pat");
                 trigger(reply);
-                respond(reply == "drowsy" ? "zZ" : reply == "tuck" ? "✦" : "♥");
+                if (reply == "drowsy") respond("zZ");
+                else if (reply == "tuck") respond("✦");
                 return;
             }
         } else strokes.interrupt();
@@ -326,7 +327,7 @@ void Companion::tick() {
                     std::string reply = Rules::returnClip(social.contacts, pack.hasPoses);
                     enterState(PetState::Action, reply, now);
                     speak("return");
-                    respond(social.contacts >= 3 ? "♥" : "♪");
+                    if (social.contacts < 3) respond("♪");
                     return;
                 }
             }
@@ -387,7 +388,7 @@ bool Companion::handlePetting(Pt cursor, double now) {
     life.remember(*reply);
     speak("pat");
     trigger(*reply);
-    respond(*reply == "nuzzle" ? "♥" : "♪");
+    if (*reply != "nuzzle") respond("♪");
     return true;
 }
 
@@ -404,7 +405,7 @@ bool Companion::handleWelcome(Pt cursor, double now, double dt) {
     life.noteInteraction();
     enterState(PetState::Action, reply, now);
     speak("return");
-    respond(social.contacts >= 3 ? "♥" : "♪");
+    if (social.contacts < 3) respond("♪");
     (void)dt;
     return true;
 }
