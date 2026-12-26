@@ -8,7 +8,14 @@ enum Problem: Error { case invalidArguments, invalidFrame(Int), emptyFrame(Int) 
 guard CommandLine.arguments.count == 4, let count = Int(CommandLine.arguments[2]),
       (1...600).contains(count) else { throw Problem.invalidArguments }
 let dir = URL(fileURLWithPath:CommandLine.arguments[1])
-let w=288, h=312
+// A pack may reserve extra space above the character. Keep 2x2 mask cells
+// aligned, and require all frames of this clip to match the first one.
+guard let firstSource = CGImageSourceCreateWithURL(dir.appendingPathComponent("0.png") as CFURL, nil),
+      let header = CGImageSourceCopyPropertiesAtIndex(firstSource, 0, nil) as? [CFString: Any],
+      let w = header[kCGImagePropertyPixelWidth] as? Int,
+      let h = header[kCGImagePropertyPixelHeight] as? Int,
+      (2...2048).contains(w), (2...2048).contains(h), w % 2 == 0, h % 2 == 0
+else { throw Problem.invalidFrame(0) }
 var planes=Data(), edges=[Int](), specks=[Int]()
 var first=[UInt8](), prev=[UInt8]()
 var adjacent=[Double]()
