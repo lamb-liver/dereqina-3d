@@ -81,6 +81,6 @@ extension Companion3D {
         followAllSpaces = origFollow
 
         let rssMB = residentProcessRSSMB()
-        print(String(format: "PASS Dereqina3D standalone self-test (specs=%d, cached=%d/%d, rssMB=%.1f, seatYFrac=%.4f, footYFrac=%.4f)", pack.specCount, pack.cachedClipCount, pack.maxCachedClips, rssMB, pack.manifest.seatYFrac, pack.manifest.footYFrac))
+        print(String(format: "PASS DesktopPet standalone self-test (specs=%d, cached=%d/%d, rssMB=%.1f, seatYFrac=%.4f, footYFrac=%.4f)", pack.specCount, pack.cachedClipCount, pack.maxCachedClips, rssMB, pack.manifest.seatYFrac, pack.manifest.footYFrac))
     }
 }

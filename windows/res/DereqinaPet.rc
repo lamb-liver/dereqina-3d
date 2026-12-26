@@ -3,8 +3,8 @@
 1 ICON "DereqinaPet.ico"
 1 RT_MANIFEST "DereqinaPet.manifest"
 VS_VERSION_INFO VERSIONINFO
-FILEVERSION 0,10,1,0
-PRODUCTVERSION 0,10,1,0
+FILEVERSION 0,10,2,0
+PRODUCTVERSION 0,10,2,0
 FILEOS VOS_NT_WINDOWS32
 FILETYPE VFT_APP
 BEGIN
@@ -12,11 +12,11 @@ BEGIN
   BEGIN
     BLOCK "040404B0"
     BEGIN
-      VALUE "FileDescription", "德蕾琪娜 3D"
-      VALUE "ProductName", "德蕾琪娜 3D"
-      VALUE "FileVersion", "0.10.1"
-      VALUE "ProductVersion", "0.10.1"
-      VALUE "OriginalFilename", "DereqinaPet.exe"
+      VALUE "FileDescription", "桌寵"
+      VALUE "ProductName", "桌寵"
+      VALUE "FileVersion", "0.10.2"
+      VALUE "ProductVersion", "0.10.2"
+      VALUE "OriginalFilename", "DesktopPet.exe"
     END
   END
   BLOCK "VarFileInfo"

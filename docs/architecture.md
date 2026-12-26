@@ -1,6 +1,6 @@
 # 架構地圖（0.9.4 內部重構）
 
-這份只寫內部模組邊界。外部行為、偏好鍵、台詞檔、影格包與 CLI 維持 0.9.4。版號不升。回退點是 [`v0.9.4`](https://github.com/lamb-liver/dereqina-3d/releases/tag/v0.9.4)（`86f21f2`）。
+這份只寫內部模組邊界。外部行為、偏好鍵、台詞檔、影格包與 CLI 維持 0.9.4。版號不升。回退點是 [`v0.9.4`](https://github.com/lamb-liver/desktop-pet/releases/tag/v0.9.4)（`86f21f2`）。
 
 macOS 仍是獨立 Swift，不編譯 `shared/`。Linux 與 Windows 繼續共用 `shared/`。
 

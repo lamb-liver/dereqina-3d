@@ -32,7 +32,7 @@
 
 ## 0.7.7
 
-已在 [PR #2](https://github.com/lamb-liver/dereqina-3d/pull/2)。
+已在 [PR #2](https://github.com/lamb-liver/desktop-pet/pull/2)。
 
 - 三平台升到 0.7.7
 - 回到待機時接到較接近的待機格，動作切換混合約 0.18 秒，走路相關約 0.12 秒。後來確認這組長度用在起步、收步、站坐這類大位移時會溶出雙影，改在 0.8.1 收成約 0.06 秒

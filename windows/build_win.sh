@@ -1,5 +1,5 @@
 #!/bin/sh
-# 德蕾琪娜 3D 0.10.1 Windows x64：主機端測試 → 交叉編譯 → PE 相依檢查。
+# 桌寵 0.10.2 Windows x64：主機端測試 → 交叉編譯 → PE 相依檢查。
 set -eu
 cd "$(dirname "$0")"
 PACK="${PACK:-../macos/pack}"
@@ -22,9 +22,9 @@ g++ -std=c++17 -O2 -Wall -Wextra -I../shared -o tests/host_tests tests/host_test
 echo "== 資源檔"
 "$WINDRES" -c 65001 -i res/DereqinaPet.rc -o "$OUT/DereqinaPet.res.o" -I res
 
-echo "== 交叉編譯 DereqinaPet.exe"
+echo "== 交叉編譯 DesktopPet.exe"
 "$CXX" -std=c++17 -O2 -Wall -Wextra -municode -mwindows -DNDEBUG -I../shared \
-  -o "$OUT/DereqinaPet.exe" src/main_win.cpp src/win_globals.cpp src/win_host.cpp src/win_dialog.cpp src/win_menu.cpp src/win_input.cpp $SRC "$OUT/DereqinaPet.res.o" \
+  -o "$OUT/DesktopPet.exe" src/main_win.cpp src/win_globals.cpp src/win_host.cpp src/win_dialog.cpp src/win_menu.cpp src/win_input.cpp $SRC "$OUT/DereqinaPet.res.o" \
   -static -static-libgcc -static-libstdc++ -s \
   -ldwmapi -lshell32 -lcomdlg32 -lgdi32 -luser32 -lkernel32 -ladvapi32 -lole32 -lshcore -lwinhttp -lwinpthread
 rm -f "$OUT/DereqinaPet.res.o"
@@ -37,9 +37,9 @@ cp ../macos/fonts/NaikaiFont-Regular.ttf ../macos/fonts/OFL.txt "$OUT/fonts/"
 cp ../macos/NOTICE.txt "$OUT/NOTICE.txt"
 
 echo "== PE 檢查"
-file "$OUT/DereqinaPet.exe" || true
-"$OBJDUMP" -p "$OUT/DereqinaPet.exe" | grep -i "DLL Name" | sort -u
-if "$OBJDUMP" -p "$OUT/DereqinaPet.exe" | grep -i "DLL Name" | grep -Eiv "KERNEL32|USER32|GDI32|SHELL32|DWMAPI|ADVAPI32|COMDLG32|OLE32|SHCORE|WINHTTP|msvcrt|api-ms-win-crt" ; then
+file "$OUT/DesktopPet.exe" || true
+"$OBJDUMP" -p "$OUT/DesktopPet.exe" | grep -i "DLL Name" | sort -u
+if "$OBJDUMP" -p "$OUT/DesktopPet.exe" | grep -i "DLL Name" | grep -Eiv "KERNEL32|USER32|GDI32|SHELL32|DWMAPI|ADVAPI32|COMDLG32|OLE32|SHCORE|WINHTTP|msvcrt|api-ms-win-crt" ; then
   echo "有非系統 DLL 相依！"; exit 1
 fi
-ls -l "$OUT/DereqinaPet.exe"
+ls -l "$OUT/DesktopPet.exe"

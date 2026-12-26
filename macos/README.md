@@ -1,19 +1,19 @@
-# 德蕾琪娜 3D 0.10.1 · macOS
+# 桌寵 0.10.2 · macOS
 
-Apple Silicon，macOS 13 以上。版本號 `0.10.1`，Bundle ID `local.dereqina.pet3d.companion`。建置目標為 `arm64-apple-macos13.0`。Intel Mac 不在此版支援範圍。
+Apple Silicon，macOS 13 以上。版本號 `0.10.2`，Bundle ID `local.dereqina.pet3d.companion`。建置目標為 `arm64-apple-macos13.0`。Intel Mac 不在此版支援範圍。
 
 本機產物以 `codesign --sign -` 做臨時簽章，未經公證。若系統無法驗證開發者，先確認來源，參閱[根目錄的開啟說明](../README.md#macos)及 [Apple 安全指引](https://support.apple.com/zh-tw/102445)。
 
 ## 第一次開啟
 
-桌寵沒有 Dock 圖示。點螢幕頂端選單列的角色圖示，或在角色身上按右鍵，就能開啟選單。
+App 顯示名稱為「桌寵」。從 v0.10.2 起，請開啟 `桌寵.app`，內部執行檔為 `DesktopPet`。桌寵沒有 Dock 圖示。點螢幕頂端選單列的角色圖示，或在角色身上按右鍵，就能開啟選單。
 
 | 想做的事 | 操作 |
 |---|---|
 | 找回收起的角色 | 再打開一次 App，在「恢復控制」選「顯示角色」。遇到遊戲避讓或 App 規則時，先看「查看生效規則」。 |
 | 角色在別的螢幕 | 在目標螢幕的選單列選「大小與位置 → 移到此螢幕」。若已限制可用螢幕，先確認「設定 → 桌面」。 |
 | 點不到角色 | 再開一次 App，選「恢復互動」。若穿透由 App 規則啟用，先查看該規則。 |
-| 完全退出 | 從選單列選單最下方選「結束德蕾琪娜 3D」。選「立即收起」會讓程式留在背景。 |
+| 完全退出 | 從選單列選單最下方選「結束桌寵」。選「立即收起」會讓程式留在背景。 |
 
 回報問題時可複製「設定 → 支援」的版本列。從 Git 建置時會附上提交識別碼前 12 碼。「本機修改」表示建置來源還有未提交的變動。請勿附上帳號憑證或私人路徑。
 
@@ -25,10 +25,10 @@ Apple Silicon，macOS 13 以上。版本號 `0.10.1`，Bundle ID `local.dereqina
 
 ```bash
 bash macos/build.sh
-open ./德蕾琪娜3D.app
+open ./桌寵.app
 ```
 
-`macos/build.sh` 會把 `macos/pack`、`macos/Extras` 與 `macos/NOTICE.txt` 複製進 App，輸出到專案根目錄的 `德蕾琪娜3D.app`。若根目錄已有其他版本或不同 Bundle ID 的同名 App，建置會停止，避免覆寫。
+`macos/build.sh` 會把 `macos/pack`、`macos/Extras` 與 `macos/NOTICE.txt` 複製進 App，輸出到專案根目錄的 `桌寵.app`。若根目錄已有其他版本或不同 Bundle ID 的同名 App，建置會停止，避免覆寫。
 
 需要 Swift、以及系統內建的 `codesign`。CI 使用 `macos/build_p0.sh`，會在建置後跑 Safety／Product／Polish／HoYoLAB／連動狀態測試並打包。
 
@@ -75,7 +75,7 @@ python3 verification/test.py "$PWD/pack" --replay
 
 ## 恢復控制
 
-角色收起、穿透，或工具列與快捷鍵都不可用時，再打開一次 App。既有行程會跳出「德蕾琪娜 3D · 恢復控制」，按鈕為：
+角色收起、穿透，或工具列與快捷鍵都不可用時，再打開一次 App。既有行程會跳出「桌寵 · 恢復控制」，按鈕為：
 
 - 顯示角色
 - 恢復互動
@@ -182,7 +182,7 @@ security delete-generic-password -s local.dereqina3d.hoyolab -a ltoken_v2
 ```
 
 3. 「設定 → 一般」關閉「登入時啟動」，或到系統設定的登入項目移除。
-4. 結束 App，刪除 `德蕾琪娜3D.app`。
+4. 結束 App，刪除 `桌寵.app`。
 5. 刪除本機偏好與備用素材：
 
 ```bash

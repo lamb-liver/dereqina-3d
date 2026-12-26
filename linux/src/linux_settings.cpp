@@ -4,7 +4,7 @@ void buildMenu(LinuxApp* app) { rebuildMenu(app); }
 
 void showSettings(LinuxApp* app) {
     GtkWidget* win = gtk_window_new(GTK_WINDOW_TOPLEVEL);
-    gtk_window_set_title(GTK_WINDOW(win), "德蕾琪娜 3D 設定");
+    gtk_window_set_title(GTK_WINDOW(win), "桌寵 設定");
     gtk_window_set_default_size(GTK_WINDOW(win), 420, 380);
     GtkWidget* notebook = gtk_notebook_new();
     gtk_container_add(GTK_CONTAINER(win), notebook);

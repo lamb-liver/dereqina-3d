@@ -2,7 +2,7 @@
 
 **給接手的 Codex**　你只負責 D 線（0.10.0 起）。建立基準，量測 A 候選版，追蹤 B 的樣本成本。其他線的交付只讀。先核對 [總覽與整合順序](README.md)，再依本頁執行。
 
-- 專案為 [lamb-liver/dereqina-3d](https://github.com/lamb-liver/dereqina-3d)。正式對照為 `v0.9.8`（`03f0bae`）。開發起點用含這四份文件、已整合 `34cd7a4` 圖示更新的同一筆 `main`，記錄完整 SHA。
+- 專案為 [lamb-liver/desktop-pet](https://github.com/lamb-liver/desktop-pet)。正式對照為 `v0.9.8`（`03f0bae`）。開發起點用含這四份文件、已整合 `34cd7a4` 圖示更新的同一筆 `main`，記錄完整 SHA。
 - 使用專屬 worktree 和 `test/pack-performance`。先核對 `git status -sb`、`git rev-parse HEAD` 與工作目錄。已有同名分支或他人未提交內容時保留原狀，不重設、不清空、不切換共用工作目錄。
 - 下列可寫範圍以倉庫根目錄為準。未列出的共用檔先列出需要的介面、理由與測例，交給整合者分派。不得直接改其他線、共用規格、版本、CI、安裝腳本、README、圖示、內建影格與遮罩、帳號連動、提醒或快捷鍵。用隔離的測試偏好與暫存資料，禁止覆寫使用者資料。
 - 本頁只界定工作範圍。依當次授權操作，不自行合併、推送 main、改標籤、發布、替換安裝或刪除其他工作區。維持單視窗、單實例、一次一位、預渲染 15 fps。不得依角色名、S／M／L 或身高區間加行為分支。
@@ -15,7 +15,7 @@
 
 ## 對照與判讀
 
-正式對照為 v0.9.8。先測基準，再用相同環境、素材及腳本測 A 提供的候選 SHA。B 只有試片時只能估算，不能宣稱已完成新角色常駐測試。先前 [Windows 第一階段](https://github.com/lamb-liver/dereqina-3d/blob/v0.9.8/docs/windows-0.9.8.md)和[第二階段](https://github.com/lamb-liver/dereqina-3d/blob/v0.9.8/docs/windows-0.9.8-phase2.md)是開發期間的短測，不能代填本輪結果。
+正式對照為 v0.9.8。先測基準，再用相同環境、素材及腳本測 A 提供的候選 SHA。B 只有試片時只能估算，不能宣稱已完成新角色常駐測試。先前 [Windows 第一階段](https://github.com/lamb-liver/desktop-pet/blob/v0.9.8/docs/windows-0.9.8.md)和[第二階段](https://github.com/lamb-liver/desktop-pet/blob/v0.9.8/docs/windows-0.9.8-phase2.md)是開發期間的短測，不能代填本輪結果。
 
 - v0.9.8 基礎包 12 組 636 格，Extras 21 組 1,013 格。以 ID 覆寫 `start`、`stop`、`stretch`、`greeting`，得到 29 組 1,478 格。每次測試記錄實際清單，避免重複計數。
 - 若所有 RGBA 同時展開，1,478 × 288 × 312 × 4 ÷ 1,048,576 約 506.62 MiB。此數字不能當成程序實測記憶體。Swift 通常 6 段，特定步態集合可到 7 段，C++ 上限 4 段。保留這些設定量測。

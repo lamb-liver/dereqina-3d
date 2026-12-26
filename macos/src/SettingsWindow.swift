@@ -22,7 +22,7 @@ final class SettingsWindowController: NSWindowController, NSWindowDelegate, NSTe
             backing: .buffered,
             defer: false
         )
-        window.title = "德蕾琪娜 3D 設定"
+        window.title = "桌寵 設定"
         window.isReleasedWhenClosed = false
         window.center()
         self.init(window: window)

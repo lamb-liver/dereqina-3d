@@ -262,7 +262,7 @@ extension Companion3D: NSMenuDelegate {
         packMenu()
         add(m, "設定…", "slider.horizontal.3", #selector(openSettings)).keyEquivalent = ","
         add(m, "操作說明", "info", #selector(showUsageHelp))
-        add(m, "結束德蕾琪娜 3D", "power", #selector(quitApp)).keyEquivalent = "q"
+        add(m, "結束桌寵", "power", #selector(quitApp)).keyEquivalent = "q"
     }
 
     func fillScreenMenu(_ screenMenu: NSMenu) {

@@ -215,7 +215,7 @@ inline std::string recoverySummary(const RecoveryState& state) {
     if (state.clickThrough) parts.push_back(state.passReason.empty() ? "滑鼠穿透生效中" : state.passReason);
     if (state.hoverOff) parts.push_back("懸停工具列已關閉");
     if (state.menuBarHidden) parts.push_back("選單列圖示可能被隱藏");
-    if (parts.empty()) return "德蕾琪娜 3D 仍在執行。可從這裡顯示角色、恢復互動或結束。";
+    if (parts.empty()) return "桌寵 仍在執行。可從這裡顯示角色、恢復互動或結束。";
     std::string out = "目前狀態：";
     for (size_t i = 0; i < parts.size(); i++) {
         if (i) out += "；";

@@ -99,7 +99,7 @@ final class PetHoverBarView: NSView {
     }
     override func isAccessibilityElement() -> Bool { true }
     override func accessibilityRole() -> NSAccessibility.Role? { .toolbar }
-    override func accessibilityLabel() -> String? { "德蕾琪娜工具列" }
+    override func accessibilityLabel() -> String? { "桌寵工具列" }
     var canActivate: Bool {
         window?.isVisible == true && window?.ignoresMouseEvents == false && owner?.canOpenPetMenu == true
     }
@@ -112,7 +112,7 @@ final class PetHoverBarView: NSView {
         case 0: return "選單"
         case 1: return (owner?.passThrough ?? false) ? "恢復互動" : "滑鼠穿透"
         case 2: return "立即收起"
-        default: return "結束德蕾琪娜 3D"
+        default: return "結束桌寵"
         }
     }
 

@@ -114,8 +114,8 @@ enum ProductTests {
         gate.asleep = true
         check(!Product.canConsumeIntro(gate), "sleep blocks intro")
 
-        check(Product.versionLabel(version: "0.7.1") == "德蕾琪娜 3D · 0.7.1", "dynamic version")
-        check(Product.versionLabel(version: "1.2.3") == "德蕾琪娜 3D · 1.2.3", "version comes from inputs")
+        check(Product.versionLabel(version: "0.7.1") == "桌寵 · 0.7.1", "dynamic version")
+        check(Product.versionLabel(version: "1.2.3") == "桌寵 · 1.2.3", "version comes from inputs")
         var info: [String: Any] = ["CFBundleShortVersionString": "0.7.1"]
         let label = Product.versionLabel(version: "0.7.1")
         check(Product.supportVersion(info) == label, "source archive without git")

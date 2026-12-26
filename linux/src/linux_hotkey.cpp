@@ -106,7 +106,7 @@ GdkFilterReturn hotkeyFilter(GdkXEvent* xevent, GdkEvent*, gpointer data) {
 void showRecovery(LinuxApp* app) {
     std::string text = app->pet.recoverySummary();
     if (!app->hotkeyError.empty()) text += "\n" + app->hotkeyError;
-    GtkWidget* dlg = gtk_dialog_new_with_buttons("德蕾琪娜 3D · 恢復控制", nullptr, GTK_DIALOG_MODAL,
+    GtkWidget* dlg = gtk_dialog_new_with_buttons("桌寵 · 恢復控制", nullptr, GTK_DIALOG_MODAL,
                                                  "顯示角色", 1, "恢復互動", 2, "查看生效規則", 3, "結束", 4, "關閉", 5, nullptr);
     GtkWidget* label = gtk_label_new(text.c_str());
     gtk_label_set_line_wrap(GTK_LABEL(label), TRUE);

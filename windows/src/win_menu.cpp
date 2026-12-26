@@ -96,7 +96,7 @@ void showMenu(HWND hwnd) {
     AppendMenuW(m, MF_STRING, 72, L"重設為預設值…");
     AppendMenuW(m, MF_SEPARATOR, 0, nullptr);
     AppendMenuW(m, MF_STRING | MF_GRAYED, 0, W(Product::bundledVersionLabel()).c_str());
-    AppendMenuW(m, MF_STRING, 99, L"結束德蕾琪娜 3D");
+    AppendMenuW(m, MF_STRING, 99, L"結束桌寵");
     POINT p; GetCursorPos(&p);
     SetForegroundWindow(hwnd);
     int cmd = TrackPopupMenu(m, TPM_RETURNCMD | TPM_RIGHTBUTTON, p.x, p.y, 0, hwnd, nullptr);
@@ -158,7 +158,7 @@ void showMenu(HWND hwnd) {
             L"• 拖曳：按住她拖到窗沿，出現導引線時放手就會坐下。\n"
             L"• 立即收起與結束是分開的操作。\n"
             L"• 若角色收起或穿透後找不到，再執行一次程式即可叫出恢復選單。\n",
-            L"德蕾琪娜 3D · 操作說明", MB_OK | MB_ICONINFORMATION);
+            L"桌寵 · 操作說明", MB_OK | MB_ICONINFORMATION);
         break;
     case 50: pet.hideFor(10); break;
     case 51: pet.hideFor(30); break;

@@ -39,7 +39,7 @@ inline const std::set<std::string>& systemOwners() {
         "desktop_window", "pcmanfm-desktop", "lxpanel", "lxqt-panel", "tint2", "polybar", "plank",
         "cairo-dock", "docky", "dunst", "krunner", "rofi", "dmenu", "ulauncher", "albert", "xscreensaver",
         "i3bar", "waybar", "budgie-panel", "mate-panel", "caja", "nemo-desktop", "conky",
-        "dereqina-pet", "德蕾琪娜 3d"};
+        "desktop-pet", "dereqina-pet", "德蕾琪娜 3d"};
     return s;
 }
 inline std::vector<std::string> gameIDs(const GameIdentity& g) {

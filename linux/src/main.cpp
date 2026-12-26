@@ -9,7 +9,7 @@ int main(int argc, char** argv) {
         std::string a = argv[i];
         if (a == "--self-test") selfTest = true;
         else if (a == "--check-masks") checkMasks = true;
-        else if (a == "--version") { std::printf("dereqina-pet %s (Linux)\n", DEREQINA_VERSION); return 0; }
+        else if (a == "--version") { std::printf("desktop-pet %s (Linux)\n", DEREQINA_VERSION); return 0; }
         else if (a == "--pack" && i + 1 < argc) packOverride = argv[++i];
         else if (a == "--extras" && i + 1 < argc) extrasOverride = argv[++i];
         else if (a == "--quit-after" && i + 1 < argc) quitAfter = std::atof(argv[++i]);
@@ -31,6 +31,7 @@ int main(int argc, char** argv) {
     }
 
     gdk_set_allowed_backends("x11");
+    g_set_application_name(DEREQINA_PRODUCT);
     gtk_init(&argc, &argv);
     curl_global_init(CURL_GLOBAL_DEFAULT);
 
@@ -70,7 +71,7 @@ int main(int argc, char** argv) {
     }
     app.pet.start(mono());
 
-    app.panel = makePopup("德蕾琪娜 3D", int(app.pet.panelW()), int(app.pet.panelH()));
+    app.panel = makePopup("桌寵", int(app.pet.panelW()), int(app.pet.panelH()));
     gtk_widget_add_events(app.panel, GDK_BUTTON_PRESS_MASK | GDK_BUTTON_RELEASE_MASK | GDK_POINTER_MOTION_MASK);
     g_signal_connect(app.panel, "draw", G_CALLBACK(onDraw), &app);
     g_signal_connect(app.panel, "button-press-event", G_CALLBACK(onButton), &app);
@@ -79,13 +80,13 @@ int main(int argc, char** argv) {
     gtk_widget_show(app.panel);
     host.place(app.pet.position);
 
-    app.hover = makePopup("德蕾琪娜工具列", Product::kHoverBarWidth, Product::kHoverBarHeight);
+    app.hover = makePopup("桌寵工具列", Product::kHoverBarWidth, Product::kHoverBarHeight);
     gtk_widget_add_events(app.hover, GDK_BUTTON_PRESS_MASK | GDK_BUTTON_RELEASE_MASK);
     g_signal_connect(app.hover, "draw", G_CALLBACK(onHoverDraw), &app);
     g_signal_connect(app.hover, "button-press-event", G_CALLBACK(onHoverButton), &app);
     g_signal_connect(app.hover, "button-release-event", G_CALLBACK(onHoverButton), &app);
 
-    app.hint = makePopup("德蕾琪娜提示", 240, 30);
+    app.hint = makePopup("桌寵提示", 240, 30);
     gtk_widget_set_sensitive(app.hint, FALSE);
     g_signal_connect(app.hint, "draw", G_CALLBACK(onHintDraw), &app);
 

@@ -1,6 +1,6 @@
-# 德蕾琪娜 3D 0.10.1 · Linux
+# 桌寵 0.10.2 · Linux
 
-C++17、GTK 3、Cairo、Xlib（EWMH）。版本字串 `0.10.1`。與 macOS 共用 `macos/pack` 與 `macos/Extras`。
+C++17、GTK 3、Cairo、Xlib（EWMH）。版本字串 `0.10.2`。與 macOS 共用 `macos/pack` 與 `macos/Extras`。
 
 程式啟動時執行 `gdk_set_allowed_backends("x11")`，只走 X11。Wayland 工作階段必須提供 XWayland；沒有 XWayland 時無法啟動。原生 Wayland 的窗沿、全螢幕與全域快捷鍵不在支援範圍。
 
@@ -18,10 +18,10 @@ cd linux
 ./build.sh
 ```
 
-`./build.sh` 會產出 `./dereqina-pet`，並執行 `tests/host_tests` 與：
+`./build.sh` 會產出 `./desktop-pet`，並執行 `tests/host_tests` 與：
 
 ```sh
-./dereqina-pet --self-test --pack ../macos/pack --extras ../macos/Extras
+./desktop-pet --self-test --pack ../macos/pack --extras ../macos/Extras
 ```
 
 執行期需要 GTK 3、libX11、zlib、libcurl、libsecret。
@@ -39,14 +39,14 @@ bash tests/smoke_x11.sh
 在 `linux/` 目錄、且尚未安裝時，程式會尋找旁邊或 `../macos/pack` 的影格包：
 
 ```sh
-./dereqina-pet
-./dereqina-pet --version
+./desktop-pet
+./desktop-pet --version
 ```
 
 也可指定：
 
 ```sh
-./dereqina-pet --pack /path/to/pack --extras /path/to/Extras
+./desktop-pet --pack /path/to/pack --extras /path/to/Extras
 ```
 
 環境變數 `DEREQINA_PACK` 可覆寫影格包路徑。
@@ -79,7 +79,7 @@ HoYoLAB 連動入口在「設定 → 提醒」與「提醒與電量」選單。�
 
 ## 恢復控制
 
-同一時間只會有一個行程。再次執行 `dereqina-pet` 會通知既有行程，並跳出「德蕾琪娜 3D · 恢復控制」：
+同一時間只會有一個行程。再次執行 `desktop-pet` 會通知既有行程，並跳出「桌寵 · 恢復控制」：
 
 - 顯示角色
 - 恢復互動
@@ -108,7 +108,7 @@ HoYoLAB 連動入口在「設定 → 提醒」與「提醒與電量」選單。�
 ## 疑難排解
 
 **看不到角色**  
-再執行一次 `dereqina-pet`，選「顯示角色」。若正在遊戲或全螢幕避讓，先結束該視窗。若系統匣圖示被桌面環境隱藏，仍可用再次執行叫出恢復控制。
+再執行一次 `desktop-pet`，選「顯示角色」。若正在遊戲或全螢幕避讓，先結束該視窗。若系統匣圖示被桌面環境隱藏，仍可用再次執行叫出恢復控制。
 
 **無法點選**  
 再執行一次，選「恢復互動」。穿透生效時角色與工具列都不會攔截滑鼠。
@@ -123,7 +123,7 @@ HoYoLAB 連動入口在「設定 → 提醒」與「提醒與電量」選單。�
 
 先在「設定 → 提醒」或「提醒與電量」選「解除 HoYoLAB 連動」，確認沒有錯誤提示。若密鑰庫或設定檔仍有舊資料：
 
-1. 結束 `dereqina-pet`。
+1. 結束 `desktop-pet`。
 2. 在「密碼與金鑰」或發行版的密鑰庫工具中，刪除標籤為 `Dereqina HoYoLAB` 的項目。若已安裝 `secret-tool`：
 
 ```sh

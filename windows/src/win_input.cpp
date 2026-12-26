@@ -284,7 +284,7 @@ void showRecovery(WinApp* app) {
     std::wstring text = W(app->pet.recoverySummary());
     if (!app->hotkeyError.empty()) text += L"\n" + W(app->hotkeyError);
     int cmd = MessageBoxW(app->trayWnd, (text + L"\n\n是：顯示角色\n否：恢復互動\n取消：關閉此提示").c_str(),
-                          L"德蕾琪娜 3D · 恢復控制", MB_YESNOCANCEL | MB_ICONINFORMATION);
+                          L"桌寵 · 恢復控制", MB_YESNOCANCEL | MB_ICONINFORMATION);
     if (cmd == IDYES && !app->pet.recoverShowCharacter())
         MessageBoxW(app->trayWnd, W(app->pet.recoverySummary()).c_str(), L"仍在避讓", MB_OK | MB_ICONINFORMATION);
     else if (cmd == IDNO && !app->pet.recoverInteraction())

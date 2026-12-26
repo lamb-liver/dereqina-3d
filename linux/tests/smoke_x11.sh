@@ -10,10 +10,10 @@ sleep 1.5
 export DISPLAY=$DISP
 WM=""
 if command -v xfwm4 >/dev/null; then xfwm4 --compositor=$( [ "$COMP" = true ] && echo on || echo off ) --sm-client-disable >/dev/null 2>&1 & WM=$!; sleep 2; fi
-./dereqina-pet --verify "$OUT/audit.log" --verify-seconds 44 --quit-after 45 >"$OUT/pet.out" 2>"$OUT/pet.err" & PET=$!
+./desktop-pet --verify "$OUT/audit.log" --verify-seconds 44 --quit-after 45 >"$OUT/pet.out" 2>"$OUT/pet.err" & PET=$!
 sleep 4
 python3 -c "from PIL import ImageGrab; ImageGrab.grab(xdisplay='$DISP').save('$OUT/shot_walk.png')"
-PW=$(xwininfo -root -tree | grep '德蕾琪娜 3D' | grep -v '工具列' | grep -v '提示' | head -1 | awk '{print $1}')
+PW=$(xwininfo -root -tree | grep -F '"桌寵"' | head -1 | awk '{print $1}')
 echo "pet window: $PW" > "$OUT/report.txt"
 xwininfo -id "$PW" | grep -E 'Absolute|Width|Height|Map State|Override' >> "$OUT/report.txt"
 # click-through probe: transparent corner vs body
