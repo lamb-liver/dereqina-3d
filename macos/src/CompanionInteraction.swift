@@ -114,7 +114,7 @@ enum PetTouch: String {
     static func zone(x:CGFloat,y:CGFloat,seated:Bool, pack: PetPack) -> (PetTouch, String) {
         if !pack.characterZones.isEmpty {
             if let hit = matchCharacterZone(x: x, y: y, seated: seated, zones: pack.characterZones) {
-                return (fromName(hit.name), hit.dialogue.isEmpty ? hit.name : hit.dialogue)
+                return (hit.action == "headPat" ? .head : fromName(hit.name), hit.dialogue.isEmpty ? hit.name : hit.dialogue)
             }
             return (.coat, "coat")
         }

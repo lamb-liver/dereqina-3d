@@ -66,6 +66,7 @@ public:
     std::string error;
     std::vector<int> croppedFrames;
     int specCount() const { return int(snapshots.size()); }
+    bool hasRightGait() const { return hasClip("rightstart") && hasClip("rightwalk") && hasClip("rightstop"); }
     bool hasClip(const std::string& id) const { return snapshots.count(id) != 0; }
     int cachedClipCount();
     int stretchLimit() const;
@@ -112,7 +113,7 @@ inline const CharacterZone* matchCharacterZone(double x, double y, bool seated, 
 inline PetTouch touchPack(double x, double y, bool seated, const PetPack& pack) {
     if (!pack.characterZones.empty()) {
         if (auto* zone = matchCharacterZone(x, y, seated, pack.characterZones))
-            return touchFromName(zone->name);
+            return zone->action == "headPat" ? PetTouch::Head : touchFromName(zone->name);
         return PetTouch::Coat;
     }
     return touchZone(x, y, seated, pack.hitZones);

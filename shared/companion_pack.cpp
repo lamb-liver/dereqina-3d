@@ -40,7 +40,17 @@ std::string Companion::dialogueFilePath() const {
 }
 
 void Companion::applyPackDialogue() {
+    singleTapUntil = 0;
+    tapRepeat.reset();
+    dialogue.useBuiltin = currentPackId == "dereqina";
     dialogue.packDefault = pack.packDialogue;
+    dialogue.zoneEvents.clear();
+    for (const auto& zone : pack.characterZones) {
+        const auto& key = zone.dialogue.empty() ? zone.name : zone.dialogue;
+        auto& events = dialogue.zoneEvents;
+        if (key.find_first_of("|\r\n") == std::string::npos &&
+            std::find(events.begin(), events.end(), key) == events.end()) events.push_back(key);
+    }
     loadDialoguePreferences();
 }
 
@@ -62,6 +72,9 @@ bool Companion::loadPack(const std::string& packPath, const std::string& extras)
         packError = next.error.empty() ? "路徑不合法或資料夾無法讀取" : next.error;
         return false;
     }
+    // Cached frames belong to the old pack, including both blend endpoints.
+    shown = prevShown = nullptr;
+    anticipation.reset();
     pack.adopt(next);
     packDir = packPath;
     extrasDir = extras;
@@ -83,6 +96,9 @@ bool Companion::tryExternalPack(const std::string& packPath, const std::string& 
         packFallbackNotice = true;
         return false;
     }
+    // Cached frames belong to the old pack, including both blend endpoints.
+    shown = prevShown = nullptr;
+    anticipation.reset();
     pack.adopt(next);
     packDir = packPath;
     extrasDir = localExtras;
@@ -130,8 +146,8 @@ bool Companion::switchCharacterPack(const std::string& id) {
     auto packs = listCharacterPacks();
     auto path = findPackPathById(packs, wanted);
     if (path.empty() || !tryExternalPack(path, extrasDir.empty() ? builtinExtrasDir : extrasDir)) {
-        packFallbackNotice = true;
-        restoreBuiltinPack();
+        if (path.empty()) packError = "找不到角色包";
+        if (host) host->showHint("未切換角色包 · " + packError, "info", 5, false, 1);
         return false;
     }
     prefs.setStr("pet.activePackId", wanted);
@@ -151,6 +167,7 @@ bool Companion::applySavedCharacterPack() {
         return false;
     }
     if (switchCharacterPack(id)) return true;
+    restoreBuiltinPack();
     packFallbackNotice = true;
     return false;
 }

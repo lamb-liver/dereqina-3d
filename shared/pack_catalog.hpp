@@ -1,5 +1,7 @@
 #pragma once
 #include "pack.hpp"
+#include "json.hpp"
+#include <fstream>
 #include "polish.hpp"
 #include <algorithm>
 #include <filesystem>
@@ -42,7 +44,18 @@ inline bool validateCharacterPack(const std::string& packDir, const std::string&
     return true;
 }
 
-inline std::vector<PackListing> scanCharacterPacks(const std::string& packsDir, const std::string& extras) {
+inline Json catalogMetadata(const std::filesystem::path& file, size_t limit) {
+    std::error_code error;
+    if (!std::filesystem::is_regular_file(std::filesystem::symlink_status(file, error))) return {};
+    auto n = std::filesystem::file_size(file, error);
+    if (error || !n || n > limit) return {};
+    std::ifstream input(file, std::ios::binary);
+    std::string data(size_t(n), char(0));
+    if (!input.read(data.data(), n)) return {};
+    try { return parseJson(data); } catch (...) { return {}; }
+}
+
+inline std::vector<PackListing> scanCharacterPacks(const std::string& packsDir, const std::string&) {
     std::vector<PackListing> found;
     std::error_code error;
     std::filesystem::path root = std::filesystem::u8path(packsDir);
@@ -53,15 +66,15 @@ inline std::vector<PackListing> scanCharacterPacks(const std::string& packsDir, 
         auto dir = entry.path();
         if (!packFolderReady(dir)) continue;
         std::string path = dir.u8string();
-        std::string problem;
-        PetPack pack;
-        std::string localExtras = (dir / "Extras").u8string();
-        if (!pack.load(path, extras.empty() ? localExtras : extras)) continue;
+        if (catalogMetadata(dir / "manifest.json", 2000000).str("schema") != "dereqina-3d-pack-v1") continue;
+        auto meta = catalogMetadata(dir / "character.json", 20000);
         PackListing item;
-        item.id = sanitizePackId(pack.characterId.empty() ? dir.filename().u8string() : pack.characterId);
+        item.id = sanitizePackId(meta.str("id"));
         if (item.id.empty() || item.id == "dereqina") item.id = sanitizePackId(dir.filename().u8string());
         if (item.id.empty() || item.id == "dereqina") continue;
-        item.name = pack.characterName.empty() ? item.id : pack.characterName;
+        item.name = meta.str("name");
+        if (item.name.empty()) item.name = meta.str("label");
+        if (item.name.empty()) item.name = item.id;
         item.path = path;
         found.push_back(std::move(item));
     }

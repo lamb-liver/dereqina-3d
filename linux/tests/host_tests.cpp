@@ -647,7 +647,13 @@ int main(int argc, char** argv) {
 
     struct StubHost : Host {
         double now = 10;
-        double unix = 1'700'000'000;
+        // Non-greeting scenarios must stay outside 06–10 in every local timezone.
+        double unix = [] {
+            std::tm noon{};
+            noon.tm_year = 123; noon.tm_mon = 10; noon.tm_mday = 14;
+            noon.tm_hour = 12; noon.tm_isdst = -1;
+            return double(std::mktime(&noon));
+        }();
         bool visible = true;
         std::map<std::string, std::string> secrets;
         std::vector<ActivityWindow> wins;
@@ -681,7 +687,7 @@ int main(int argc, char** argv) {
         void announcePass(bool) override {}
         void syncChrome() override {}
         std::string packsRoot = "/tmp/dereqina-test-packs";
-        std::string configDir() override { return "/tmp"; }
+        std::string configDir() override { return packsRoot.empty() ? "/tmp" : packsRoot + "/../config"; }
         std::string packsDir() override { return packsRoot; }
         bool secretRead(const std::string& account, std::string& value) override {
             auto it = secrets.find(account);
@@ -1465,7 +1471,7 @@ int main(int argc, char** argv) {
         if (loaded.manifest.frameWidth != 24 || loaded.manifest.frameHeight != 32) return fail("manifest size kept");
         if (loaded.characterId != "squarecat" || loaded.characterName != "方塊貓") return fail("character metadata");
         if (loaded.characterZones.size() != 3) return fail("data driven zones");
-        if (touchPack(0.5, 0.90, false, loaded) != PetTouch::Coat) return fail("custom hat maps to generic coat touch");
+        if (touchPack(0.5, 0.90, false, loaded) != PetTouch::Head) return fail("headPat maps to head");
         if (touchDialogueKey(0.5, 0.90, false, loaded) != "hat") return fail("custom hat dialogue key");
         if (touchDialogueKey(0.5, 0.70, false, loaded) != "head") return fail("custom head dialogue key");
         if (loaded.packDialogue.find("帽子專用句") == std::string::npos) return fail("pack dialogue loaded");
@@ -1504,6 +1510,11 @@ int main(int argc, char** argv) {
         if (pet2.pack.specCount() != 29 || !pet2.pack.hasClip("tilt") || !pet2.pack.hasClip("seattilt") ||
             !pet2.pack.hasClip("twirl"))
             return fail("framework builtin keeps 29 clips");
+        auto config = root / "config";
+        std::filesystem::create_directories(config / "characters" / "squarecat");
+        std::ofstream(config / "dialogue.txt") << "general|*|prior\n";
+        auto customPath = config / "characters" / "squarecat" / "dialogue.txt";
+        std::ofstream(customPath) << "hat|*|target\n";
         pet2.host = &host2;
         pet2.loadPrefs((root / "settings.json").string());
         if (!pet2.switchCharacterPack("squarecat")) return fail("switch to scanned pack");
@@ -1512,9 +1523,43 @@ int main(int argc, char** argv) {
             return fail("custom pack stays independent of builtin extras");
         if (int(pet2.panelH()) != int(panelHeight(pet2.widthPt, 24, 32))) return fail("switched panel uses pack size");
         if (pet2.dialogue.packDefault.find("帽子專用句") == std::string::npos) return fail("switched pack dialogue");
+        if (pet2.dialogue.candidate("hat",12,10,0) != "target") return fail("first switch custom hat");
+        std::filesystem::remove(customPath);
+        if (!pet2.prepareDialogueFile() || !DialogueFile::load(pet2.dialogue, customPath) ||
+            pet2.dialogue.candidate("hat",12,10,0) != "帽子專用句") return fail("pack-specific template");
+        std::filesystem::remove(customPath);
+        auto fixture = packs / "squarecat";
+        std::filesystem::remove(fixture / "dialogue.json");
+        if (!pet2.switchCharacterPack("squarecat") || !pet2.dialogue.candidate("beret",12,10,0).empty())
+            return fail("silent external pack");
+        if (!pet2.prepareDialogueFile() || !DialogueFile::load(pet2.dialogue, customPath) ||
+            !pet2.dialogue.custom.empty()) return fail("empty commented template");
+        // A single optional action must not imply a native right-facing gait.
+        auto ext = fixture / "Extras";
+        std::filesystem::create_directories(ext);
+        std::filesystem::copy(fixture / "frames", ext / "frames", std::filesystem::copy_options::recursive);
+        std::filesystem::copy(fixture / "masks", ext / "masks", std::filesystem::copy_options::recursive);
+        std::ifstream mf(fixture / "manifest.json");
+        std::string raw((std::istreambuf_iterator<char>(mf)), {});
+        auto first = raw.find("{\"id\":\"idle\"");
+        auto end = raw.find("]}", first);
+        auto one = raw.substr(first,end+2-first);
+        one.replace(7,4,"wriggle");
+        std::ofstream(ext / "manifest.json") << raw.substr(0,first) << one << "]}";
+        mf.close();
+        if (!pet2.switchCharacterPack("squarecat") || !pet2.pack.hasClip("wriggle") ||
+            pet2.pack.hasRightGait()) return fail("partial extras fixture");
+        pet2.facingLeft = false;
+        pet2.trigger("walk");
+        if (!pet2.shownFlip || pet2.activeClipID != "walk") return fail("mirror partial gait");
+        std::filesystem::remove(fixture / "frames" / "walk" / "000.png");
+        if (pet2.listCharacterPacks().size()!=1 || pet2.switchCharacterPack("squarecat") ||
+            pet2.currentPackId!="squarecat") return fail("scan metadata, validate on selection");
         std::filesystem::remove_all(packs / "squarecat");
         if (pet2.switchCharacterPack("squarecat")) return fail("missing pack should fail");
-        if (pet2.currentPackId != "dereqina" || pet2.pack.manifest.frameWidth != 288) return fail("missing pack falls back");
+        if (pet2.currentPackId != "squarecat") return fail("failed switch retains pack");
+        if (pet2.applySavedCharacterPack() || pet2.currentPackId != "dereqina" ||
+            pet2.pack.manifest.frameWidth != 288) return fail("missing saved pack falls back");
         if (pet2.pack.specCount() != 29 || !pet2.pack.hasClip("tilt") || !pet2.pack.hasClip("seattilt") ||
             !pet2.pack.hasClip("twirl"))
             return fail("fallback restores 29 clips");

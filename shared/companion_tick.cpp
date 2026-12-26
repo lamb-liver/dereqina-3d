@@ -90,7 +90,7 @@ void Companion::tick() {
             crossfade = u * u * (3 - 2 * u);
         }
     }
-    bool flip = !pack.hasPoses && !facingLeft && (activeClipID == "start" || activeClipID == "walk" || activeClipID == "stop");
+    bool flip = !pack.hasRightGait() && !facingLeft && (activeClipID == "start" || activeClipID == "walk" || activeClipID == "stop");
     setSample(clip, frameIndex, flip);
     if (releaseBridge) {
         double progress = *releaseBridge == "settle" ? clipTime * 15 / 9 : clipTime / std::max(0.01, drop ? drop->contactTime() : 0.01);

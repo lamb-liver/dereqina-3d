@@ -256,7 +256,7 @@ private final class PackReader {
                       let image = CGImageSourceCreateImageAtIndex(source, 0, [kCGImageSourceShouldCacheImmediately: true] as CFDictionary),
                       image.width == s.width, image.height == s.height,
                       CGImageSourceGetStatusAtIndex(source, 0) == .statusComplete
-                    else { throw PackIssue("PNG 損壞或尺寸不符") }
+                    else { throw PackIssue("PNG 損壞或尺寸不符 · " + rel) }
                 let start = i * s.maskWidth * s.maskHeight
                 let plane = mask[start..<(start + s.maskWidth * s.maskHeight)]
                 guard plane.contains(where: { $0 > m.alphaThreshold }) else {
@@ -311,6 +311,7 @@ final class PetPack {
     private(set) var hasPoses=false
     private(set) var builtInPoses = false
     var specCount: Int { snapshots.count }
+    var hasRightGait: Bool { hasClip("rightstart") && hasClip("rightwalk") && hasClip("rightstop") }
     func hasClip(_ id: String) -> Bool { snapshots[id] != nil }
     var croppedFrames: [Int] { snapshots["stretch"]?.cropped ?? [] }
     // Only the existing clip is played. Keep one frame of clearance before contact.
@@ -324,6 +325,21 @@ final class PetPack {
     var cachedClipCount: Int {
         lock.lock(); defer { lock.unlock() }
         return cache.count
+    }
+
+    static func catalogInfo(at url: URL) -> (id: String, name: String)? {
+        let root = url.resolvingSymlinksInPath().standardizedFileURL
+        let reader = PackReader(root: root)
+        guard let data = try? reader.read("manifest.json", as: .manifest),
+              let manifest = try? JSONSerialization.jsonObject(with: data) as? [String: Any],
+              manifest["schema"] as? String == "dereqina-3d-pack-v1" else { return nil }
+        let file = root.appendingPathComponent("character.json")
+        guard let info = try? file.resourceValues(forKeys: [.isRegularFileKey, .isSymbolicLinkKey, .fileSizeKey]),
+              info.isRegularFile == true, info.isSymbolicLink != true, (info.fileSize ?? 0) <= 20000,
+              let bytes = try? Data(contentsOf: file),
+              let meta = try? JSONSerialization.jsonObject(with: bytes) as? [String: Any] else { return ("", "") }
+        let name = meta["name"] as? String ?? ""
+        return (meta["id"] as? String ?? "", name.isEmpty ? (meta["label"] as? String ?? "") : name)
     }
 
     init(rootURL: URL) throws {

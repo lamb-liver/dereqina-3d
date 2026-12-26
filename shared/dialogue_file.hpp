@@ -22,11 +22,16 @@ inline bool regular(const fs::path& path) {
 }
 
 // Only create a template on explicit request. Never truncate an existing file.
-inline bool prepare(const fs::path& path) {
+inline bool prepare(const fs::path& path, const Rules::Dialogue& dialogue = {}) {
     if (regular(path)) return true;
     std::string text = "# UTF-8　事件|時段|台詞　每行一句，行首加 # 可停用。\n"
         "# 時段：*、morning、day、evening、night。general 是備用句。儲存後選「重新載入台詞」。\n";
-    text += &Rules::Dialogue::builtIn[1]; // Skip the raw string's leading newline.
+    auto rows = dialogue.defaults();
+    if (rows.empty()) {
+        text += "#general|*|請填寫台詞\n";
+        for (const auto& key : dialogue.zoneEvents)
+            if (key != "general") text += "#" + key + "|*|請填寫台詞\n";
+    } else text += rows;
 #ifdef _WIN32
     HANDLE h = CreateFileW(path.c_str(), GENERIC_WRITE, 0, nullptr, CREATE_NEW, FILE_ATTRIBUTE_NORMAL, nullptr);
     if (h == INVALID_HANDLE_VALUE) return false;
@@ -72,8 +77,8 @@ inline bool load(Rules::Dialogue& dialogue, const fs::path& path) {
     data.resize(size_t(file.gcount()));
     if (!validUtf8(data)) return false;
     if (data.compare(0, 3, "\xef\xbb\xbf") == 0) data.erase(0, 3);
-    std::set<std::string> groups;
-    std::istringstream defaults(Rules::Dialogue::builtIn);
+    std::set<std::string> groups(dialogue.zoneEvents.begin(), dialogue.zoneEvents.end());
+    std::istringstream defaults(std::string(Rules::Dialogue::builtIn) + dialogue.packDefault);
     for (std::string row; std::getline(defaults, row); )
         if (row.find('|') != std::string::npos) groups.insert(row.substr(0, row.find('|')));
     std::istringstream input(data);
@@ -93,7 +98,7 @@ inline bool load(Rules::Dialogue& dialogue, const fs::path& path) {
         for (unsigned char c : line) if (c < 32 || c == 127) return false;
         result += row + "\n";
     }
-    if (result.empty()) return false;
+    if (result.empty()) return dialogue.defaults().empty() && data.find('#') != std::string::npos;
     dialogue.custom = std::move(result);
     return true;
 }

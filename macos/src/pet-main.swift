@@ -489,7 +489,7 @@ final class Companion3D: NSObject, NSApplicationDelegate {
 
     func seatedReply(_ zone:PetTouch) {
         let id=(zone == .leftShoe || zone == .rightShoe) ? "swing":"seatpat"
-        guard activeClipID != id else { return }
+        guard pack.hasClip(id), activeClipID != id else { return }
         if id == "seatpat", activeClipID == "perch", pack.builtInPoses, !reduceMotionEnabled {
             let frames = CompanionTransitions.framesUntilPat(from: frameIndex)
             if frames > 0 {
@@ -535,7 +535,7 @@ final class Companion3D: NSObject, NSApplicationDelegate {
     // Window-Ledge Perch Tracking
 
     func playbackID(_ id:String) -> String {
-        if pack.hasPoses && !facingLeft && (id=="start" || id=="walk" || id=="stop") { return "right"+id }
+        if pack.hasRightGait && !facingLeft && (id=="start" || id=="walk" || id=="stop") { return "right"+id }
         return id
     }
 
@@ -551,6 +551,8 @@ final class Companion3D: NSObject, NSApplicationDelegate {
     }
 
     func installPack(_ loaded: PetPack, persist: Bool = true) {
+        cancelTap()
+        tapRepeat.reset()
         if persist { rememberPack(loaded.rootURL) }
         pack = loaded
         PetSizes.adopt(loaded.manifest)

@@ -35,7 +35,7 @@ void Companion::confirmTap() {
             bool tease = tapRepeat.note(key, now);
             speak(tease ? "repeat" : key);
         }
-        if (!seat) trigger(canClick() && pack.hasPoses ? touchReply(grabbedZone) : "greeting");
+        if (!seat) trigger(canClick() && pack.hasClip(touchReply(grabbedZone)) ? touchReply(grabbedZone) : "greeting");
     }
 }
 
@@ -54,7 +54,7 @@ void Companion::tap(int count) {
         }
         return;
     }
-    PetTouch zone = canClick() && pack.hasPoses ? grabbedZone : PetTouch::Coat;
+    PetTouch zone = canClick() && (pack.hasPoses || !pack.characterZones.empty()) ? grabbedZone : PetTouch::Coat;
     switch (zone) {
     case PetTouch::Head:
     case PetTouch::Beret: respond("♥"); break;
@@ -69,7 +69,7 @@ void Companion::tap(int count) {
         standAt = std::max(standAt, now + 6);
         if (state == PetState::Perched && canClick() && pack.hasPoses) {
             std::string id = (zone == PetTouch::LeftShoe || zone == PetTouch::RightShoe) ? "swing" : "seatpat";
-            if (activeClipID != id) enterState(PetState::Perched, id, now);
+            if (pack.hasClip(id) && activeClipID != id) enterState(PetState::Perched, id, now);
         }
         return;
     }

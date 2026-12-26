@@ -36,11 +36,12 @@ enum CharacterPackCatalog {
         for url in urls {
             var isDir: ObjCBool = false
             guard FileManager.default.fileExists(atPath: url.path, isDirectory: &isDir), isDir.boolValue else { continue }
-            guard let pack = try? PetPack(rootURL: url) else { continue }
-            var id = sanitize(pack.characterId)
+            // Only metadata here. Full PNG and mask validation runs on selection.
+            guard let info = PetPack.catalogInfo(at: url) else { continue }
+            var id = sanitize(info.id)
             if id.isEmpty || id == "dereqina" { id = sanitize(url.lastPathComponent) }
             if id.isEmpty || id == "dereqina" { continue }
-            found.append(PackListing(id: id, name: pack.characterName.isEmpty ? id : pack.characterName, url: url, builtin: false))
+            found.append(PackListing(id: id, name: info.name.isEmpty ? id : info.name, url: url, builtin: false))
         }
         return found.sorted { $0.name == $1.name ? $0.id < $1.id : $0.name < $1.name }
     }

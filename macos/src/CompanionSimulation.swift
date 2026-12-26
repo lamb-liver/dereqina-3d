@@ -21,18 +21,18 @@ extension Companion3D {
         // visible target. Only looping clips can change their entry phase.
         interaction.interrupt()
         let source = view.blend < 0.5 ? view.previousSample : view.sample
-        let flip = !pack.hasPoses && Self.walkFlip(facingLeft: facingLeft, clip: id)
+        let flip = !pack.hasRightGait && Self.walkFlip(facingLeft: facingLeft, clip: id)
         var targetFrame = DisplaySample(clip:c, index:min(c.spec.frames-1,max(0,firstFrame)), flipped:flip)
         if let source {
             var change = targetFrame.difference(from: source, threshold: pack.manifest.alphaThreshold)
             // A manual interruption need not coincide with double support.
             // Find the closest part of the deceleration, including a partial turn.
-            if pack.hasPoses && next == .stopWalk && firstFrame == 0 {
+            if pack.hasPoses && next == .stopWalk && firstFrame == 0 && c.spec.frames >= 18 {
                 let early = state == .startWalk && source.index < 8
                 let indices = early ? 10...17 : 0...9
                 var score = Double.infinity
                 for i in indices {
-                    let frame=DisplaySample(clip:c,index:i,flipped:false)
+                    let frame=DisplaySample(clip:c,index:i,flipped:flip)
                     let cost=frame.difference(from:source,threshold:pack.manifest.alphaThreshold)
                     if cost < score { targetFrame=frame; score=cost }
                 }
@@ -454,7 +454,7 @@ extension Companion3D {
     }
 
     private func displayFrame(clip: LoadedClip, cursor: CGPoint, dt: Double) {
-        var sample = DisplaySample(clip:clip,index:frameIndex,flipped:!pack.hasPoses && Self.walkFlip(facingLeft:facingLeft,clip:activeClipID))
+        var sample = DisplaySample(clip:clip,index:frameIndex,flipped:!pack.hasRightGait && Self.walkFlip(facingLeft:facingLeft,clip:activeClipID))
         if let bridge=releaseBridge {
             let progress = bridge=="settle" ? clipTime*15/9 : clipTime/max(0.01,drop?.contactTime ?? 0)
             if progress < 1 {

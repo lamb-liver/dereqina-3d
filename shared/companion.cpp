@@ -41,7 +41,7 @@ bool Companion::canAutonomous() const {
 bool Companion::lowPower() const { return batterySaver && onBatteryPower; }
 
 std::string Companion::playbackID(const std::string& id) const {
-    if (pack.hasPoses && !facingLeft && (id == "start" || id == "walk" || id == "stop")) return "right" + id;
+    if (pack.hasRightGait() && !facingLeft && (id == "start" || id == "walk" || id == "stop")) return "right" + id;
     return id;
 }
 
@@ -66,10 +66,10 @@ void Companion::enterState(PetState next, const std::string& clip, double now, i
         return;
     }
     strokes.interrupt();
-    bool flip = !pack.hasPoses && !facingLeft && (clip == "start" || clip == "walk" || clip == "stop");
+    bool flip = !pack.hasRightGait() && !facingLeft && (clip == "start" || clip == "walk" || clip == "stop");
     int target = std::min(c.spec.frames - 1, std::max(0, firstFrame));
     bool instant = next == PetState::Landing || (state == PetState::Falling && next == PetState::Landing);
-    bool nextFlip = !pack.hasPoses && !facingLeft && (clip == "start" || clip == "walk" || clip == "stop");
+    bool nextFlip = !pack.hasRightGait() && !facingLeft && (clip == "start" || clip == "walk" || clip == "stop");
     std::string prevClip = shown ? shown->spec.id : "";
     auto closestFrame = [&](int lo, int hi, int step) {
         int best = target;

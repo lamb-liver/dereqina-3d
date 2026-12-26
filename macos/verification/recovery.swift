@@ -1,3 +1,5 @@
+// This suite uses real timer deadlines and Date(timeIntervalSinceNow:).
+PetRuntime.now = { Date() }
 // Exercise the asynchronous scan on an unobstructed desktop with isolated preferences.
 p.avoidFullscreen = false
 p.panel.alphaValue = 0

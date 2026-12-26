@@ -143,8 +143,8 @@ extension Companion3D {
                 self.packCheck = nil
                 switch result {
                 case .success(let candidate) where restoring:
-                    self.installPack(candidate, persist: false)
                     self.rememberBuiltIn()
+                    self.installPack(candidate, persist: false)
                     self.showHint("已還原內建影格包", glyph: .check, seconds: 3)
                 case .success(let candidate):
                     let m = candidate.manifest
@@ -153,7 +153,11 @@ extension Companion3D {
                     alert.informativeText = "\(m.frameWidth) × \(m.frameHeight)　\(m.fps) fps　\(m.clips.count) 段\n" + candidate.stretchNote
                     alert.addButton(withTitle: "使用此影格包")
                     alert.addButton(withTitle: "取消")
-                    if alert.runModal() == .alertFirstButtonReturn { self.installPack(candidate) }
+                    if alert.runModal() == .alertFirstButtonReturn {
+                        let id = CharacterPackCatalog.sanitize(candidate.characterId)
+                        PetRuntime.defaults.set(id.isEmpty ? "dereqina" : id, forKey: "pet.activePackId")
+                        self.installPack(candidate)
+                    }
                 case .failure where restoring:
                     self.showHint("無法還原內建影格包，已保留目前角色。", glyph: .warning, seconds: 4)
                 case .failure(let error):
@@ -179,6 +183,7 @@ extension Companion3D {
         CharacterPackCatalog.ensurePacksRoot()
         let id = PetRuntime.defaults.string(forKey: "pet.activePackId") ?? "dereqina"
         if id.isEmpty || id == "dereqina" { return }
+        if pack?.characterId == id && pack?.rootURL.deletingLastPathComponent().standardizedFileURL != CharacterPackCatalog.packsRoot.standardizedFileURL { return }
         switchCharacterPack(id, persist: false)
     }
 
@@ -195,11 +200,18 @@ extension Companion3D {
     func switchCharacterPack(_ id: String, persist: Bool) {
         if id.isEmpty || id == "dereqina" {
             restoreBuiltInPack()
-            if persist { PetRuntime.defaults.set("dereqina", forKey: "pet.activePackId") }
             return
         }
-        guard let listing = CharacterPackCatalog.scan().first(where: { $0.id == id }),
-              let loaded = try? PetPack(rootURL: listing.url) else {
+        let listing = CharacterPackCatalog.scan().first(where: { $0.id == id })
+        let loaded: PetPack
+        do {
+            guard let listing else { throw PackIssue("找不到角色包") }
+            loaded = try PetPack(rootURL: listing.url)
+        } catch {
+            if persist {
+                showHint("未切換角色包 · " + packProblem(error), glyph: .warning, seconds: 5)
+                return
+            }
             showHint("角色包無法使用，已回到德蕾琪娜。", glyph: .warning, seconds: 4)
             if let builtin = startupBuiltInPack() {
                 if panel != nil { installPack(builtin, persist: persist) }
@@ -208,15 +220,13 @@ extension Companion3D {
             PetRuntime.defaults.set("dereqina", forKey: "pet.activePackId")
             return
         }
+        // Resolve the target namespace before installPack reads any dialogue.
+        PetRuntime.defaults.set(id, forKey: "pet.activePackId")
         if panel != nil { installPack(loaded, persist: persist) }
         else {
             pack = loaded
             PetSizes.adopt(loaded.manifest)
             applyPackDialogue()
-        }
-        if persist {
-            PetRuntime.defaults.set(id, forKey: "pet.activePackId")
-            rememberPack(listing.url)
         }
     }
 }

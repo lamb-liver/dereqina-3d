@@ -43,7 +43,7 @@ extension Companion3D {
         if seat != nil {
             if state == .perched && canRespond && pack.hasPoses { seatedReply(zone) }
         } else {
-            triggerAction(zone.reply)
+            triggerAction(pack.hasClip(zone.reply) ? zone.reply : "greeting")
         }
     }
 
@@ -55,7 +55,7 @@ extension Companion3D {
         let grabbedZone = hit.0
         grabbedDialogue = hit.1
         let now = PetRuntime.uptime()
-        let zone: PetTouch = canRespond && pack.hasPoses ? grabbedZone : .coat
+        let zone: PetTouch = canRespond && (pack.hasPoses || !pack.characterZones.isEmpty) ? grabbedZone : .coat
         let matching = pendingTap == zone && (clicks == nil || clicks == 2)
         if !matching { confirmTap() }
         cancelTap()
@@ -81,6 +81,9 @@ extension Companion3D {
         let f = panel.frame
         guard f.width > 0, f.height > 0 else { return false }
         let ny = (point.y - f.minY) / f.height
+        if !pack.characterZones.isEmpty {
+            return PetTouch.zone(x:(point.x-f.minX)/f.width, y:ny, seated:seat != nil, pack:pack).0.isHeadPat
+        }
         if seat != nil { return ny >= 0.54 && ny <= 0.84 }
         return ny >= 0.74 && ny <= 0.995
     }

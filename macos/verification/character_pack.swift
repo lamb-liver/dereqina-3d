@@ -143,6 +143,52 @@ func characterPackChecks() throws {
     let badLines = try PetPack(rootURL: bad)
     check(badLines.packDialogue.isEmpty, "broken dialogue falls back")
 
+    let oldRoot = CharacterPackCatalog.packsRootOverride
+    let oldSupport = CharacterPackCatalog.supportRootOverride
+    defer {
+        CharacterPackCatalog.packsRootOverride = oldRoot
+        CharacterPackCatalog.supportRootOverride = oldSupport
+    }
+    CharacterPackCatalog.packsRootOverride = root
+    CharacterPackCatalog.supportRootOverride = root.appendingPathComponent("settings")
+    let folder = CharacterPackCatalog.supportRoot.appendingPathComponent("characters/squarecat")
+    try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+    let target = folder.appendingPathComponent("dialogue.txt")
+    try "general|*|prior".write(to: CharacterPackCatalog.supportRoot.appendingPathComponent("dialogue.txt"), atomically:true, encoding:.utf8)
+    try "hat|*|target".write(to:target, atomically:true, encoding:.utf8)
+    prefs.set("dereqina", forKey:"pet.activePackId")
+    p.switchCharacterPack("squarecat", persist:true)
+    let hit = PetTouch.zone(x:0.5, y:0.9, seated:false, pack:p.pack)
+    check(hit.0 == .head && hit.1 == "hat", "headPat action with independent event")
+    check(p.dialogue.candidate("hat",hour:12,now:1e12) == "target", "first switch loads target custom event")
+    check(p.dialogue.template.contains("帽子專用句"), "pack template")
+    try FileManager.default.removeItem(at:target)
+    try FileManager.default.removeItem(at:square.appendingPathComponent("dialogue.json"))
+    let extra = square.appendingPathComponent("Extras")
+    try FileManager.default.createDirectory(at: extra, withIntermediateDirectories:true)
+    for dir in ["frames","masks"] {
+        try FileManager.default.copyItem(at:square.appendingPathComponent(dir),to:extra.appendingPathComponent(dir))
+    }
+    var meta = try JSONSerialization.jsonObject(with: Data(contentsOf:square.appendingPathComponent("manifest.json"))) as! [String:Any]
+    var wriggle = (meta["clips"] as! [[String:Any]])[0]
+    wriggle["id"] = "wriggle"
+    meta["clips"] = [wriggle]
+    try JSONSerialization.data(withJSONObject:meta).write(to:extra.appendingPathComponent("manifest.json"))
+    p.switchCharacterPack("squarecat", persist:true)
+    check(p.dialogue.candidate("beret",hour:12,now:1e12) == nil, "silent external pack")
+    let blank = p.dialogue.template
+    check(blank.contains("#hat|") && blank.contains("#general|") && !blank.contains("貝雷帽"), "only commented examples")
+    try blank.write(to:target,atomically:true,encoding:.utf8)
+    check(p.dialogue.load(target) && !p.dialogue.usingCustom, "blank template stays quiet")
+    p.facingLeft = false
+    check(p.pack.hasClip("wriggle") && !p.pack.hasRightGait, "partial extras")
+    for (state,id) in [(PetState.startWalk,"start"),(.walk,"walk"),(.stopWalk,"stop")] {
+        p.enterState(state,clip:id,now:PetRuntime.uptime())
+        check(p.playbackID(id) == id && p.view.sample?.flipped == true, "mirrored " + id)
+    }
+    try FileManager.default.removeItem(at:square.appendingPathComponent("frames/walk/000.png"))
+    check(CharacterPackCatalog.scan().contains { $0.id == "squarecat" }, "metadata scan skips PNG")
+    check((try? PetPack(rootURL:square)) == nil, "selection validates PNG")
     print("PASS character pack framework")
 }
 try characterPackChecks()

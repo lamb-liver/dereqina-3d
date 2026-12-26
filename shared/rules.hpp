@@ -197,6 +197,9 @@ struct Dialogue {
     ;
     std::string custom;
     std::string packDefault;
+    bool useBuiltin = true;
+    std::vector<std::string> zoneEvents;
+    std::string defaults() const { return useBuiltin && packDefault.empty() ? &builtIn[1] : packDefault; }
     LineMemory memory;
     double lastShown = -std::numeric_limits<double>::infinity();
 
@@ -204,7 +207,7 @@ struct Dialogue {
         if (now - lastShown < kLineCooldown) return {};
         static const char* periods[] = {"night", "morning", "day", "evening"};
         const char* period = periods[static_cast<int>(dayPart(hour))];
-        const char* source = !custom.empty() ? custom.c_str() : (!packDefault.empty() ? packDefault.c_str() : builtIn);
+        const char* source = !custom.empty() ? custom.c_str() : (!packDefault.empty() ? packDefault.c_str() : (useBuiltin ? builtIn : ""));
         std::istringstream input(source);
         const auto groups = lineGroups(event);
         std::vector<std::vector<std::string>> buckets(groups.size());

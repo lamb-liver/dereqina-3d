@@ -179,21 +179,28 @@ struct Dialogue {
     private let builtIn: [[String]]
     private var custom: [[String]]?
     private var packDefault: [[String]]?
-    private var rows: [[String]] { custom ?? packDefault ?? builtIn }
+    private var zoneEvents: [String] = []
+    private var defaults: [[String]] { packDefault ?? builtIn }
+    private var rows: [[String]] { custom ?? defaults }
     var usingCustom: Bool { custom != nil }
     var template: String {
         "# UTF-8　事件|時段|台詞　每行一句，行首加 # 可停用。\n" +
         "# 時段：*、morning、day、evening、night。general 是備用句。儲存後選「重新載入台詞」。\n" +
-        builtIn.map { $0.joined(separator: "|") }.joined(separator: "\n") + "\n"
+        (defaults.isEmpty
+            ? (["general"] + zoneEvents.filter { $0 != "general" }).map { "#\($0)|*|請填寫台詞" }
+            : defaults.map { $0.joined(separator: "|") }).joined(separator: "\n") + "\n"
     }
 
     mutating func restore() { custom = nil }
 
-    mutating func usePackDefault(_ text: String) {
+    mutating func usePackDefault(_ text: String, builtin: Bool, zones: [CharacterZone]) {
+        var seen = Set<String>()
+        zoneEvents = zones.map { $0.dialogue.isEmpty ? $0.name : $0.dialogue }
+            .filter { !$0.contains("|") && !$0.contains(where: { $0.isNewline }) && seen.insert($0).inserted }
         let parsed = text.split(whereSeparator: { $0.isNewline }).map {
             $0.split(separator: "|").map(String.init)
         }.filter { $0.count == 3 }
-        packDefault = parsed.isEmpty ? nil : parsed
+        packDefault = builtin && parsed.isEmpty ? nil : parsed
     }
 
     mutating func load(_ url: URL) -> Bool {
@@ -203,7 +210,7 @@ struct Dialogue {
               let data = try? Data(contentsOf: url), data.count <= 65536,
               var text = String(data: data, encoding: .utf8) else { return false }
         if text.first == "\u{feff}" { text.removeFirst() }
-        let events = Set(builtIn.map { $0[0] })
+        let events = Set(builtIn.map { $0[0] } + defaults.map { $0[0] } + zoneEvents + ["general"])
         var result: [[String]] = []
         for raw in text.components(separatedBy: "\n") {
             let line = raw.trimmingCharacters(in: CharacterSet(charactersIn: " \t\r"))
@@ -216,7 +223,7 @@ struct Dialogue {
             else { return false }
             result.append(fields)
         }
-        guard !result.isEmpty else { return false }
+        if result.isEmpty { return defaults.isEmpty && text.contains("#") }
         custom = result
         return true
     }

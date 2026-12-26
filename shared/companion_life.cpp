@@ -17,7 +17,7 @@ bool Companion::prepareDialogueFile() {
     auto path = std::filesystem::u8path(dialogueFilePath());
     std::error_code error;
     std::filesystem::create_directories(path.parent_path(), error);
-    return DialogueFile::prepare(path);
+    return DialogueFile::prepare(path, dialogue);
 }
 
 void Companion::loadDialoguePreferences() {
@@ -30,9 +30,11 @@ void Companion::loadDialoguePreferences() {
 void Companion::selectDialogue(bool builtin) {
     prefs.setFlag(dialoguePreferenceKey(), builtin);
     prefs.save();
-    loadDialoguePreferences();
-    host->showHint(builtin ? "已恢復內建台詞，自訂檔仍保留" :
-        dialogue.custom.empty() ? "台詞檔缺少或格式有誤，已改用內建台詞" : "已載入自訂台詞", "info", 5, false, 1);
+    dialogue.custom.clear();
+    bool valid = !builtin && DialogueFile::load(dialogue, std::filesystem::u8path(dialogueFilePath()));
+    host->showHint(builtin ? "已恢復角色預設台詞，自訂檔仍保留" :
+        !valid ? "台詞檔缺少或格式有誤，已回到角色預設" :
+        dialogue.custom.empty() ? "尚未填寫自訂台詞" : "已載入自訂台詞", "info", 5, false, 1);
 }
 
 Companion::LocalClock Companion::localClock() const {
