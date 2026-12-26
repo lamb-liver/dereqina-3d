@@ -41,6 +41,18 @@ final class EnergySession {
     }
     static let account = "session.v1"
     private static let formatKey = "pet.hoyolab.combined"
+    // Only random Keychain account suffixes go in defaults. Keep older slots
+    // for explicit unlink, including any item whose read-back failed.
+    private static let recoverySlotsKey = "pet.hoyolab.recoverySlots"
+    private static let activeSlotKey = "pet.hoyolab.activeSlot"
+    private var recoverySlots: [String] {
+        (defaults.stringArray(forKey: Self.recoverySlotsKey) ?? []).filter { UUID(uuidString: $0) != nil }
+    }
+    private func account(for slot: String) -> String { Self.account + "." + slot }
+    private var activeAccount: String {
+        guard let slot = defaults.string(forKey: Self.activeSlotKey), recoverySlots.contains(slot) else { return Self.account }
+        return account(for: slot)
+    }
     private static let pauseKey = "pet.hoyolab.paused"
     private static let legacyConsent = "pet.hoyolab.legacyApproved"
     private static let cleanupKey = "pet.hoyolab.cleanup"
@@ -60,6 +72,7 @@ final class EnergySession {
     private var hidden = false
     var backgroundAllowed: Bool { !offline && !(hidden && pauseWhenHidden) }
     var canRefresh: Bool { linked && !offline && !fetching && !requiresRelink && !needsCleanup }
+    var canRecover: Bool { canRefresh && accountState == .permanent && pause == .keychain }
     var canLink: Bool { !linked && !needsCleanup && !offline }
     private var manualRefresh = false
     private var verification: UUID?
@@ -69,8 +82,8 @@ final class EnergySession {
     var retryTitle: String {
         switch pause {
         case .expired, .missingCredentials: return "請先解除目前帳號再連動"
-        case .legacy: return "授權舊版鑰匙圈並同步…"
-        case .keychain: return "授權並繼續同步…"
+        case .legacy: return "讀取舊版連動資料…"
+        case .keychain: return "重試或重新驗證…"
         case nil: return "立即重新整理"
         }
     }
@@ -114,11 +127,11 @@ final class EnergySession {
                 switch reason {
                 case .expired: error = ZZZNoteError.notLoggedIn.localizedDescription
                 case .missingCredentials: error = "找不到可用的連動資料，請重新連動 HoYoLAB。"
-                case .keychain, .legacy: error = "鑰匙圈同步已暫停，請手動授權。"
+                case .keychain, .legacy: error = "同步已暫停，請重試或重新驗證。"
                 }
             } else if !defaults.bool(forKey: Self.formatKey) && !defaults.bool(forKey: Self.legacyConsent) {
                 pause = .legacy
-                error = "舊版連動已暫停，請手動授權或重新連動。"
+                error = "請選「讀取舊版連動資料…」繼續。"
             }
         }
         if linked, let bytes = defaults.data(forKey: Self.cacheKey),
@@ -192,16 +205,20 @@ final class EnergySession {
         }
     }
 
-    func verify(role: String, server: String, id: String, token: String,
+    private func canVerify(_ role: String, _ server: String, recovering: Bool) -> Bool {
+        recovering ? (canRecover && self.role == role && self.server == server) : canLink
+    }
+
+    func verify(role: String, server: String, id: String, token: String, recovering: Bool = false,
                 completion: @escaping (Result<ZZZNote, Error>) -> Void) -> () -> Void {
-        guard canLink, verification == nil else {
+        guard canVerify(role, server, recovering: recovering), verification == nil else {
             completion(.failure(ZZZNoteError.network))
             return {}
         }
         let ticket = UUID()
         verification = ticket
         let cancel = fetch(role, server, id, token) { [weak self] result in
-            guard let self, self.verification == ticket, self.canLink else { return }
+            guard let self, self.verification == ticket, self.canVerify(role, server, recovering: recovering) else { return }
             self.verification = nil
             self.cancelVerification = nil
             completion(result)
@@ -247,6 +264,31 @@ final class EnergySession {
         }
     }
 
+    // Called only by the successful verification callback for the locked UID
+    // and server. Never overwrite an inaccessible item or retry it interactively.
+    func recover(role: String, server: String, id: String, token: String, verified: ZZZNote) throws {
+        guard canVerify(role, server, recovering: true), verification == nil,
+              let (uid, secret) = HoYoLABZZZ.credentials(id: id, token: token) else {
+            throw PetKeychain.Failure.invalid
+        }
+        let pair = Credentials(role: role, server: server, id: uid, token: secret)
+        let slot = UUID().uuidString
+        let key = account(for: slot)
+        try store.insertIfAbsent(key, String(decoding: try JSONEncoder().encode(pair), as: UTF8.self))
+        defaults.set(recoverySlots + [slot], forKey: Self.recoverySlotsKey)
+        let saved = try store.read(key)
+        guard try JSONDecoder().decode(Credentials.self, from: Data(saved.utf8)) == pair else {
+            throw PetKeychain.Failure.invalid
+        }
+        defaults.set(slot, forKey: Self.activeSlotKey)
+        defaults.set(true, forKey: Self.formatKey)
+        defaults.removeObject(forKey: Self.legacyConsent)
+        credentials = pair
+        accept(verified)
+        nextPoll = Date(timeIntervalSinceNow: 600)
+        updated?()
+    }
+
     @discardableResult
     func unlink() -> Safety.SecretDeleteResult {
         let clearKeychain = accountState == .permanent || needsCleanup
@@ -255,29 +297,31 @@ final class EnergySession {
         reset()
         for key in ["enabled", "role", "server", "combined"] { defaults.removeObject(forKey: "pet.hoyolab." + key) }
         guard clearKeychain else { return Safety.SecretDeleteResult() }
-        for key in [Self.account, HoYoLABZZZ.ltokenAccount, HoYoLABZZZ.ltuidAccount] {
+        for key in recoverySlots.map({ account(for: $0) }) + [Self.account, HoYoLABZZZ.ltokenAccount, HoYoLABZZZ.ltuidAccount] {
             let result = store.remove(key)
             if !result.ok {
                 error = "鑰匙圈待清理。" + result.error
                 return result
             }
         }
+        defaults.removeObject(forKey: Self.activeSlotKey)
+        defaults.removeObject(forKey: Self.recoverySlotsKey)
         defaults.removeObject(forKey: Self.cleanupKey)
         return Safety.SecretDeleteResult()
     }
 
-    private func loadCredentials(interactive: Bool) throws -> Credentials {
+    private func loadCredentials(manual: Bool) throws -> Credentials {
         if let credentials { return credentials }
         let pair: Credentials
         if defaults.bool(forKey: Self.formatKey) {
-            let raw = try store.read(Self.account, interactive)
+            let raw = try store.read(activeAccount)
             guard let saved = try? JSONDecoder().decode(Credentials.self, from: Data(raw.utf8)),
                   saved.role == role, saved.server == server else { throw PetKeychain.Failure.invalid }
             pair = saved
         } else {
-            guard interactive || defaults.bool(forKey: Self.legacyConsent) else { throw PetKeychain.Failure.status(errSecInteractionNotAllowed) }
-            let id = try store.read(HoYoLABZZZ.ltuidAccount, interactive)
-            let token = try store.read(HoYoLABZZZ.ltokenAccount, interactive)
+            guard manual || defaults.bool(forKey: Self.legacyConsent) else { throw PetKeychain.Failure.status(errSecInteractionNotAllowed) }
+            let id = try store.read(HoYoLABZZZ.ltuidAccount)
+            let token = try store.read(HoYoLABZZZ.ltokenAccount)
             pair = Credentials(role: role, server: server, id: id, token: token)
         }
         guard let checked = HoYoLABZZZ.credentials(id: pair.id, token: pair.token),
@@ -301,7 +345,7 @@ final class EnergySession {
         do {
             let encoded = String(decoding: try JSONEncoder().encode(pair), as: UTF8.self)
             try store.insertIfAbsent(Self.account, encoded)
-            let raw = try store.read(Self.account, false)
+            let raw = try store.read(Self.account)
             guard try JSONDecoder().decode(Credentials.self, from: Data(raw.utf8)) == pair else {
                 throw PetKeychain.Failure.invalid
             }
@@ -328,11 +372,10 @@ final class EnergySession {
         }
     }
 
-    // Force bypasses time throttling only. No timer, wake or reminder grants UI access.
-    func refresh(force: Bool = false, userInitiated: Bool = false, confirmedKeychain: Bool = false) {
-        // Manual refresh bypasses throttling, never the Keychain consent dialog.
-        let interactive = userInitiated && confirmedKeychain && (pause == .legacy || pause == .keychain)
-        guard canRefresh, pause == nil || interactive, userInitiated || backgroundAllowed,
+    // A manual retry can recheck the same item silently. Timers cannot
+    // dismiss a pause. No refresh path can request a system password.
+    func refresh(force: Bool = false, userInitiated: Bool = false) {
+        guard canRefresh, verification == nil, pause == nil || userInitiated, userInitiated || backgroundAllowed,
               force || userInitiated || Date() >= nextPoll else { return }
         manualRefresh = userInitiated
         fetching = true
@@ -340,7 +383,7 @@ final class EnergySession {
         nextPoll = Date(timeIntervalSinceNow: 600)
         let pair: Credentials
         do {
-            pair = try loadCredentials(interactive: interactive)
+            pair = try loadCredentials(manual: userInitiated)
         } catch {
             guard generation == ticket else { return }
             fetching = false
@@ -348,7 +391,7 @@ final class EnergySession {
             case PetKeychain.Failure.invalid, PetKeychain.Failure.status(errSecItemNotFound):
                 suspend(.missingCredentials, error.localizedDescription)
             default:
-                suspend(.keychain, (error as? PetKeychain.Failure)?.localizedDescription ?? "鑰匙圈暫時無法使用。")
+                suspend(.keychain, "無法讀取已儲存的連動資料，請重試或重新驗證。")
             }
             updated?()
             return
@@ -386,7 +429,7 @@ final class EnergySession {
     func freshnessLine(at now: Date = Date(), compact: Bool = false) -> String {
         if offline { return compact ? "完全離線" : Polish.freshnessText(.offline, fetchedAt:snapshot?.fetchedAt) }
         if requiresRelink { return "請先解除目前帳號再連動" }
-        if pause == .keychain || pause == .legacy { return "待鑰匙圈授權" }
+        if pause == .keychain || pause == .legacy { return "同步已暫停" }
         let kind = freshness(at: now)
         if compact { return Polish.freshnessLabel(kind) }
         return Polish.freshnessText(kind, fetchedAt: snapshot?.fetchedAt)

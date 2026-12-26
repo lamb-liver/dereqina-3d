@@ -21,7 +21,7 @@ startupChecks()
 func energyTests() throws {
     var credentials = [String:String]()
     var refuseToken = false
-    let store = EnergySession.Store(read: { key, _ in credentials[key] ?? "" }, write: { key, value in
+    let store = EnergySession.Store(read: { key in credentials[key] ?? "" }, write: { key, value in
         if refuseToken { throw PetKeychain.Failure.invalid }
         credentials[key] = value
     }, remove: { credentials.removeValue(forKey:$0); return Safety.SecretDeleteResult() })
@@ -149,7 +149,7 @@ dayOfDisplayChanges()
 
 func dueBatteryTest() throws {
     var replies: [(Result<ZZZNote,Error>)->Void] = []
-    let session = EnergySession(defaults:prefs, store:.init(read: { _,_ in fatalError("no keychain") },
+    let session = EnergySession(defaults:prefs, store:.init(read: { _ in fatalError("no keychain") },
         write: { _,_ in fatalError("no keychain") }, remove: { _ in .init() }),
         fetch: { _,_,_,_,reply in replies.append(reply); return {} })
     try session.link(role:"1",server:"JP",id:"123",token:"mock",verified:ZZZNote(current:239,max:240,restore:60),remember:false)
@@ -209,7 +209,7 @@ try dueBatteryTest()
 func energyScheduleTest() throws {
     var replies = [(Result<ZZZNote,Error>) -> Void]()
     var cancelled = 0
-    let session = EnergySession(defaults:prefs, store:.init(read:{ _,_ in fatalError("unexpected read") },
+    let session = EnergySession(defaults:prefs, store:.init(read:{ _ in fatalError("unexpected read") },
         write:{ _,_ in fatalError("unexpected write") },remove:{ _ in .init() }),
         fetch:{ _,_,_,_,reply in replies.append(reply); return { cancelled += 1 } })
     try session.link(role:"9",server:"prod_gf_jp",id:"123",token:"mock",remember:false)

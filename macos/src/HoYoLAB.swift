@@ -21,7 +21,7 @@ enum PetKeychain {
         var errorDescription: String? {
             switch self {
             case .status(errSecUserCanceled): return "已取消鑰匙圈授權，自動同步已暫停。"
-            case .status(errSecInteractionNotAllowed): return "需要鑰匙圈授權，請選「授權並繼續同步」。"
+            case .status(errSecInteractionNotAllowed): return "無法讀取已儲存的連動資料，請重試或重新驗證。"
             case .status(errSecAuthFailed): return "鑰匙圈未授權。請確認 Mac 登入鑰匙圈已解鎖。"
             case .status(errSecItemNotFound): return "找不到已儲存的連動資料，請重新連動。"
             case .status(errSecNotAvailable): return "鑰匙圈服務暫時無法使用，請稍後重試。"
@@ -31,11 +31,11 @@ enum PetKeychain {
         }
     }
 
-    static func read(_ account: String, interactive: Bool) throws -> String {
+    static func read(_ account: String) throws -> String {
         var query = base(account)
         query[kSecReturnData as String] = true
         query[kSecMatchLimit as String] = kSecMatchLimitOne
-        return try withQuery(query, interactive: interactive) { request in
+        return try withSilentQuery(query) { request in
             var item: CFTypeRef?
             let status = SecItemCopyMatching(request, &item)
             guard status == errSecSuccess else { throw Failure.status(status) }
@@ -50,29 +50,26 @@ enum PetKeychain {
         var add = base(account)
         add[kSecValueData as String] = Data(value.utf8)
         add[kSecAttrAccessible as String] = kSecAttrAccessibleAfterFirstUnlock
-        try withQuery(add, interactive: false) { request in
+        try withSilentQuery(add) { request in
             let status = SecItemAdd(request, nil)
             guard status == errSecSuccess || status == errSecDuplicateItem else { throw Failure.status(status) }
         }
     }
 
-    private static func withQuery<T>(_ attributes: [String: Any], interactive: Bool,
+    private static func withSilentQuery<T>(_ attributes: [String: Any],
                                      perform: (CFDictionary) throws -> T) throws -> T {
         var query = attributes
         // This ad-hoc Mac build uses the file-based login keychain (TN3137).
         // Scope its legacy UI switch to one synchronous operation. Fail closed.
         var previous: DarwinBoolean = false
-        if !interactive {
-            // Also suppress UI on the query itself for the modern keychain path.
-            let context = LAContext()
-            context.interactionNotAllowed = true
-            query[kSecUseAuthenticationContext as String] = context
-            guard SecKeychainGetUserInteractionAllowed(&previous) == errSecSuccess,
-                  SecKeychainSetUserInteractionAllowed(false) == errSecSuccess else {
-                throw Failure.status(errSecInteractionNotAllowed)
-            }
+        let context = LAContext()
+        context.interactionNotAllowed = true
+        query[kSecUseAuthenticationContext as String] = context
+        guard SecKeychainGetUserInteractionAllowed(&previous) == errSecSuccess,
+              SecKeychainSetUserInteractionAllowed(false) == errSecSuccess else {
+            throw Failure.status(errSecInteractionNotAllowed)
         }
-        defer { if !interactive { SecKeychainSetUserInteractionAllowed(previous.boolValue) } }
+        defer { SecKeychainSetUserInteractionAllowed(previous.boolValue) }
         return try perform(query as CFDictionary)
     }
 

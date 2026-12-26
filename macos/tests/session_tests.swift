@@ -7,7 +7,7 @@ enum SessionTests {
         let domain = "local.dereqina.test." + UUID().uuidString
         let prefs = UserDefaults(suiteName: domain)!
         defer { prefs.removePersistentDomain(forName: domain) }
-        var reads = [Bool]()
+        var reads = [String]()
         var writes = 0
         var removals = 0
         var cancelled = 0
@@ -15,8 +15,8 @@ enum SessionTests {
         var denied: OSStatus? = errSecUserCanceled
         var items = ["ltuid_v2": "123", "ltoken_v2": "fake"]
         var replies = [(Result<ZZZNote, Error>) -> Void]()
-        let store = EnergySession.Store(read: { key, interactive in
-            reads.append(interactive)
+        let store = EnergySession.Store(read: { key in
+            reads.append(key)
             if let denied { throw PetKeychain.Failure.status(denied) }
             guard let value = items[key] else { throw PetKeychain.Failure.status(errSecItemNotFound) }
             return value
@@ -62,35 +62,34 @@ enum SessionTests {
         items[EnergySession.account] = "other"
         denied = nil
         let conflict = session()
-        conflict.refresh(userInitiated:true, confirmedKeychain:true)
+        conflict.refresh(userInitiated:true)
         replies.removeFirst()(.success(ZZZNote(current:100,max:240,restore:20)))
         precondition(conflict.error != nil && !prefs.bool(forKey:"pet.hoyolab.combined"))
-        precondition(items.removeValue(forKey:EnergySession.account) == "other" && reads.last == false)
+        precondition(items.removeValue(forKey:EnergySession.account) == "other" && reads.last == EnergySession.account)
         prefs.removeObject(forKey:"pet.hoyolab.legacyApproved")
         prefs.removeObject(forKey:"pet.hoyolab.snapshot.v2")
         reads.removeAll()
         denied = errSecUserCanceled
         let old = session()
         for _ in 0..<3 { old.refresh(force:true) }
-        old.refresh(userInitiated:true)
-        old.refresh(force:true, confirmedKeychain:true)
+        old.refresh(force:true)
         precondition(reads.isEmpty && old.pause == .legacy && old.canRefresh)
-        old.refresh(userInitiated:true, confirmedKeychain:true)
+        old.refresh(userInitiated:true)
         for _ in 0..<100 { old.refresh(force:true) }
-        precondition(old.error?.contains("取消") == true && reads == [true] && replies.isEmpty)
+        precondition(old.canRecover && reads == ["ltuid_v2"] && replies.isEmpty)
         session().refresh(force:true)
         precondition(reads.count == 1)
         denied = nil
-        old.refresh(userInitiated:true, confirmedKeychain:true)
-        precondition(reads == [true,true,true] && replies.count == 1 && !old.canRefresh)
+        old.refresh(userInitiated:true)
+        precondition(reads == ["ltuid_v2","ltuid_v2","ltoken_v2"] && replies.count == 1 && !old.canRefresh)
         let note = ZZZNote(current:239,max:240,restore:30)
         replies.removeFirst()(.success(note))
-        precondition(reads == [true,true,true,false] && old.error == nil)
+        precondition(reads.count == 4 && reads.last == EnergySession.account && old.error == nil)
         precondition(items["ltuid_v2"] == "123" && items["ltoken_v2"] == "fake")
         precondition(prefs.bool(forKey:"pet.hoyolab.combined") && items[EnergySession.account] != nil)
         let restarted = session()
         restarted.refresh(force:true)
-        precondition(reads.count == 5 && reads.last == false && replies.count == 1)
+        precondition(reads.count == 5 && reads.last == EnergySession.account && replies.count == 1)
         replies.removeFirst()(.success(note))
         precondition(restarted.pause == nil && restarted.error == nil)
         let fetched = old.snapshot!.fetchedAt
@@ -109,7 +108,7 @@ enum SessionTests {
         precondition(writes == 1 && replies.isEmpty && old.snapshot?.current == 239)
         let combined = session()
         combined.refresh(userInitiated:true)
-        precondition(reads.last == false && reads.count == 6)
+        precondition(reads.last == EnergySession.account && reads.count == 6)
         replies.removeFirst()(.success(note))
         combined.refresh(force:true)
         precondition(reads.count == 6)
@@ -122,20 +121,58 @@ enum SessionTests {
         denied = errSecInteractionNotAllowed
         let blocked = session()
         for _ in 0..<3 { blocked.refresh(force:true) }
-        precondition(reads.count == 7 && !reads.last! && blocked.pause == .keychain && blocked.freshness() != .authExpired)
+        precondition(reads.count == 7 && reads.last == EnergySession.account && blocked.pause == .keychain && blocked.freshness() != .authExpired)
         blocked.refresh(userInitiated:true)
         session().refresh(force:true)
-        precondition(reads.count == 7 && replies.isEmpty)
+        precondition(reads.count == 8 && blocked.canRecover && replies.isEmpty)
         denied = nil
-        blocked.refresh(userInitiated:true, confirmedKeychain:true)
-        precondition(reads.count == 8 && reads.last == true && replies.count == 1 && blocked.pause == nil)
+        blocked.refresh(userInitiated:true)
+        precondition(reads.count == 9 && reads.last == EnergySession.account && replies.count == 1 && blocked.pause == nil)
         replies.removeFirst()(.success(note))
         blocked.refresh(force:true)
-        precondition(reads.count == 8 && replies.count == 1)
+        precondition(reads.count == 9 && replies.count == 1)
         replies.removeFirst()(.success(note))
+
+        denied = errSecInteractionNotAllowed
+        let recovery = session()
+        recovery.refresh(force:true)
+        let priorItems = items
+        let role = recovery.role, server = recovery.server
+        precondition(recovery.canRecover)
+        for (uid, region) in [("999",server),(role,"other")] {
+            _ = recovery.verify(role:uid,server:region,id:"123",token:"new",recovering:true) { result in
+                if case .success = result { preconditionFailure("changed role accepted") }
+            }
+            precondition(replies.isEmpty)
+        }
+        var applied = false
+        let stop = recovery.verify(role:role,server:server,id:"123",token:"new",recovering:true) { _ in applied = true }
+        stop()
+        replies.removeFirst()(.success(note))
+        precondition(!applied && recovery.canRecover && items == priorItems)
+        _ = recovery.verify(role:role,server:server,id:"123",token:"new",recovering:true) { result in
+            do {
+                try recovery.recover(role:role,server:server,id:"123",token:"new",verified:result.get())
+                preconditionFailure("read-back denied")
+            } catch {}
+        }
+        replies.removeFirst()(.success(note))
+        precondition(recovery.canRecover && prefs.string(forKey:"pet.hoyolab.activeSlot") == nil)
+        denied = nil
+        _ = recovery.verify(role:role,server:server,id:"123",token:"new",recovering:true) { result in
+            try! recovery.recover(role:role,server:server,id:"123",token:"new",verified:result.get())
+        }
+        replies.removeFirst()(.success(note))
+        precondition(recovery.pause == nil && items[EnergySession.account] == priorItems[EnergySession.account])
+        let afterRecovery = session()
+        afterRecovery.refresh(force:true)
+        precondition(reads.last!.hasPrefix("session.v1.") && replies.count == 1)
+        replies.removeFirst()(.success(note))
+        precondition(afterRecovery.pause == nil && afterRecovery.snapshot?.current == note.current)
+        print("PASS recovery UID and server lock, cancellation, denied read-back, original item preserved, restart")
         denied = errSecInteractionNotAllowed
         let priorRemovals = removals
-        precondition(!blocked.unlink().ok && removals == priorRemovals + 1 && blocked.needsCleanup && !blocked.linked)
+        precondition(!afterRecovery.unlink().ok && removals == priorRemovals + 1 && afterRecovery.needsCleanup && !afterRecovery.linked)
         denied = nil
         precondition(session().unlink().ok && items.isEmpty && !blocked.needsCleanup)
         let memory = session()
@@ -153,10 +190,11 @@ enum SessionTests {
         let active = session()
         try active.link(role:"1300000000",server:"prod_gf_jp",id:"123",token:"fake",verified:note)
         let original = items
+        let beforeActive = cancelled
         active.refresh(force:true)
         blockedLink(active)
-        precondition(active.accountState == .permanent && items == original && cancelled == 0)
-        precondition(active.unlink().ok && items.isEmpty && cancelled == 1)
+        precondition(active.accountState == .permanent && items == original && cancelled == beforeActive)
+        precondition(active.unlink().ok && items.isEmpty && cancelled == beforeActive + 1)
         try active.link(role:"1300000001",server:"prod_gf_jp",id:"321",token:"mock",verified:note,remember:false)
         replies.removeFirst()(.failure(ZZZNoteError.notLoggedIn))
         precondition(active.temporary && active.error == nil && active.pause == nil && !session().linked)
@@ -169,7 +207,7 @@ enum SessionTests {
         items["ltuid_v2"] = "123"
         denyRemovalOf = "ltoken_v2"
         denied = errSecAuthFailed
-        precondition(!restored.unlink().ok && cancelled == 2 && restored.needsCleanup)
+        precondition(!restored.unlink().ok && cancelled == beforeActive + 2 && restored.needsCleanup)
         precondition(items[EnergySession.account] == nil && items.count == 2)
         replies.removeFirst()(.success(note))
         precondition(restored.snapshot == nil && prefs.data(forKey:"pet.hoyolab.snapshot.v2") == nil)
