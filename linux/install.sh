@@ -4,6 +4,10 @@ cd "$(dirname "$0")"
 DEST="$HOME/.local/opt/dereqina-pet"
 mkdir -p "$DEST" "$HOME/.local/share/applications" "$HOME/.local/share/icons/hicolor/256x256/apps"
 cp dereqina-pet "$DEST/"
+fontdir=fonts
+if [ ! -d "$fontdir" ]; then fontdir=../macos/fonts; fi
+mkdir -p "$DEST/fonts"
+cp "$fontdir/NaikaiFont-Regular.ttf" "$fontdir/OFL.txt" "$DEST/fonts/"
 rm -rf "$DEST/pack" "$DEST/Extras"
 if [ -d pack ]; then cp -a pack "$DEST/pack"; else cp -a ../macos/pack "$DEST/pack"; fi
 if [ -d Extras ]; then cp -a Extras "$DEST/Extras"; else cp -a ../macos/Extras "$DEST/Extras"; fi

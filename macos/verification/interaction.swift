@@ -219,6 +219,13 @@ func checkGestureArbitration() {
 checkGestureArbitration()
 
 func checkDialogue() throws {
+    let speechFont = PetHintView.font(dialogue: true)
+    check(speechFont.fontName == "NaikaiFont-Regular", "bundled dialogue font")
+    check(PetHintView.font(dialogue: false) == NSFont.systemFont(ofSize: 12, weight: .medium), "system hint font")
+    let fontSample = "嗯？我的帽子歪了嗎？ 123" as NSString
+    let measured = fontSample.size(withAttributes: [.font: speechFont])
+    check(PetHintView.width(for: fontSample as String, dialogue: true) == ceil(measured.width) + 40 &&
+          measured.height <= 30, "dialogue font metrics")
     let file = PetRuntime.resources!.appendingPathComponent("dialogue.inc")
     var dialogue = Dialogue(source: try String(contentsOf: file, encoding: .utf8))
     let url = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
@@ -300,6 +307,7 @@ func checkDialogue() throws {
     check(p.hintPanel?.isVisible == false, "tap waits for double click")
     p.confirmTap()
     check(p.hintPanel?.isVisible == true && p.hintPanel?.ignoresMouseEvents == true, "speech is passive")
+    check(p.hintView?.usesDialogueFont == true, "tap uses Naikai")
     p.tap(2, zone:.head)
     check(p.tapRepeat.count == 0, "double click clears repeat")
     p.tapRepeat.reset()
@@ -320,9 +328,11 @@ func checkDialogue() throws {
     check(p.hintView?.text == first, "no rapid second bubble")
     p.speak("water", notice:"記得補充水分")
     check(p.hintView?.text == "記得補充水分", "reminder survives cooldown")
+    check(p.hintView?.usesDialogueFont == false, "reminder resets font")
     clock += 6
     p.speak("full", notice:"電量已回滿", full:true)
     check(p.hintView!.text.hasPrefix("電量已回滿 · ") && p.hintView!.batteryFraction == 1, "combined full notice")
+    check(p.hintView?.usesDialogueFont == false, "combined notice keeps system font")
     p.hideHoverChrome()
     check(!p.hintPanel!.isVisible, "no orphan bubble")
     print("PASS speech, recent lines, clock, size, edges, touch and reminder priority")

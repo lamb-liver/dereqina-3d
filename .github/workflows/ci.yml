@@ -65,6 +65,7 @@ jobs:
           mkdir -p "$stage"
           cp linux/dereqina-pet linux/install.sh linux/dereqina-pet.desktop linux/dereqina-pet.png linux/README.md "$stage/"
           cp macos/NOTICE.txt "$stage/"
+          cp -a macos/fonts "$stage/fonts"
           cp -a macos/pack "$stage/pack"
           cp -a macos/Extras "$stage/Extras"
           tar -czf dereqina-pet-linux-0.9.7.tar.gz "$stage"

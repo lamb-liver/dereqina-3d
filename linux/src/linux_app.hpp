@@ -46,6 +46,8 @@ inline std::string exeDir() {
     return i == std::string::npos ? "." : p.substr(0, i);
 }
 
+PangoLayout* hintLayout(GtkWidget* widget, const std::string& text, bool dialogue);
+
 inline bool existsDir(const std::string& p) {
     return g_file_test(p.c_str(), G_FILE_TEST_IS_DIR);
 }
@@ -113,6 +115,7 @@ struct LinuxApp {
     double hintUntil = 0;
     int hintWidth = 240;
     bool talking = false;
+    bool dialogueFont = false;
     bool hintBattery = false;
     double hintFrac = 1;
     guint tickId = 0, scanId = 0;
@@ -270,17 +273,17 @@ struct LinuxHost : Host {
     }
     bool showDialogue(const std::string& text, bool notice, bool battery) override {
         if (!app->hint || !gtk_widget_get_visible(app->panel) || (!notice && mono() < app->hintUntil)) return false;
-        showHint(text, "dialogue", notice ? 6 : 3.2, battery, 1);
+        showHint(text, notice ? "dialogueNotice" : "dialogue", notice ? 6 : 3.2, battery, 1);
         return app->talking;
     }
     void showHint(const std::string& text, const std::string& glyph, double seconds, bool battery, double frac) override {
         if (!app->hint) return;
-        PangoLayout* layout = gtk_widget_create_pango_layout(app->hint, text.c_str());
+        PangoLayout* layout = hintLayout(app->hint, text, glyph == "dialogue");
         int pixels = 0;
         pango_layout_get_pixel_size(layout, &pixels, nullptr);
         g_object_unref(layout);
         int width = std::max(100, pixels + (battery ? 44 : 26));
-        app->talking = glyph == "dialogue";
+        app->talking = glyph == "dialogue" || glyph == "dialogueNotice";
         if (app->talking) {
             auto box = Rules::bubble(app->pet.position, app->pet.screen.visible, width, 30);
             if (!box) { app->talking = false; return; }
@@ -289,6 +292,7 @@ struct LinuxHost : Host {
         app->hintUntil = mono() + seconds;
         app->hintWidth = width;
         gtk_window_resize(GTK_WINDOW(app->hint), width, 30);
+        app->dialogueFont = glyph == "dialogue";
         app->hintText = text;
         app->hintBattery = battery;
         app->hintFrac = frac;

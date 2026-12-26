@@ -265,8 +265,18 @@ void paintHintText(Canvas& c, HFONT font, const std::wstring& text, int left) {
 
 bool WinHost::showDialogue(const std::string& text, bool notice, bool battery) {
     if (!app->hint || !IsWindowVisible(app->panel) || (!notice && mono() < app->hintUntil)) return false;
-    showHint(text, "dialogue", notice ? 6 : 3.2, battery, 1);
+    showHint(text, notice ? "dialogueNotice" : "dialogue", notice ? 6 : 3.2, battery, 1);
     return app->talking;
+}
+
+static const wchar_t* hintFontFamily(bool dialogue) {
+    if (dialogue) {
+        // FR_PRIVATE limits registration to this process, including on portable installs.
+        static const bool loaded = AddFontResourceExW(
+            (exeDir() + L"\\fonts\\NaikaiFont-Regular.ttf").c_str(), FR_PRIVATE, nullptr) > 0;
+        if (loaded) return L"NaikaiFont";
+    }
+    return L"Microsoft JhengHei UI";
 }
 
 void WinHost::showHint(const std::string& text, const std::string& glyph, double seconds, bool battery, double frac) {
@@ -275,7 +285,7 @@ void WinHost::showHint(const std::string& text, const std::string& glyph, double
     int left = battery ? 30 : 12;
     HFONT font = CreateFontW(-16, 0, 0, 0, FW_NORMAL, FALSE, FALSE, FALSE, DEFAULT_CHARSET,
                               OUT_DEFAULT_PRECIS, CLIP_DEFAULT_PRECIS, ANTIALIASED_QUALITY,
-                              DEFAULT_PITCH | FF_DONTCARE, L"Microsoft JhengHei UI");
+                              DEFAULT_PITCH | FF_DONTCARE, hintFontFamily(glyph == "dialogue"));
     HDC screen = GetDC(nullptr);
     HGDIOBJ old = SelectObject(screen, font);
     SIZE sz{};
@@ -291,7 +301,7 @@ void WinHost::showHint(const std::string& text, const std::string& glyph, double
     RECT r{};
     GetWindowRect(app->panel, &r);
     int x = r.left + (r.right - r.left) / 2 - c.w / 2, y = std::max(0, int(r.top) - 68);
-    app->talking = glyph == "dialogue";
+    app->talking = glyph == "dialogue" || glyph == "dialogueNotice";
     if (app->talking) {
         auto box = Rules::bubble(app->pet.position, app->pet.screen.visible, c.w, c.h);
         if (!box) { app->talking = false; return; }

@@ -183,8 +183,22 @@ final class PetHintView: NSView {
     var accent: NSColor = PetIcons.lime
     var batteryFraction: CGFloat? = nil
 
-    static func width(for text: String) -> CGFloat {
-        let size = (text as NSString).size(withAttributes: [.font: NSFont.systemFont(ofSize: 12, weight: .medium)])
+    private static let systemHintFont = NSFont.systemFont(ofSize: 12, weight: .medium)
+    private static let dialogueFont: NSFont = {
+        guard let url = PetRuntime.resources?.appendingPathComponent("fonts/NaikaiFont-Regular.ttf"),
+              let provider = CGDataProvider(url: url as CFURL),
+              let font = CGFont(provider) else { return systemHintFont }
+        return CTFontCreateWithGraphicsFont(font, 12, nil, nil)
+    }()
+
+    var usesDialogueFont = false
+
+    static func font(dialogue: Bool) -> NSFont {
+        dialogue ? dialogueFont : systemHintFont
+    }
+
+    static func width(for text: String, dialogue: Bool = false) -> CGFloat {
+        let size = (text as NSString).size(withAttributes: [.font: font(dialogue: dialogue)])
         return ceil(size.width) + 40
     }
 
@@ -207,7 +221,7 @@ final class PetHintView: NSView {
         paragraph.lineBreakMode = .byTruncatingMiddle
         let attrs: [NSAttributedString.Key: Any] = [
             .paragraphStyle: paragraph,
-            .font: NSFont.systemFont(ofSize: 12, weight: .medium),
+            .font: Self.font(dialogue: usesDialogueFont),
             .foregroundColor: NSColor(calibratedWhite: 0.96, alpha: 1)
         ]
         let size = (text as NSString).size(withAttributes: attrs)

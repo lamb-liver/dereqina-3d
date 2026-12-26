@@ -32,6 +32,8 @@ rm -rf "$OUT/pack" "$OUT/Extras" "$OUT/Resources"
 cp -a "$PACK" "$OUT/pack"
 cp -a "$EXTRAS" "$OUT/Extras"
 cp README.md "$OUT/README.md"
+mkdir -p "$OUT/fonts"
+cp ../macos/fonts/NaikaiFont-Regular.ttf ../macos/fonts/OFL.txt "$OUT/fonts/"
 cp ../macos/NOTICE.txt "$OUT/NOTICE.txt"
 
 echo "== PE 檢查"

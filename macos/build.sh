@@ -14,13 +14,14 @@ cp src/Info-pet.plist "$plist"
 if git ls-files --error-unmatch -- src/Info-pet.plist >/dev/null 2>&1 &&
    revision=$(git rev-parse --verify HEAD 2>/dev/null); then
   plutil -insert DereqinaSourceRevision -string "$revision" "$plist"
-  inputs=(build.sh src NOTICE.txt dialogue.inc Extras pack)
+  inputs=(build.sh src NOTICE.txt dialogue.inc Extras pack fonts)
   if ! git diff --quiet HEAD -- "${inputs[@]}" ||
      [[ -n "$(git ls-files --others --exclude-standard -- "${inputs[@]}")" ]]; then
     plutil -insert DereqinaSourceModified -bool YES "$plist"
   fi
 fi
 cp NOTICE.txt dialogue.inc "$app/Contents/Resources/"
+ditto fonts "$app/Contents/Resources/fonts"
 ditto Extras "$app/Contents/Resources/Extras"
 ditto pack "$app/Contents/Resources/pack"
 # Only remove Finder metadata in staging, before signing.

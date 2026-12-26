@@ -1,4 +1,33 @@
 #include "linux_app.hpp"
+#include <pango/pangofc-fontmap.h>
+
+static bool loadDialogueFont() {
+    auto* map = pango_cairo_font_map_get_default();
+    if (!PANGO_IS_FC_FONT_MAP(map)) return false;
+    auto* fc = PANGO_FC_FONT_MAP(map);
+    auto* config = pango_fc_font_map_get_config(fc);
+    if (!config) config = FcConfigGetCurrent();
+    auto file = exeDir() + "/fonts/NaikaiFont-Regular.ttf";
+    if (!g_file_test(file.c_str(), G_FILE_TEST_IS_REGULAR))
+        file = exeDir() + "/../macos/fonts/NaikaiFont-Regular.ttf";
+    if (!FcConfigAppFontAddFile(config, reinterpret_cast<const FcChar8*>(file.c_str()))) return false;
+    pango_fc_font_map_config_changed(fc);
+    return true;
+}
+
+PangoLayout* hintLayout(GtkWidget* widget, const std::string& text, bool dialogue) {
+    auto* layout = gtk_widget_create_pango_layout(widget, text.c_str());
+    if (dialogue) {
+        static const bool loaded = loadDialogueFont();
+        if (loaded) {
+            auto* desc = pango_font_description_new();
+            pango_font_description_set_family(desc, "NaikaiFont");
+            pango_layout_set_font_description(layout, desc);
+            pango_font_description_free(desc);
+        }
+    }
+    return layout;
+}
 
 void canvasToSurface(const Canvas& c, cairo_surface_t*& surf) {
     if (!surf || cairo_image_surface_get_width(surf) != c.w || cairo_image_surface_get_height(surf) != c.h) {
@@ -60,7 +89,7 @@ gboolean onHintDraw(GtkWidget* w, cairo_t* cr, gpointer data) {
     cairo_set_source_surface(cr, s, 0, 0);
     cairo_paint(cr);
     cairo_surface_destroy(s);
-    PangoLayout* layout = gtk_widget_create_pango_layout(w, app->hintText.c_str());
+    PangoLayout* layout = hintLayout(w, app->hintText, app->dialogueFont);
     cairo_set_source_rgb(cr, 0.94, 0.94, 0.92);
     cairo_move_to(cr, app->hintBattery ? 30 : 12, 7);
     pango_cairo_show_layout(cr, layout);
