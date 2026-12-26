@@ -85,6 +85,30 @@ try {
 
 建議 Node.js 24。修正版應有 180 案、7,200 項，最大誤差約 0.665 pt。舊 FIO-01.json 保留原本的失敗案例。
 
+## v0.10.2　C 線 Windows 幾何與窗沿
+
+先測 CI 的正式程式，再關閉它。下列測試只驗證 C 的幾何候選碼，產品尚未套用這套座標公式。[Windows 原生測試說明](results/C/handoff.md)及 [R3.1 紀錄](results/C/windows-r3.md)屬於先前環境。不得用舊 ZIP 或該次結果代替本次驗收。
+
+在有 MinGW-w64、Node.js 24 的同一台測試機，以相同 PR head 的完整原始碼執行。腳本在 TEMP 建置測試工具，從倉庫根目錄讀取內建素材。若編譯器不在預設目錄，將其目錄傳給 build-native.ps1 的 -CompilerDir。缺少工具時仍可完成上一節的產品實測。
+
+```powershell
+Push-Location $src
+try {
+    if ((git rev-parse HEAD) -ne $pr.headRefOid) { throw '請核對驗收用原始碼' }
+    node tests/character-geometry/run.mjs > $null
+    if ($LASTEXITCODE) { throw '畫布模擬失敗' }
+    $probe = & .\tests\character-geometry\build-native.ps1
+    foreach ($mode in 'gait','gait-edge','gait-dpi') {
+        & $probe $mode --no-paint
+        if ($LASTEXITCODE) { throw "失敗 $mode" }
+    }
+} finally { Pop-Location }
+```
+
+- 合成資料預期 540 案、18,360 項檢查，含左右不等留白。gait-dpi 為參數模擬。標明工具、產品和真人目視各自的結果。
+- 實機優先測單螢幕 125% 和兩台不同縮放率。三種大小、左右起收步、折返及兩側窗角都要測。在兩台螢幕間來回拖動 10 次，含副螢幕位於左方的負座標。記錄實際縮放率、抓點偏移、提前轉向、透明區誤點和滑腳。
+- 使用測試視窗，從窗沿中央及兩角放手，確認導引線、坐下、移動視窗跟隨、遮住及關閉視窗後回落。各測抓頭和抓胸，記錄髮飾或鞋底裁切。缺少真實雙螢幕時明列未測。
+
 ## 回報與回退
 
 每版分開附 PR、head SHA、base SHA、run URL、ZIP SHA-256、Windows 組建、CPU/GPU、記憶體、螢幕解析度與縮放率、桌布與電源模式。每項填「通過／失敗／未測」，寫明步驟、預期、實際、重現次數與時間點。失敗時只錄測試視窗，勿附憑證、完整使用者路徑、個人桌面或帳號資料。離開時正常結束測試程序，不覆蓋日用版。
@@ -93,3 +117,5 @@ try {
 
 
 v0.10.1 的 B、C 模擬器、D 追測、外部抓取合併點依序是 `2f40eb2`、`c1373ec`、`4cbc23d`、`fae5833`。C 的兩筆樣本為一般提交，撤回時先 `f7c20e9`、後 `4158120`。若移除模擬器，先處理引用它的測試入口與下游驗收。版本資源和文件各自保留提交。
+
+v0.10.2 的 Windows 驗證工具合併點為 `8d3d37c`。撤回工具時，同步撤回引用它的 CI 檢查。原始 C 線、v0.10.1 的接地案例及其他工作線可保留。
