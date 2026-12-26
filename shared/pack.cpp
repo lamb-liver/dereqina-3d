@@ -442,7 +442,8 @@ bool PetPack::load(const std::string& packDir, const std::string& extrasDir) {
             {"gaze", 90}, {"wriggle", 24}, {"nuzzle", 32}, {"breath", 90},
             {"start", 24}, {"stop", 18}, {"rightstart", 24}, {"rightwalk", 18},
             {"rightstop", 18}, {"settle", 9}, {"flight", 18},
-            {"swing", 75}, {"seatpat", 24}, {"boot", 30}, {"leftboot", 30}, {"wind", 240}};
+            {"swing", 75}, {"seatpat", 24}, {"boot", 30}, {"leftboot", 30}, {"wind", 240},
+            {"stretch", 69}, {"greeting", 60}};
         // New idle clips stay optional so an older Extras folder still loads.
         std::map<std::string, int> optional = {{"tilt", 36}, {"seattilt", 36}, {"twirl", 48}};
         std::set<std::string> extraIds;

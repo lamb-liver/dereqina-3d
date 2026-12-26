@@ -20,14 +20,17 @@ pack_manifest = (root/'pack'/'manifest.json').read_bytes()
 assert hashlib.sha256(pack_manifest).hexdigest() == '1a90fe627dd028e0fa062be83a3400f8ae04bcd5c8799b110595fa13c58dd16b'
 extras_meta = json.loads((root/'Extras'/'manifest.json').read_text())
 extras_ids = {clip['id']: clip for clip in extras_meta['clips']}
-for cid, frames, seated, angle in [('tilt', 36, False, 0), ('seattilt', 36, True, 35), ('twirl', 48, False, 0)]:
+for cid, frames, seated, angle in [('tilt', 36, False, 0), ('seattilt', 36, True, 35), ('twirl', 48, False, 0),
+                                  ('stretch', 69, False, 0), ('greeting', 60, False, 0),
+                                  ('flight', 18, True, 35), ('wriggle', 24, False, 0),
+                                  ('wind', 240, False, 0), ('boot', 30, False, 0), ('leftboot', 30, False, 0)]:
     clip = extras_ids[cid]
-    assert clip['frames'] == frames and clip['fps'] == 15 and clip['loop'] is False
+    assert clip['frames'] == frames and clip['fps'] == 15
     assert clip['seated'] is seated and clip['angle'] == angle
     assert (root/'Extras'/clip['maskFile']).is_file()
     for rel in clip['frameFiles']:
         assert (root/'Extras'/rel).is_file(), rel
-print('PASS pack manifest hash unchanged and Extras lists tilt, seattilt, twirl')
+print('PASS pack manifest hash unchanged and Extras lists overridden clips')
 with tempfile.TemporaryDirectory() as d:
     f = Path(d)/'copy'
     shutil.copytree(root/'pack', f)

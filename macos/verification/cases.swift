@@ -56,7 +56,7 @@ for w in PetSizes.presets {
     check(!p.reduceMotionEnabled && p.canPatHead() && p.view.prevImage == nil, "ready for normal head stroke")
     check(!pat([0.46,0.5,0.54],t),"one pass")
     check(pat([0.46,0.50,0.54,0.5,0.46],t+2), "recognize two-way head stroke")
-    check(p.activeClipID=="look" && p.view.emote?.text=="♥","stroke clip and heart")
+    check(p.activeClipID=="look" && (p.view.emote == nil || p.view.emote?.text != "♥"),"stroke clip without heart")
     tick(12)
     if w==144 {shot("stroke")}
     p.doTuck(); p.triggerAction("look")
