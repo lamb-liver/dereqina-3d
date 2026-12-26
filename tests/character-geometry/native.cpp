@@ -19,6 +19,13 @@ static Rect bounds(HWND w) {
 }
 struct Probe : WinHost {
     double clock=100;
+    bool batch=false, dirty=false;
+    void place(Rect r) override { if(!batch) WinHost::place(r); }
+    void requestRedraw() override {
+        if(batch) dirty=true;
+        else WinHost::requestRedraw();
+    }
+    int buttons() override {return 0;}
     void syncChrome() override {} // No tray or pointer-driven overlays.
     HWND ledge=nullptr,cover=nullptr;
     std::string configDir() override {return U(exeDir()+L"\\probe-"+std::to_wstring(GetCurrentProcessId()));}
@@ -174,6 +181,8 @@ static void perch(Probe& h,Rect area,bool live) {
     p.seat.reset();
 }
 
+#include "gait.hpp"
+
 int main(int argc,char** argv) try {
     setbuf(stdout,nullptr);
     require(SetProcessDpiAwarenessContext(DPI_AWARENESS_CONTEXT_PER_MONITOR_AWARE_V2),"DPI");
@@ -203,7 +212,9 @@ int main(int argc,char** argv) try {
     ShowWindow(app.panel,SW_SHOWNOACTIVATE);
     Rect area=p.screen.visible;
     printf("screens=%zu scale=%.3f work=%.0fx%.0f right=%d\n",h.screens().size(),p.screen.scale,area.w,area.h,p.pack.hasRightGait());
-    for(int width:{108,144,216}) {
+    if(argc==2 && std::string(argv[1]).find("gait")==0) {
+        testGait(h,area,argv[1],fraction);
+    } else for(int width:{108,144,216}) {
         p.widthPt=width;
         bool live=argc==2 && std::string(argv[1])=="live";
         double safe=std::max(0.,std::floor(fraction*p.panelW())-std::ceil(4*p.screen.scale));
