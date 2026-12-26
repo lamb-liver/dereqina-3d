@@ -1,15 +1,32 @@
+<div align="center">
+
+<img src="docs/實測/wave-3.png" width="104" alt="德蕾琪娜向你揮手">
+
 # 德蕾琪娜桌寵
+
+**Dracaene Sunbringer Desktop Pet**
+
+[![最新正式版](https://img.shields.io/github/v/release/lamb-liver/dereqina-3d?label=Release&color=41644a)](https://github.com/lamb-liver/dereqina-3d/releases/latest)
+[![支援 macOS、Windows 和 Linux](https://img.shields.io/badge/macOS%20%C2%B7%20Windows%20%C2%B7%20Linux-364152)](#install)
+[![累計下載次數](https://img.shields.io/github/downloads/lamb-liver/dereqina-3d/total?label=Downloads)](https://github.com/lamb-liver/dereqina-3d/releases)
+[![CI 狀態](https://github.com/lamb-liver/dereqina-3d/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/lamb-liver/dereqina-3d/actions/workflows/ci.yml)
+
+</div>
 
 把《絕區零》的德蕾琪娜・挽晝（Dracaene Sunbringer）拖到視窗上緣，等導引線出現再放手，她就會坐在窗沿陪你。點點她的貝雷帽，或讓她在遊戲電量回滿時提醒你。
 
-**[下載最新版](https://github.com/lamb-liver/dereqina-3d/releases/latest)** · [安裝與系統需求](#install) · [自訂台詞](#dialogue) · [HoYoLAB 與隱私](#privacy) · [常見問題](#help)
+**[下載與安裝](#install)** · [最近更新](#updates) · [效能實測](#performance) · [自訂台詞](#dialogue) · [角色包](#pack) · [HoYoLAB 與隱私](#privacy) · [常見問題](#help)
 
 > 本專案是免費、非商業的《絕區零》同人創作，與官方無關。<br>
 > [MIT 授權](LICENSE)僅涵蓋本專案有權授權的原創程式碼，角色及美術素材除外。[完整權利聲明與聯絡方式](#rights)
 
-![德蕾琪娜走路、滑鼠懸停顯示工具列，點衣服後揮手並說話](docs/desktop-macos.gif)
+<div align="center">
 
-*macOS v0.9.6 實機錄製，約 14 秒。畫面只保留桌寵與滑鼠。*
+<img src="docs/desktop-macos.gif" width="520" alt="德蕾琪娜走路，滑鼠靠近時顯示工具列，點衣服後揮手並說話">
+
+*macOS v0.9.6 實機錄製，約 14 秒。新版已更新揮手動作，對話氣泡只顯示文字。*
+
+</div>
 
 ## 第一次見面，試試這三個動作
 
@@ -19,11 +36,13 @@
 | 輕點貝雷帽 | 稍等一下，她可能會聊起自己的帽子 | 「你是在看我的帽子嗎？」 |
 | 點一下左靴，再試試右靴 | 左右腳各有自己的反應，也有共用台詞 | 「要往左邊走嗎？」 |
 
-雙擊同一部位，她會伸個懶腰。兩句對話至少間隔 **6 秒**，並避開最近三句。氣泡不會擋住滑鼠。開啟安靜陪伴或穿透時、角色正在避讓或身旁空間不足時，互動台詞會略過，提醒照常顯示。
+雙擊同一部位，她會伸個懶腰。她偶爾也會主動和你打招呼。
 
 <details>
-<summary>連點、拖曳和早安問候怎麼觸發？</summary>
+<summary>什麼時候會說話？連點、拖曳和早安問候怎麼觸發？</summary>
 
+- 兩句對話至少間隔 **6 秒**，並避開最近三句。氣泡不會擋住滑鼠。
+- 開啟安靜陪伴或穿透時、角色正在避讓或身旁空間不足時，互動台詞會略過，提醒照常顯示。
 - 3 秒內單擊同一部位，從第三次起，可能出現不同的回應。雙擊仍會伸懶腰。
 - 抓起、掙扎、抓久了和放下各有台詞。一次拖曳只說一句，已經說過就不補播。拖到窗沿時，若還沒說話，會優先使用坐穩的台詞。
 - 早上 06:00–10:59 第一次見面會打招呼，同一天重開不重播。離開後回來若碰上提醒，會先顯示提醒。
@@ -33,27 +52,27 @@
 
 ## 在桌面上陪你
 
-- **《絕區零》電量提醒**　手動輸入目前電量，就能離線估算回滿時間。想同步遊戲內的電量，可選用 [HoYoLAB 連動](#privacy)。日常陪伴、休息和喝水提醒都不需要帳號。
-- **工作時讓滑鼠穿過角色**　滑鼠靠近約 0.3 秒就會顯示工具列。開啟穿透後，可以直接點她身後的視窗。遊戲或全螢幕時也能自動避讓。
-- **動作與對話**　[v0.9.6](https://github.com/lamb-liver/dereqina-3d/releases/tag/v0.9.6) 新增站姿歪頭、坐姿歪頭和繞側髮，共 29 個動作 ID，含方向與姿勢變體。早上第一次見面、離開後回來、摸頭或拖起她，都可能看到不同的對話氣泡。
-- **個人化**　可以改寫[對話台詞](#dialogue)、載入[自備影格包](#pack)，或指定全域快捷鍵。快捷鍵預設留空，註冊成功後才會顯示在選單上。
+| 拖起她 | 坐上窗沿 | 晃晃腳 | 起身 |
+| :---: | :---: | :---: | :---: |
+| <img src="docs/實測/p-drop-0.png" width="138" alt="拖起角色"> | <img src="docs/實測/perch-end.png" width="138" alt="坐在窗沿"> | <img src="docs/實測/swing1.png" width="138" alt="坐著晃腳"> | <img src="docs/實測/rise.png" width="138" alt="從窗沿起身"> |
 
-### 切換角色包
+*揮手與窗沿畫面取自[早期 3D 版實機截圖](docs/實機與需求.md)。*
 
-右鍵選「角色包 → 打開角色包資料夾」，放入解壓後的資料夾。確認裡面直接看得到 `manifest.json`，再回到「角色包」選擇角色。一次顯示一位，隨時可以切回德蕾琪娜。[查看各平台路徑與格式](docs/character-pack.md)
-
-**[v0.9.8](https://github.com/lamb-liver/dereqina-3d/releases/tag/v0.9.8)**　Windows 支援中文路徑，收起後暫停動畫更新，保留提醒和自動恢復。這版也保留內海字體，並減少待機影格的記憶體用量和縮放運算。扭動與吹風改用新的重渲染影格；有台詞時只顯示文字，沒有對話的反應仍保留符號。[Windows 效能實測](docs/windows-0.9.8-phase2.md)
+- **動作與對話**　她會散步、歪頭、繞側髮，偶爾伸個懶腰。內建 29 個動作，含方向與姿勢變體。摸摸她的頭，或離開一陣子再回來，都可能看到不同的問候。
+- **《絕區零》電量提醒**　輸入目前電量就能離線估算回滿時間，也可選用 [HoYoLAB 連動](#privacy)。休息和喝水提醒都不需要帳號。
+- **工作與遊戲**　滑鼠靠近約 0.3 秒就會顯示工具列。開啟穿透後，可以直接點她身後的視窗。玩遊戲或進入全螢幕時，她也能自動避讓。
+- **個人化**　可以改寫[對話台詞](#dialogue)、[切換角色包](#pack)，或指定全域快捷鍵。快捷鍵預設留空，註冊成功後才會顯示在選單上。
 
 <a id="install"></a>
 ## 下載與安裝
 
-到 [GitHub Releases](https://github.com/lamb-liver/dereqina-3d/releases/latest) 展開 **Assets**，下載對應平台的壓縮檔。更新前先結束舊版桌寵。
+點選下表的檔名即可下載 **v0.9.8**。更新前先結束舊版桌寵，再解壓完整的新版資料夾。
 
 | 系統需求與平台指南 | 下載檔案 | 解壓後啟動 |
 | --- | --- | --- |
-| [macOS 13 以上](macos/README.md) · Apple Silicon | `Dereqina3D-macOS-arm64-0.9.8.zip` | 將 `德蕾琪娜3D.app` 移到「應用程式」後開啟 |
-| [Windows 10 1703 以上或 11](windows/README.md) · x64 | `DereqinaPet-windows-0.9.8.zip` | 解壓整個資料夾，保留同層的 `pack`、`Extras` 與 `fonts`，執行 `DereqinaPet.exe` |
-| [Linux](linux/README.md) · X11 | `dereqina-pet-linux-0.9.8.tar.gz` | 保留同層資源，在解壓目錄執行 `./dereqina-pet` |
+| [macOS 13 以上](macos/README.md) · Apple Silicon | [Dereqina3D-macOS-arm64-0.9.8.zip](https://github.com/lamb-liver/dereqina-3d/releases/download/v0.9.8/Dereqina3D-macOS-arm64-0.9.8.zip) | 將 `德蕾琪娜3D.app` 移到「應用程式」後開啟 |
+| [Windows 10 1703 以上或 11](windows/README.md) · x64 | [DereqinaPet-windows-0.9.8.zip](https://github.com/lamb-liver/dereqina-3d/releases/download/v0.9.8/DereqinaPet-windows-0.9.8.zip) | 解壓整個資料夾，保留同層的 `pack`、`Extras` 與 `fonts`，執行 `DereqinaPet.exe` |
+| [Linux](linux/README.md) · X11 | [dereqina-pet-linux-0.9.8.tar.gz](https://github.com/lamb-liver/dereqina-3d/releases/download/v0.9.8/dereqina-pet-linux-0.9.8.tar.gz) | 保留同層資源，在解壓目錄執行 `./dereqina-pet` |
 
 macOS 版採臨時簽章，未經 Apple 公證。Windows 和 Linux 版未簽章，Windows SmartScreen 可能顯示警告。Linux 需要 X11，Wayland 工作階段需提供 XWayland。
 
@@ -61,7 +80,7 @@ macOS 版採臨時簽章，未經 Apple 公證。Windows 和 Linux 版未簽章�
 <details>
 <summary>如何核對下載檔？macOS 無法驗證開發者時怎麼辦？</summary>
 
-解壓前可用 macOS 的 `shasum -a 256 "檔名"`、Linux 的 `sha256sum "檔名"` 或 PowerShell 的 `Get-FileHash "檔名" -Algorithm SHA256`，對照發行頁該檔案的 SHA-256。若不符請停止。雜湊只能確認檔案一致，仍須確認下載來源。
+解壓前可用 macOS 的 `shasum -a 256 "檔名"`、Linux 的 `sha256sum "檔名"` 或 PowerShell 的 `Get-FileHash "檔名" -Algorithm SHA256`，對照[發行頁](https://github.com/lamb-liver/dereqina-3d/releases/tag/v0.9.8)該檔案的 SHA-256。若不符請停止。雜湊只能確認檔案一致，仍須確認下載來源。
 
 若 macOS 無法驗證開發者，請先核對來源與建置內容。只有在確定信任這份 App 時，才依 [Apple 開啟 App 的說明](https://support.apple.com/zh-tw/102445) 操作。
 
@@ -72,10 +91,35 @@ macOS 版採臨時簽章，未經 Apple 公證。Windows 和 Linux 版未簽章�
 
 </details>
 
-<a id="dialogue"></a>
-## 自訂台詞
+<a id="updates"></a>
+<details>
+<summary><strong>最近更新 · v0.9.8</strong></summary>
 
-右鍵點角色，選「對話台詞」→「開啟台詞檔…」。德蕾琪娜首次開啟時會建立含內建台詞的純文字檔。每行一句，直接改寫或新增，行首加 `#` 可停用。儲存後選「重新載入台詞」。
+- 更新揮手、扭動和吹風動作。對話氣泡使用內海字體，有台詞時只顯示文字，沒有台詞的反應仍保留符號。
+- Windows 支援中文路徑，修正雙螢幕桌面誤觸全螢幕避讓，以及滑鼠移到懸浮工具列時按不到「⋯」的問題。
+- 減少待機影格的記憶體用量和縮放運算。Windows 收起角色後暫停動畫，保留提醒和自動恢復。
+
+[本版完整變更](https://github.com/lamb-liver/dereqina-3d/compare/v0.9.7...v0.9.8) · [發行紀錄](https://github.com/lamb-liver/dereqina-3d/releases) · [Windows 效能實測](#performance)
+
+</details>
+
+<a id="performance"></a>
+## Windows 效能實測
+
+| 使用情境 | 量測結果 | 測試條件 |
+| --- | --- | --- |
+| 駐足待機 | 私有記憶體約 **96 MiB** | [第一階段](docs/windows-0.9.8.md)兩次量測，每次約 6 秒 |
+| 駐足待機 | 程序每秒平均使用 **12.49 毫秒 CPU 時間**，約占全機 **0.062%** | [第二階段](docs/windows-0.9.8-phase2.md)三組測試，每組 15 秒 |
+| 收起角色 | 動畫計時與畫面更新均為 **0 次**，背景活動檢查 **8 次** | [第二階段](docs/windows-0.9.8-phase2.md)每組觀察 8 秒 |
+
+以上為 v0.9.8 開發期間的分階段短測。第二階段使用 Windows 11、20 個邏輯處理器、平衡電源模式、125% 顯示縮放和 180 × 195 畫布。行走時的用量與長時間耗電尚未量測。
+
+<a id="dialogue"></a>
+## 自訂台詞與角色包
+
+### 改寫台詞
+
+右鍵點角色，選「對話台詞」→「開啟台詞檔…」。第一次為德蕾琪娜開啟台詞檔時，程式會建立一份含內建台詞的純文字檔。每行一句，直接改寫或新增，行首加 `#` 可停用。儲存後選「重新載入台詞」。
 
 ```text
 head|*|嗯？怎麼了？
@@ -92,12 +136,19 @@ general|night|夜深了，早點休息吧。
 
 - 部位與動作可填 `beret`、`head`、`shoulder`、`coat`、`leftShoe`、`rightShoe`、`shoe`、`pat`、`lift`、`struggle`、`hold`、`drop`、`perch`、`repeat`。問候與提醒可填 `morning`、`return`、`rest`、`water`、`zzzBattery`、`full`。左右靴共用的備用句填 `shoe`，一般備用句填 `general`。`repeat` 只在同區 3 秒內第三次單擊起使用。`struggle` 只在抓起那句沒說出、而且還沒抓滿 6 秒時使用。`hold` 只在抓住滿 6 秒後使用。`return` 用在離開後回來。
 - 時段可填 `*`（不限）、`morning`（06:00–10:59）、`day`（11:00–17:59）、`evening`（18:00–22:59）、`night`（23:00–05:59）。台詞不能含半形直線或控制字元，每句最多 96 位元組，約 32 個中文字，整份檔案最多 64 KiB。
-- 自訂檔整份取代內建清單。建議保留多句一般台詞，若符合條件的句子都在最近三句內，該次不顯示。缺檔、格式錯誤或沒有啟用的句子時，整份改用內建台詞，原檔保留。
+- 自訂檔整份取代內建清單。建議保留多句一般台詞，若符合條件的句子都在最近三句內，該次不顯示。缺檔、格式錯誤或沒有啟用的句子時，會回到該角色的預設台詞，原檔保留。
 - 選「恢復內建台詞」後，重開仍使用內建句。要再使用自訂檔，選「重新載入台詞」。台詞僅存本機，更新或回退版本都保留原檔。舊的自訂檔若沒有 `beret`、`repeat`、`struggle`、`hold` 或 `return`，對應情況會改用一般句。
 
 德蕾琪娜的檔案位置為 macOS 的 `~/Library/Application Support/Dereqina3D/dialogue.txt`、Windows 的 `%APPDATA%\DereqinaPet\dialogue.txt` 或 Linux 的 `~/.config/dereqina-pet/dialogue.txt`（依 `XDG_CONFIG_HOME` 調整）。
 
 </details>
+
+<a id="pack"></a>
+### 切換角色包
+
+右鍵選「角色包 → 打開角色包資料夾」，放入解壓後的資料夾。確認裡面直接看得到 `manifest.json`，再回到「角色包」選擇角色。一次顯示一位，隨時可以切回德蕾琪娜。[查看各平台路徑與格式](docs/character-pack.md)
+
+外部角色包各自保存自訂台詞。沒有可用台詞時，該角色會保持安靜。
 
 <a id="privacy"></a>
 ## HoYoLAB 與隱私
@@ -136,10 +187,8 @@ macOS 版不要求螢幕錄製權限。桌寵沒有遙測或自動上傳截圖�
 **無法點選**<br>
 多半是滑鼠穿透仍生效。再啟動一次程式選「恢復互動」，或從選單列／系統匣關閉穿透。規則造成的穿透，需先改規則或離開該 App。
 
-<a id="pack"></a>
-
-**外部影格包載入失敗**<br>
-載入失敗時會保留目前角色。可重新選擇，或回到內建素材。[查看影格包規格](docs/render-spec.md#影格包)。
+**外部角色包載入失敗**<br>
+載入失敗時會保留目前角色。請先檢查[角色包資料夾](#pack)，再重新選取。[查看影格包規格](docs/render-spec.md#影格包)。
 
 <details>
 <summary>自備影格包的必要動作與載入條件</summary>
