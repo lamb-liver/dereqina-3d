@@ -87,6 +87,49 @@ struct Run {
     int stopIndex=-1;
 };
 
+static void requestTurn(Probe& h,Rect area,double destination,bool moving,bool trial,Run& r) {
+    auto& p=h.app->pet;
+    double before=bounds(h.app->panel).x;
+    const double sign=p.facingLeft?-1:1,speed=p.strideSpeed();
+    int phase=p.shownIndex%9;
+    double lastFoot=before+(moving?sole(p):0);
+    if(trial && moving) p.position.x=before;
+    require(p.planWalk(destination,area,h.clock),"reverse request");
+    if(moving) {
+        // At the last central stance the mask-only match can put
+        // the shoe behind its contact point. Prefer a nearby pose
+        // with the same foot at the same world position.
+        if(trial && phase>0 && phase<=5) {
+            int best=p.shownIndex;
+            for(int i=std::max(1,p.shownIndex-2);i<=std::min(9,p.shownIndex+2);i++) {
+                if(std::abs(before+sole(p,false,301,i)-lastFoot) <
+                   std::abs(before+sole(p,false,301,best)-lastFoot)) best=i;
+            }
+            if(best!=p.shownIndex) {
+                p.frameIndex=p.shownIndex=p.phaseOffset=best;
+                p.clipTime=best/15.;
+                p.gaitClipTime=best*2;
+            }
+        }
+        r.stopIndex=p.shownIndex;
+        auto distance=[&](bool trailing) {
+            return std::abs(bounds(h.app->panel).x+sole(p,trailing)-lastFoot);
+        };
+        if(trial) {
+            // Bound any pose correction by one normal tick. Do not
+            // pull the character toward the abandoned destination.
+            double local=sole(p,distance(true)<distance(false));
+            double limit=speed/30;
+            double expected=gaitTravel("stop",2*p.shownIndex)*speed/(30*.19);
+            double adjust=sole(p,false,301,0)-sole(p)-sign*expected;
+            p.position.x=clampd(before+clampd(lastFoot-before-local-clampd(adjust,-1.5,1.5),-limit,limit),
+                area.x,area.maxX()-p.panelW());
+            presentStep(h);
+        }
+        r.transition=std::min(distance(false),distance(true));
+    }
+}
+
 static Run reverseRun(Probe& h,Rect area,bool left,int at,bool trial,bool live,double overhang=0) {
     auto& p=h.app->pet;
     h.batch=false;
@@ -126,44 +169,8 @@ static Run reverseRun(Probe& h,Rect area,bool left,int at,bool trial,bool live,d
                 require(std::abs(expected-before)<=1,"missed edge");
                 reached=true;
             }
-            int phase=p.shownIndex%9;
-            double lastFoot=before+(at>=0?sole(p):0);
-            if(trial && at>=0) p.position.x=before;
-            require(p.planWalk(centre-sign*speed*1.8,area,h.clock),"reverse request");
+            requestTurn(h,area,centre-sign*speed*1.8,at>=0,trial,r);
             requested=true;
-            if(at>=0) {
-                // At the last central stance the mask-only match can put
-                // the shoe behind its contact point. Prefer a nearby pose
-                // with the same foot at the same world position.
-                if(trial && phase>0 && phase<=5) {
-                    int best=p.shownIndex;
-                    for(int i=std::max(1,p.shownIndex-2);i<=std::min(9,p.shownIndex+2);i++) {
-                        if(std::abs(before+sole(p,false,301,i)-lastFoot) <
-                           std::abs(before+sole(p,false,301,best)-lastFoot)) best=i;
-                    }
-                    if(best!=p.shownIndex) {
-                        p.frameIndex=p.shownIndex=p.phaseOffset=best;
-                        p.clipTime=best/15.;
-                        p.gaitClipTime=best*2;
-                    }
-                }
-                r.stopIndex=p.shownIndex;
-                auto distance=[&](bool trailing) {
-                    return std::abs(bounds(h.app->panel).x+sole(p,trailing)-lastFoot);
-                };
-                if(trial) {
-                    // Bound any pose correction by one normal tick. Do not
-                    // pull the character toward the abandoned destination.
-                    double local=sole(p,distance(true)<distance(false));
-                    double limit=speed/30;
-                    double expected=gaitTravel("stop",2*p.shownIndex)*speed/(30*.19);
-                    double adjust=sole(p,false,301,0)-sole(p)-sign*expected;
-                    p.position.x=clampd(before+clampd(lastFoot-before-local-clampd(adjust,-1.5,1.5),-limit,limit),
-                        area.x,area.maxX()-p.panelW());
-                    presentStep(h);
-                }
-                r.transition=std::min(distance(false),distance(true));
-            }
         }
         h.frame(live);
         if(trial) presentStep(h);

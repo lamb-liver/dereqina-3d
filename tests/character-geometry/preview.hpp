@@ -1,0 +1,163 @@
+#pragma once
+
+// A single preview panel and a modeless controller. Commands are applied
+// between ticks, so a resize cannot invalidate a clip during rendering.
+struct Preview {
+    WinApp app;
+    Probe host;
+    Rect work;
+    HWND dialog=nullptr;
+    double fraction=0,pending=-1,last=0;
+    bool paused=false,restart=true,manual=false,left=false,done=false;
+    int route=0;
+    std::wstring status;
+
+    void message(std::wstring text) {
+        if(status==text) return;
+        status=text;
+        SetDlgItemTextW(dialog,101,status.c_str());
+    }
+    void init() {
+        gApp=&app;
+        app.host.app=host.app=&app;
+        auto& p=app.pet;
+        p.host=&host;
+        p.platform=Safety::Platform::Windows;
+        require(p.loadPack(U(exeDir()+L"\\pack"),U(exeDir()+L"\\Extras")),"pack / Extras");
+        require(p.pack.specCount()==29 && p.pack.hasRightGait(),"v0.9.8 pack");
+        fraction=margin(p);
+        p.seenIntro=true;
+        p.start(host.clock);
+        p.mode=CompanionMode::Free;
+        p.nextLifeAt=p.nextVisitAt=1e18;
+        p.approachCursor=p.avoidFullscreen=p.seekSill=false;
+        p.pinned=true;
+        work=p.screen.visible;
+        app.panel=makeLayered(L"DereqinaCPanel",L"C",DefWindowProcW);
+        require(app.panel,"panel");
+        setTransparent(app.panel,true);
+        ShowWindow(app.panel,SW_SHOWNOACTIVATE);
+    }
+    void reset() {
+        auto& p=app.pet;
+        route=int(SendDlgItemMessageW(dialog,102,CB_GETCURSEL,0,0));
+        int widths[]={108,144,216};
+        p.widthPt=widths[std::clamp(int(SendDlgItemMessageW(dialog,103,CB_GETCURSEL,0,0)),0,2)];
+        p.cancelPendingTurn();
+        p.rest(host.clock);
+        host.batch=IsDlgButtonChecked(dialog,104)!=BST_CHECKED;
+        double extra=route && host.batch?std::max(0.,std::floor(fraction*p.panelW())-std::ceil(4*p.screen.scale)):0;
+        p.screen.visible={work.x-extra,work.y,work.w+2*extra,work.h};
+        auto area=p.screen.visible;
+        double speed=p.strideSpeed(),maxX=area.maxX()-p.panelW();
+        left=route==1;
+        double start=route?(left?area.x+speed*3.6+.01:maxX-speed*3.6-.01):area.midX()-p.panelW()/2;
+        p.position={start,p.floorOrigin(work),p.panelW(),p.panelH()};
+        p.facingLeft=left;
+        p.previousTime=host.clock;
+        p.prevShown=nullptr;
+        host.WinHost::place(p.position);
+        require(p.planWalk(left?area.x:maxX,area,host.clock),"screen size");
+        host.dirty=true;
+        if(host.batch) presentStep(host);
+        pending=-1;
+        paused=manual=restart=false;
+        SetDlgItemTextW(dialog,106,L"暫停");
+        last=mono();
+    }
+    void step() {
+        auto& p=app.pet;
+        if(restart) reset();
+        double now=mono(),dt=std::clamp(now-last,0.,.066);
+        last=now;
+        if(paused) { message(L"已暫停"); return; }
+        Rect area=p.screen.visible;
+        if(!p.walking() && !p.deferredWalk) {
+            left=!left;
+            pending=-1;
+            manual=false;
+            require(p.planWalk(left?area.x:area.maxX()-p.panelW(),area,host.clock),"next leg");
+        }
+        if(p.state==PetState::Walk && !p.deferredWalk) {
+            double progress=(p.position.midX()-area.midX())*(left?-1:1);
+            bool home=route && left!=(route==1);
+            if(pending<0 && (manual || (!route && progress>=p.strideSpeed() && p.shownIndex%9>=6)
+                    || (home && p.walkElapsed>=1.2))) pending=host.clock;
+            if(pending>=0 && (!host.batch || p.shownIndex%9<6 || host.clock-pending>=.25)) {
+                double destination=left?area.maxX()-p.panelW():area.x;
+                if(std::abs(destination-p.position.x)>p.strideSpeed()*1.2+2) {
+                    Run metrics;
+                    requestTurn(host,area,destination,true,host.batch,metrics);
+                    left=!left;
+                    pending=-1;
+                    manual=false;
+                }
+            }
+        }
+        host.clock+=dt;
+        p.tick();
+        if(host.batch) presentStep(host);
+        std::wstring label=host.batch?L"C 線優化    ":L"原版對照    ";
+        if(manual || pending>=0) label+=L"準備反向";
+        else if(p.state==PetState::StopWalk) label+=L"收步";
+        else if(p.state==PetState::StartWalk) label+=L"起步";
+        else if(p.state==PetState::Walk) label+=p.facingLeft?L"←  向左走":L"向右走  →";
+        else label+=L"折返";
+        message(label);
+    }
+};
+
+static INT_PTR CALLBACK controller(HWND w,UINT msg,WPARAM wp,LPARAM lp) {
+    auto d=reinterpret_cast<Preview*>(GetWindowLongPtrW(w,DWLP_USER));
+    if(msg==WM_INITDIALOG) {
+        SetWindowLongPtrW(w,DWLP_USER,lp);
+        for(auto item:{L"途中折返",L"靠左邊折返",L"靠右邊折返"})
+            SendDlgItemMessageW(w,102,CB_ADDSTRING,0,LPARAM(item));
+        for(auto item:{L"小",L"中",L"大"}) SendDlgItemMessageW(w,103,CB_ADDSTRING,0,LPARAM(item));
+        SendDlgItemMessageW(w,102,CB_SETCURSEL,0,0);
+        SendDlgItemMessageW(w,103,CB_SETCURSEL,1,0);
+        return TRUE;
+    }
+    if(!d) return FALSE;
+    if(msg==WM_CLOSE) {d->done=true; return TRUE;}
+    if(msg!=WM_COMMAND) return FALSE;
+    switch(LOWORD(wp)) {
+        case IDCANCEL:d->done=true;break;
+        case 102:case 103:if(HIWORD(wp)==CBN_SELCHANGE) d->restart=true;break;
+        case 104:case 107:d->restart=true;break;
+        case 105:d->manual=true;d->paused=false;SetDlgItemTextW(w,106,L"暫停");break;
+        case 106:d->paused=!d->paused;SetDlgItemTextW(w,106,d->paused?L"繼續":L"暫停");break;
+        default:return FALSE;
+    }
+    return TRUE;
+}
+int WINAPI wWinMain(HINSTANCE instance,HINSTANCE,PWSTR,int) try {
+    HANDLE mutex=CreateMutexW(nullptr,TRUE,L"Local\\Dereqina3D");
+    if(!mutex || GetLastError()==ERROR_ALREADY_EXISTS) {
+        MessageBoxW(nullptr,L"請先結束正在執行的桌寵或測試版，再開啟預覽。",L"C 線步態預覽",MB_OK);
+        return 2;
+    }
+    Preview d;
+    d.dialog=CreateDialogParamW(instance,MAKEINTRESOURCEW(100),nullptr,controller,LPARAM(&d));
+    require(d.dialog,"controller");
+    ShowWindow(d.dialog,SW_SHOWNOACTIVATE);
+    UpdateWindow(d.dialog);
+    d.init();
+    while(!d.done) {
+        MSG msg;
+        while(PeekMessageW(&msg,nullptr,0,0,PM_REMOVE)) {
+            if(!IsDialogMessageW(d.dialog,&msg)) {TranslateMessage(&msg); DispatchMessageW(&msg);}
+        }
+        if(d.done) break;
+        if(d.restart || mono()-d.last>=.032) d.step();
+        MsgWaitForMultipleObjects(0,nullptr,FALSE,d.paused?250:33,QS_ALLINPUT);
+    }
+    DestroyWindow(d.app.panel);
+    DestroyWindow(d.dialog);
+    ReleaseMutex(mutex);
+    CloseHandle(mutex);
+    return 0;
+} catch(const std::exception& e) {
+    MessageBoxW(nullptr,W(e.what()).c_str(),L"無法啟動步態預覽",MB_ICONERROR);
+    return 1;
+}

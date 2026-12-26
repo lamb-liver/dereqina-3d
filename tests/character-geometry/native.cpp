@@ -183,6 +183,9 @@ static void perch(Probe& h,Rect area,bool live) {
 
 #include "gait.hpp"
 
+#ifdef C_PREVIEW
+#include "preview.hpp"
+#else
 int main(int argc,char** argv) try {
     setbuf(stdout,nullptr);
     require(SetProcessDpiAwarenessContext(DPI_AWARENESS_CONTEXT_PER_MONITOR_AWARE_V2),"DPI");
@@ -233,3 +236,4 @@ int main(int argc,char** argv) try {
     fprintf(stderr,"FAIL %s\n",e.what());
     return 1;
 }
+#endif
