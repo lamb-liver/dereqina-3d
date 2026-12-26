@@ -48,6 +48,14 @@ enum CompanionSchedule {
 
     private static let frameTolerance = 0.003
 
+    // An external pack authors its held loop at the declared rate. Only the
+    // bundled loop has a second, slower performance after the initial reaction.
+    static func heldFrame(time: Double, fps: Double, frames: Int, level: Int?, external: Bool) -> Int {
+        let seconds = external ? time + frameTolerance : min(time, 2.4) + max(0, time - 2.4) * 0.36
+        let count = level == nil ? frames : 24
+        return (level ?? 0) * 24 + Int(seconds * fps) % count
+    }
+
     // When a 30 Hz blend ends halfway through a pose, starting a full 15 Hz
     // interval here would keep that pose on screen for 100 ms.
     static func firstRestDelay(time: Double) -> Double {
