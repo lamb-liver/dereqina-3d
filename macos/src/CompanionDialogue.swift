@@ -28,8 +28,10 @@ extension Companion3D {
 
     func loadDialoguePreferences(from url: URL? = nil) {
         dialogue.restore()
+        packDialogueWarning = pack?.dialogueWarning ?? ""
         if PetRuntime.defaults.bool(forKey: dialoguePreferenceKey) { return }
         _ = dialogue.load(url ?? dialogueURL)
+        if !dialogue.loadIssue.isEmpty { packDialogueWarning = dialogue.loadIssue }
     }
 
     private func dialogueNotice(_ message: String, error: Bool = false) {
@@ -59,11 +61,14 @@ extension Companion3D {
         let loaded = dialogue.load(dialogueURL)
         PetRuntime.defaults.set(false, forKey: dialoguePreferenceKey)
         let message = dialogue.usingCustom ? "已載入自訂台詞" : "尚未填寫自訂台詞"
-        dialogueNotice(loaded ? message : "台詞檔缺少或格式有誤，已回到角色預設", error: !loaded)
+        packDialogueWarning = dialogue.loadIssue.isEmpty ? (pack?.dialogueWarning ?? "") : dialogue.loadIssue
+        let reason = dialogue.loadIssue.isEmpty ? "缺少 dialogue.txt" : dialogue.loadIssue
+        dialogueNotice(loaded ? message : reason + "，已回到角色預設", error: !loaded)
     }
 
     @objc func restoreDialogue() {
         dialogue.restore()
+        packDialogueWarning = pack?.dialogueWarning ?? ""
         PetRuntime.defaults.set(true, forKey: dialoguePreferenceKey)
         dialogueNotice("已恢復角色預設台詞，自訂檔仍保留")
     }

@@ -224,6 +224,7 @@ void PetPack::adopt(PetPack& other) {
     hitZones = other.hitZones;
     characterZones = std::move(other.characterZones);
     packDialogue = std::move(other.packDialogue);
+    dialogueWarning = std::move(other.dialogueWarning);
     hasPoses = other.hasPoses;
     error = std::move(other.error);
     croppedFrames = std::move(other.croppedFrames);
@@ -344,7 +345,12 @@ bool PetPack::load(const std::string& packDir, const std::string& extrasDir) {
     }
     {
         std::vector<uint8_t> dialogueBytes;
-        if (readFile(joinPath(packDir, "dialogue.json"), dialogueBytes, 65536)) {
+        dialogueWarning.clear();
+        auto file = joinPath(packDir, "dialogue.json");
+        std::error_code ec;
+        auto status = std::filesystem::symlink_status(std::filesystem::u8path(file), ec);
+        if (std::filesystem::exists(status)) dialogueWarning = "dialogue.json 無法讀取或沒有有效台詞";
+        if (std::filesystem::is_regular_file(status) && readFile(file, dialogueBytes, 65536)) {
             try {
                 Json j = parseJson(std::string(dialogueBytes.begin(), dialogueBytes.end()));
                 std::string rows;
@@ -378,6 +384,7 @@ bool PetPack::load(const std::string& packDir, const std::string& extrasDir) {
                     }
                 }
                 packDialogue = rows;
+                if (!rows.empty()) dialogueWarning.clear();
             } catch (...) {
                 packDialogue.clear();
             }

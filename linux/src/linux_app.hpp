@@ -122,7 +122,35 @@ struct LinuxApp {
     int recoverFd = -1;
     bool passHotkeyLive = false, hideHotkeyLive = false;
     std::string hotkeyError;
-    std::vector<std::string> menuPackIds;
+    std::vector<PackListing> menuPacks;
+    guint packTimer = 0;
+    ~LinuxApp() { if (packTimer) g_source_remove(packTimer); }
+    void watchPack() {
+        if (packTimer) return;
+        packTimer = g_timeout_add(33, +[](gpointer data) -> gboolean {
+            auto* app = static_cast<LinuxApp*>(data);
+            app->pet.pollPack();
+            if (app->pet.packWorker.valid()) return G_SOURCE_CONTINUE;
+            app->packTimer = 0;
+            if (app->pet.manualPackPending) {
+                app->pet.manualPackPending = false;
+                if (!app->pet.packError.empty()) {
+                    GtkWidget* err = gtk_message_dialog_new(nullptr, GTK_DIALOG_MODAL, GTK_MESSAGE_ERROR,
+                        GTK_BUTTONS_NONE, "%s", Polish::packFallbackMessage(app->pet.packError).c_str());
+                    gtk_dialog_add_button(GTK_DIALOG(err), "回到內建素材", GTK_RESPONSE_ACCEPT);
+                    gtk_dialog_add_button(GTK_DIALOG(err), "關閉", GTK_RESPONSE_CANCEL);
+                    if (gtk_dialog_run(GTK_DIALOG(err)) == GTK_RESPONSE_ACCEPT) app->selectBuiltin();
+                    gtk_widget_destroy(err);
+                }
+            }
+            return G_SOURCE_REMOVE;
+        }, this);
+    }
+    void selectPack(const PackListing& item) {
+        pet.requestPack(item);
+        watchPack();
+    }
+    void selectBuiltin() { selectPack(pet.builtinListing()); }
 };
 
 struct LinuxHost : Host {

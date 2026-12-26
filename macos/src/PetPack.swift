@@ -144,7 +144,7 @@ private struct ClipSnapshot {
     }
 }
 
-// User-facing failures never echo filenames, clip IDs or underlying system errors.
+// Report relative pack paths without exposing absolute paths or system errors.
 enum PackFile: String {
     case manifest = "manifest.json", extras = "內建互動清單", frame = "PNG 影格", mask = "壓縮遮罩"
 
@@ -213,7 +213,7 @@ private final class PackReader {
         guard Polish.packPathSafe(rel), !rel.hasPrefix("/") else { throw PackIssue("檔案路徑必須相對於影格包") }
         let url = root.appendingPathComponent(rel).resolvingSymlinksInPath().standardizedFileURL
         guard url.path.hasPrefix(root.path + "/") else { throw PackIssue("檔案必須位於影格包內") }
-        let unavailable = PackIssue("\(kind.rawValue) 缺少或無法讀取，請確認資料夾與磁碟仍可用")
+        let unavailable = PackIssue("\(kind.rawValue) 缺少或無法讀取 · \(rel)")
         // Check and read the same open file. Never read past the reserved size plus one byte.
         let fd = open(url.path, O_RDONLY | O_CLOEXEC | O_NOFOLLOW | O_NONBLOCK)
         guard fd >= 0 else { throw unavailable }
@@ -289,6 +289,7 @@ final class PetPack {
     let hitZones: HitZones
     let characterZones: [CharacterZone]
     let packDialogue: String
+    let dialogueWarning: String
     // An uninterrupted round trip needs idle plus three clips per direction.
     // Custom packs and unrelated animation combinations keep the six-clip limit.
     static let gaitSet: Set<String> = ["idle","start","walk","stop","rightstart","rightwalk","rightstop"]
@@ -327,19 +328,25 @@ final class PetPack {
         return cache.count
     }
 
-    static func catalogInfo(at url: URL) -> (id: String, name: String)? {
+    private static func characterMetadata(at root: URL) -> [String:Any]? {
+        let file = root.appendingPathComponent("character.json")
+        guard let info = try? file.resourceValues(forKeys: [.isRegularFileKey, .isSymbolicLinkKey, .fileSizeKey]),
+              info.isRegularFile == true, info.isSymbolicLink != true, (info.fileSize ?? 0) <= 20000,
+              let bytes = try? Data(contentsOf: file), bytes.count <= 20000 else { return nil }
+        return try? JSONSerialization.jsonObject(with: bytes) as? [String:Any]
+    }
+
+    static func catalogInfo(at url: URL) -> (id: String?, name: String, version: String)? {
         let root = url.resolvingSymlinksInPath().standardizedFileURL
         let reader = PackReader(root: root)
         guard let data = try? reader.read("manifest.json", as: .manifest),
               let manifest = try? JSONSerialization.jsonObject(with: data) as? [String: Any],
               manifest["schema"] as? String == "dereqina-3d-pack-v1" else { return nil }
-        let file = root.appendingPathComponent("character.json")
-        guard let info = try? file.resourceValues(forKeys: [.isRegularFileKey, .isSymbolicLinkKey, .fileSizeKey]),
-              info.isRegularFile == true, info.isSymbolicLink != true, (info.fileSize ?? 0) <= 20000,
-              let bytes = try? Data(contentsOf: file),
-              let meta = try? JSONSerialization.jsonObject(with: bytes) as? [String: Any] else { return ("", "") }
+        guard let meta = characterMetadata(at: root) else { return (nil, "", "") }
         let name = meta["name"] as? String ?? ""
-        return (meta["id"] as? String ?? "", name.isEmpty ? (meta["label"] as? String ?? "") : name)
+        let id: String? = meta["id"] == nil ? nil : (meta["id"] as? String ?? "")
+        let legacy = id == "dereqina" && meta["hitZones"] is [String:Any] && meta["zones"] == nil
+        return (legacy ? nil : id, name.isEmpty ? (meta["label"] as? String ?? "") : name, meta["version"] as? String ?? "")
     }
 
     init(rootURL: URL) throws {
@@ -360,12 +367,10 @@ final class PetPack {
             else { throw PackIssue("manifest.json 格式、版本、尺寸、錨點或播放速率有誤") }
         guard m.clips.count <= 64 else { throw PackIssue("基礎清單超過 64 段動作") }
         manifest = m
-        let characterURL = rootURL.appendingPathComponent("character.json")
         var parsedZones: [CharacterZone] = []
         var parsedName = "德蕾琪娜"
         var parsedVersion = ""
-        if let data = try? Data(contentsOf: characterURL),
-           let object = try? JSONSerialization.jsonObject(with: data) as? [String: Any] {
+        if let object = Self.characterMetadata(at: rootURL) {
             let decodedId = object["id"] as? String ?? ""
             characterId = decodedId.isEmpty ? "dereqina" : decodedId
             var zones = HitZones()
@@ -440,7 +445,10 @@ final class PetPack {
         characterName = parsedName
         characterVersion = parsedVersion
         characterZones = parsedZones
-        packDialogue = Self.loadPackDialogue(rootURL.appendingPathComponent("dialogue.json"))
+        let file = rootURL.appendingPathComponent("dialogue.json")
+        packDialogue = Self.loadPackDialogue(file)
+        dialogueWarning = packDialogue.isEmpty && FileManager.default.fileExists(atPath: file.path)
+            ? "dialogue.json 無法讀取或沒有有效台詞" : ""
         var ids = Set<String>()
         for s in m.clips {
             guard !s.id.isEmpty, ids.insert(s.id).inserted else { throw PackIssue("片段名稱重複或空白") }
@@ -582,7 +590,9 @@ final class PetPack {
     }
 
     static func loadPackDialogue(_ url: URL) -> String {
-        guard let data = try? Data(contentsOf: url), data.count <= 65536,
+        guard let info = try? url.resourceValues(forKeys: [.fileSizeKey, .isRegularFileKey, .isSymbolicLinkKey]),
+              info.isRegularFile == true, info.isSymbolicLink != true, (info.fileSize ?? 0) <= 65536,
+              let data = try? Data(contentsOf: url), data.count <= 65536,
               let object = try? JSONSerialization.jsonObject(with: data) else { return "" }
         var rows: [String] = []
         func append(_ event: String, _ period: String, _ text: String) {

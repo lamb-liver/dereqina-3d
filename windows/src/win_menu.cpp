@@ -71,12 +71,18 @@ void showMenu(HWND hwnd) {
     HMENU packs = CreatePopupMenu();
     auto currentId = gApp->pet.currentPackId.empty() ? std::string("dereqina") : gApp->pet.currentPackId;
     AppendMenuW(packs, MF_STRING | (currentId == "dereqina" ? MF_CHECKED : 0), 100, L"德蕾琪娜");
-    gApp->menuPackIds = {"dereqina"};
+    gApp->menuPacks = {gApp->pet.builtinListing()};
+    for (const auto& note : {gApp->pet.packProgress, gApp->pet.packError, gApp->pet.dialogueError})
+        if (!note.empty()) AppendMenuW(packs, MF_STRING | MF_GRAYED, 0, W(note).c_str());
     int packCmd = 101;
     for (auto& pack : gApp->pet.listCharacterPacks()) {
+        if (!pack.problem.empty()) {
+            AppendMenuW(packs, MF_STRING | MF_GRAYED, 0, W(pack.problem).c_str());
+            continue;
+        }
         if (packCmd > 180) break;
-        gApp->menuPackIds.push_back(pack.id);
-        AppendMenuW(packs, MF_STRING | (currentId == pack.id ? MF_CHECKED : 0), packCmd++, W(pack.name).c_str());
+        gApp->menuPacks.push_back(pack);
+        AppendMenuW(packs, MF_STRING | (currentId == pack.id ? MF_CHECKED : 0), packCmd++, W(pack.title()).c_str());
     }
     AppendMenuW(packs, MF_SEPARATOR, 0, nullptr);
     AppendMenuW(packs, MF_STRING, 181, L"打開角色包資料夾");
@@ -143,7 +149,7 @@ void showMenu(HWND hwnd) {
     case 80: promptHoYoLAB(hwnd); break;
     case 81: unlinkHoYoLABFromUI(hwnd); break;
     case 38: chooseExternalPack(hwnd); break;
-    case 39: pet.restoreBuiltinPack(); break;
+    case 39: pet.requestPack(pet.builtinListing()); break;
     case 34: pet.toggleFreeRoam(); break;
     case 35: pet.returnToFloor(); break;
     case 36:
@@ -169,7 +175,7 @@ void showMenu(HWND hwnd) {
     }
     case 74: pet.selectDialogue(false); break;
     case 75: pet.selectDialogue(true); break;
-    case 100: pet.switchCharacterPack("dereqina"); break;
+    case 100: pet.requestPack(pet.builtinListing()); break;
     case 181: {
         auto dir = pet.packsRoot();
         std::filesystem::create_directories(std::filesystem::u8path(dir));
@@ -186,8 +192,8 @@ void showMenu(HWND hwnd) {
     default:
         if (cmd >= 101 && cmd <= 180) {
             int index = cmd - 100;
-            if (index >= 0 && index < int(gApp->menuPackIds.size()))
-                pet.switchCharacterPack(gApp->menuPackIds[size_t(index)]);
+            if (index >= 0 && index < int(gApp->menuPacks.size()))
+                pet.requestPack(gApp->menuPacks[size_t(index)]);
         }
         break;
     }
