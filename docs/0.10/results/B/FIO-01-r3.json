@@ -1,0 +1,463 @@
+{
+  "width": 288,
+  "height": 312,
+  "fps": 15,
+  "stepPx": 3.3054,
+  "floorY": 301.7224,
+  "ankleCenterX": 149,
+  "clips": {
+    "idle": {
+      "frames": 1,
+      "yaw": 0,
+      "seconds": 0.0667,
+      "pngBytes": 37704,
+      "renderSeconds": 0.537
+    },
+    "start": {
+      "frames": 24,
+      "yaw": -90,
+      "seconds": 1.6,
+      "pngBytes": 878396,
+      "renderSeconds": 2.199,
+      "travelPx": 85.9411,
+      "contacts": [
+        {
+          "side": "左",
+          "first": 0,
+          "last": 7,
+          "ankleDriftPx": 0
+        },
+        {
+          "side": "左",
+          "first": 14,
+          "last": 23,
+          "ankleDriftPx": 0.9551
+        },
+        {
+          "side": "右",
+          "first": 0,
+          "last": 16,
+          "ankleDriftPx": 0
+        }
+      ],
+      "defaultSpeedContacts": [
+        {
+          "side": "左",
+          "first": 0,
+          "last": 7,
+          "ankleDriftPx": 0
+        },
+        {
+          "side": "左",
+          "first": 14,
+          "last": 23,
+          "ankleDriftPx": 2.1689
+        },
+        {
+          "side": "右",
+          "first": 0,
+          "last": 16,
+          "ankleDriftPx": 0.6791
+        }
+      ],
+      "groundDeltaPx": [
+        0,
+        0.5208
+      ]
+    },
+    "walk": {
+      "frames": 18,
+      "yaw": -90,
+      "seconds": 1.2,
+      "pngBytes": 696778,
+      "renderSeconds": 1.673,
+      "travelPx": 118.9954,
+      "contacts": [
+        {
+          "side": "左",
+          "first": 0,
+          "last": 1,
+          "ankleDriftPx": 0
+        },
+        {
+          "side": "左",
+          "first": 9,
+          "last": 17,
+          "ankleDriftPx": 0
+        },
+        {
+          "side": "右",
+          "first": 0,
+          "last": 10,
+          "ankleDriftPx": 0
+        }
+      ],
+      "defaultSpeedContacts": [
+        {
+          "side": "左",
+          "first": 0,
+          "last": 1,
+          "ankleDriftPx": 0.1358
+        },
+        {
+          "side": "左",
+          "first": 9,
+          "last": 17,
+          "ankleDriftPx": 1.0865
+        },
+        {
+          "side": "右",
+          "first": 0,
+          "last": 10,
+          "ankleDriftPx": 1.3581
+        }
+      ],
+      "groundDeltaPx": [
+        0.0352,
+        0.5208
+      ]
+    },
+    "stop": {
+      "frames": 18,
+      "yaw": -90,
+      "seconds": 1.2,
+      "pngBytes": 646558,
+      "renderSeconds": 1.662,
+      "travelPx": 33.0543,
+      "contacts": [
+        {
+          "side": "左",
+          "first": 0,
+          "last": 1,
+          "ankleDriftPx": 0
+        },
+        {
+          "side": "左",
+          "first": 9,
+          "last": 17,
+          "ankleDriftPx": 0
+        },
+        {
+          "side": "右",
+          "first": 0,
+          "last": 17,
+          "ankleDriftPx": 0
+        }
+      ],
+      "defaultSpeedContacts": [
+        {
+          "side": "左",
+          "first": 0,
+          "last": 1,
+          "ankleDriftPx": 0.129
+        },
+        {
+          "side": "左",
+          "first": 9,
+          "last": 17,
+          "ankleDriftPx": 0.0068
+        },
+        {
+          "side": "右",
+          "first": 0,
+          "last": 17,
+          "ankleDriftPx": 0.6791
+        }
+      ],
+      "groundDeltaPx": [
+        0.0009,
+        0.5208
+      ]
+    },
+    "rightstart": {
+      "frames": 24,
+      "yaw": 90,
+      "seconds": 1.6,
+      "pngBytes": 852283,
+      "renderSeconds": 2.17,
+      "travelPx": 85.9411,
+      "contacts": [
+        {
+          "side": "左",
+          "first": 0,
+          "last": 7,
+          "ankleDriftPx": 0
+        },
+        {
+          "side": "左",
+          "first": 14,
+          "last": 23,
+          "ankleDriftPx": 0.9551
+        },
+        {
+          "side": "右",
+          "first": 0,
+          "last": 16,
+          "ankleDriftPx": 0
+        }
+      ],
+      "defaultSpeedContacts": [
+        {
+          "side": "左",
+          "first": 0,
+          "last": 7,
+          "ankleDriftPx": 0
+        },
+        {
+          "side": "左",
+          "first": 14,
+          "last": 23,
+          "ankleDriftPx": 2.1689
+        },
+        {
+          "side": "右",
+          "first": 0,
+          "last": 16,
+          "ankleDriftPx": 0.6791
+        }
+      ],
+      "groundDeltaPx": [
+        0,
+        0.5208
+      ]
+    },
+    "rightwalk": {
+      "frames": 18,
+      "yaw": 90,
+      "seconds": 1.2,
+      "pngBytes": 680060,
+      "renderSeconds": 1.607,
+      "travelPx": 118.9954,
+      "contacts": [
+        {
+          "side": "左",
+          "first": 0,
+          "last": 1,
+          "ankleDriftPx": 0
+        },
+        {
+          "side": "左",
+          "first": 9,
+          "last": 17,
+          "ankleDriftPx": 0
+        },
+        {
+          "side": "右",
+          "first": 0,
+          "last": 10,
+          "ankleDriftPx": 0
+        }
+      ],
+      "defaultSpeedContacts": [
+        {
+          "side": "左",
+          "first": 0,
+          "last": 1,
+          "ankleDriftPx": 0.1358
+        },
+        {
+          "side": "左",
+          "first": 9,
+          "last": 17,
+          "ankleDriftPx": 1.0865
+        },
+        {
+          "side": "右",
+          "first": 0,
+          "last": 10,
+          "ankleDriftPx": 1.3581
+        }
+      ],
+      "groundDeltaPx": [
+        0.0352,
+        0.5208
+      ]
+    },
+    "rightstop": {
+      "frames": 18,
+      "yaw": 90,
+      "seconds": 1.2,
+      "pngBytes": 624964,
+      "renderSeconds": 1.73,
+      "travelPx": 33.0543,
+      "contacts": [
+        {
+          "side": "左",
+          "first": 0,
+          "last": 1,
+          "ankleDriftPx": 0
+        },
+        {
+          "side": "左",
+          "first": 9,
+          "last": 17,
+          "ankleDriftPx": 0
+        },
+        {
+          "side": "右",
+          "first": 0,
+          "last": 17,
+          "ankleDriftPx": 0
+        }
+      ],
+      "defaultSpeedContacts": [
+        {
+          "side": "左",
+          "first": 0,
+          "last": 1,
+          "ankleDriftPx": 0.129
+        },
+        {
+          "side": "左",
+          "first": 9,
+          "last": 17,
+          "ankleDriftPx": 0.0068
+        },
+        {
+          "side": "右",
+          "first": 0,
+          "last": 17,
+          "ankleDriftPx": 0.6791
+        }
+      ],
+      "groundDeltaPx": [
+        0.0009,
+        0.5208
+      ]
+    },
+    "sit": {
+      "frames": 36,
+      "yaw": 35,
+      "seconds": 2.4,
+      "pngBytes": 1535806,
+      "renderSeconds": 3.462,
+      "seatY": 210.999,
+      "supportDeltaPx": [
+        -28.7586,
+        -28.7813,
+        -28.7914,
+        -28.7935,
+        -28.7921,
+        -28.7851,
+        -28.698,
+        -28.3349,
+        -27.0158,
+        -25.4515,
+        -23.6756,
+        -21.6706,
+        -19.487,
+        -18.5326,
+        -18.6959,
+        -17.5324,
+        -16.2506,
+        -14.1855,
+        -11.3456,
+        -8.4835,
+        -5.7084,
+        -3.5258,
+        -1.9027,
+        -0.6999,
+        0.1906,
+        0.7566,
+        0.9677,
+        0.8848,
+        0.6587,
+        0.4314,
+        -0.331,
+        -0.3282,
+        -0.3952,
+        -0.5465,
+        -0.688,
+        -0.7363
+      ]
+    },
+    "perch": {
+      "frames": 15,
+      "yaw": 35,
+      "seconds": 1,
+      "pngBytes": 602271,
+      "renderSeconds": 1.47,
+      "seatY": 210.999,
+      "supportDeltaPx": [
+        -0.7385,
+        -0.7383,
+        -0.7358,
+        -0.7269,
+        -0.7087,
+        -0.6811,
+        -0.6483,
+        -0.6172,
+        -0.5961,
+        -0.5926,
+        -0.6108,
+        -0.6503,
+        -0.7064,
+        -0.7054,
+        -0.6408
+      ],
+      "supportFrame0": [
+        101.0321,
+        130.334,
+        210.2605
+      ]
+    },
+    "rise": {
+      "frames": 36,
+      "yaw": 35,
+      "seconds": 2.4,
+      "pngBytes": 1494175,
+      "renderSeconds": 3.221,
+      "seatY": 210.999,
+      "supportDeltaPx": [
+        -0.7385,
+        -0.7361,
+        -0.683,
+        -0.5263,
+        -0.3736,
+        -0.3242,
+        0.3171,
+        0.5586,
+        0.8285,
+        0.9714,
+        0.7461,
+        0.0561,
+        -1.0395,
+        -2.5534,
+        -4.6406,
+        -7.408,
+        -10.7105,
+        -13.4692,
+        -15.6688,
+        -18.8604,
+        -19.8431,
+        -19.1435,
+        -18.3001,
+        -20.1827,
+        -22.0133,
+        -23.7162,
+        -25.2136,
+        -26.4426,
+        -27.362,
+        -28.4348,
+        -28.7799,
+        -28.8753,
+        -28.8514,
+        -28.8188,
+        -28.7963,
+        -28.786
+      ]
+    },
+    "twirl": {
+      "frames": 48,
+      "yaw": 0,
+      "seconds": 3.2,
+      "pngBytes": 1870803,
+      "renderSeconds": 4.733,
+      "crossings": [],
+      "nearestVertexDistanceModelUnits": [
+        0.0289,
+        0.0758
+      ]
+    }
+  }
+}

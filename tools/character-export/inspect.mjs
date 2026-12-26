@@ -1,3 +1,4 @@
+import { rigMeasurements } from "./rig.mjs"
 // Run against trusted PMX files and the creator's existing Three.js exporter.
 import { createHash } from 'node:crypto'
 import { readFileSync, realpathSync, statSync } from 'node:fs'
@@ -79,7 +80,7 @@ export function inspect(model, root) {
   if (missing) issues.push('貼圖缺檔、空檔或路徑超出模型目錄')
   const sideHairRoots = head ? bones.filter(b => bones[b.parentIndex] === head &&
     /(hair|髪|髮|发)/i.test(b.name) && /左|右|[_-][LR][_-]/i.test(b.name)).length : null
-  return { space:'PMX rest pose, Y up, native units', bones:bones.length,
+  return { rig:rigMeasurements(bones), space:'PMX rest pose, Y up, native units', bones:bones.length,
     vertices:vertices.length, rigidBodies:rigidBodies.length, unbound, constraints:constraints.length,
     textures:textures.length, missing, head:vector(head?.position), lower:vector(lower?.position),
     sideHairRoots, sides, issues }
