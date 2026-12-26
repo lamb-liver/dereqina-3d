@@ -182,6 +182,7 @@ final class PetHintView: NSView {
     var text = "" { didSet { needsDisplay = true } }
     var accent: NSColor = PetIcons.lime
     var batteryFraction: CGFloat? = nil
+    var showsGlyph = true
 
     private static let systemHintFont = NSFont.systemFont(ofSize: 12, weight: .medium)
     private static let dialogueFont: NSFont = {
@@ -197,9 +198,9 @@ final class PetHintView: NSView {
         dialogue ? dialogueFont : systemHintFont
     }
 
-    static func width(for text: String, dialogue: Bool = false) -> CGFloat {
+    static func width(for text: String, dialogue: Bool = false, showsGlyph: Bool = true) -> CGFloat {
         let size = (text as NSString).size(withAttributes: [.font: font(dialogue: dialogue)])
-        return ceil(size.width) + 40
+        return ceil(size.width) + (showsGlyph ? 40 : 24)
     }
 
     override func hitTest(_ point: NSPoint) -> NSView? { nil }
@@ -212,10 +213,12 @@ final class PetHintView: NSView {
         pill.lineWidth = 1.2
         pill.stroke()
         let iconRect = NSRect(x: 9, y: bounds.midY - 9, width: 18, height: 18)
-        if let f = batteryFraction {
-            PetIcons.drawBatteryCell(in: iconRect, fraction: f, outline: PetIcons.lime, fill: PetIcons.lime, casing: nil)
-        } else {
-            PetIcons.drawGlyph(glyph, in: iconRect, color: accent)
+        if showsGlyph {
+            if let f = batteryFraction {
+                PetIcons.drawBatteryCell(in: iconRect, fraction: f, outline: PetIcons.lime, fill: PetIcons.lime, casing: nil)
+            } else {
+                PetIcons.drawGlyph(glyph, in: iconRect, color: accent)
+            }
         }
         let paragraph = NSMutableParagraphStyle()
         paragraph.lineBreakMode = .byTruncatingMiddle
@@ -225,7 +228,9 @@ final class PetHintView: NSView {
             .foregroundColor: NSColor(calibratedWhite: 0.96, alpha: 1)
         ]
         let size = (text as NSString).size(withAttributes: attrs)
-        let rect = NSRect(x: 32, y: bounds.midY - size.height / 2, width: max(0, bounds.width - 40), height: ceil(size.height))
+        let textX: CGFloat = showsGlyph ? 32 : 12
+        let textPad: CGFloat = showsGlyph ? 40 : 24
+        let rect = NSRect(x: textX, y: bounds.midY - size.height / 2, width: max(0, bounds.width - textPad), height: ceil(size.height))
         (text as NSString).draw(in: rect, withAttributes: attrs)
     }
 }

@@ -224,8 +224,10 @@ func checkDialogue() throws {
     check(PetHintView.font(dialogue: false) == NSFont.systemFont(ofSize: 12, weight: .medium), "system hint font")
     let fontSample = "嗯？我的帽子歪了嗎？ 123" as NSString
     let measured = fontSample.size(withAttributes: [.font: speechFont])
-    check(PetHintView.width(for: fontSample as String, dialogue: true) == ceil(measured.width) + 40 &&
+    check(PetHintView.width(for: fontSample as String, dialogue: true, showsGlyph: false) == ceil(measured.width) + 24 &&
           measured.height <= 30, "dialogue font metrics")
+    check(PetHintView.width(for: fontSample as String, dialogue: false) == ceil((fontSample as NSString).size(withAttributes: [.font: PetHintView.font(dialogue: false)]).width) + 40,
+          "hint keeps glyph padding")
     let file = PetRuntime.resources!.appendingPathComponent("dialogue.inc")
     var dialogue = Dialogue(source: try String(contentsOf: file, encoding: .utf8))
     let url = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
@@ -308,6 +310,8 @@ func checkDialogue() throws {
     p.confirmTap()
     check(p.hintPanel?.isVisible == true && p.hintPanel?.ignoresMouseEvents == true, "speech is passive")
     check(p.hintView?.usesDialogueFont == true, "tap uses Naikai")
+    check(p.hintView?.showsGlyph == false && p.hintView?.batteryFraction == nil, "dialogue bubble is text only")
+    check(p.view.emote == nil, "dialogue tap hides decorative glyph")
     p.tap(2, zone:.head)
     check(p.tapRepeat.count == 0, "double click clears repeat")
     p.tapRepeat.reset()
@@ -331,7 +335,7 @@ func checkDialogue() throws {
     check(p.hintView?.usesDialogueFont == false, "reminder resets font")
     clock += 6
     p.speak("full", notice:"電量已回滿", full:true)
-    check(p.hintView!.text.hasPrefix("電量已回滿 · ") && p.hintView!.batteryFraction == 1, "combined full notice")
+    check(p.hintView!.text.hasPrefix("電量已回滿 · ") && p.hintView!.batteryFraction == nil && p.hintView?.showsGlyph == false, "combined full notice stays text only")
     check(p.hintView?.usesDialogueFont == false, "combined notice keeps system font")
     p.hideHoverChrome()
     check(!p.hintPanel!.isVisible, "no orphan bubble")

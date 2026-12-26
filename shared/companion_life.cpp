@@ -88,7 +88,8 @@ bool Companion::speak(const std::string& event, const std::string& notice, bool 
         // Dialogue must not consume the motion scheduler's random sequence.
         static thread_local std::mt19937 choices{std::random_device{}()};
         auto line = dialogue.candidate(event, localHour(), now, choices());
-        if (!line.empty() && host->showDialogue(notice.empty() ? line : notice + " · " + line, !notice.empty(), full)) {
+        if (!line.empty() && host->showDialogue(notice.empty() ? line : notice + " · " + line, !notice.empty(), false)) {
+            emoteGlyph.clear();
             dialogue.shown(line, now);
             return true;
         }
@@ -149,13 +150,10 @@ void Companion::checkReminders(double now) {
     savePrefs();
     reminderBanner = kind == "rest" ? "該起來休息一下囉" : kind == "water" ? "記得補充水分" : "絕區零電量已回滿（240/240）";
     reminderBannerUntil = now + 60;
-    if (emotesEnabled) {
-        respond(kind == "rest" ? "coffee" : kind == "water" ? "drop" : "battery");
-        emoteDuration = 3.2;
-    }
     if (state == PetState::Idle && !seat && canClick())
         enterState(PetState::Action, kind == "zzzBattery" ? "greeting" : "look", now);
     speak(kind, reminderBanner, kind == "zzzBattery");
+    emoteGlyph.clear();
     reminderDue = false;
 }
 

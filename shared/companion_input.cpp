@@ -33,7 +33,26 @@ void Companion::confirmTap() {
         if (canClick()) {
             std::string key = grabbedDialogue.empty() ? Rules::zoneName(grabbedZone) : grabbedDialogue;
             bool tease = tapRepeat.note(key, now);
-            speak(tease ? "repeat" : key);
+            bool spoken = speak(tease ? "repeat" : key);
+            if (!spoken) {
+                switch (grabbedZone) {
+                case PetTouch::Head:
+                case PetTouch::Beret: break;
+                case PetTouch::LeftShoe:
+                case PetTouch::RightShoe: respond("!"); break;
+                case PetTouch::Shoulder: respond("✦"); break;
+                case PetTouch::Coat: respond("♪"); break;
+                }
+            }
+        } else {
+            switch (grabbedZone) {
+            case PetTouch::Head:
+            case PetTouch::Beret: break;
+            case PetTouch::LeftShoe:
+            case PetTouch::RightShoe: respond("!"); break;
+            case PetTouch::Shoulder: respond("✦"); break;
+            case PetTouch::Coat: respond("♪"); break;
+            }
         }
         if (!seat) trigger(canClick() && pack.hasClip(touchReply(grabbedZone)) ? touchReply(grabbedZone) : "greeting");
     }
@@ -55,13 +74,15 @@ void Companion::tap(int count) {
         return;
     }
     PetTouch zone = canClick() && (pack.hasPoses || !pack.characterZones.empty()) ? grabbedZone : PetTouch::Coat;
-    switch (zone) {
-    case PetTouch::Head:
-    case PetTouch::Beret: break;
-    case PetTouch::LeftShoe:
-    case PetTouch::RightShoe: respond("!"); break;
-    case PetTouch::Shoulder: respond("✦"); break;
-    case PetTouch::Coat: respond("♪"); break;
+    if (quiet()) {
+        switch (zone) {
+        case PetTouch::Head:
+        case PetTouch::Beret: break;
+        case PetTouch::LeftShoe:
+        case PetTouch::RightShoe: respond("!"); break;
+        case PetTouch::Shoulder: respond("✦"); break;
+        case PetTouch::Coat: respond("♪"); break;
+        }
     }
     seatedTap = seat.has_value();
     singleTapUntil = now + host->doubleClickInterval();

@@ -336,7 +336,7 @@ for (x,y,id) in [(0.50,0.87,"nuzzle"),(0.45,0.12,"boot"),(0.55,0.12,"leftboot"),
     clickPet(x,y)
     tick()
     if id=="tuck" || id=="greeting" {
-        check(p.state == .idle && p.view.sample!.clip.spec.id=="idle" && p.view.emote != nil,"neutral anticipation "+id)
+        check(p.state == .idle && p.view.sample!.clip.spec.id=="idle" && p.view.emote == nil,"neutral anticipation stays text-ready "+id)
     }
     RunLoop.main.run(until:Date(timeIntervalSinceNow:NSEvent.doubleClickInterval+0.05))
     check(p.activeClipID==id,"touch "+id)
@@ -581,7 +581,7 @@ func verifyPackQueueReset() throws {
     check(p.activeClipID == "idle" && p.queuedAction == nil && !menu("取消下一個動作"), "pack clears queue and menu")
     clickPet(0.5,0.55)
     tick()
-    check(p.view.sample?.clip.spec.id == "idle" && p.view.emote != nil, "pending tap before restoring pack")
+    check(p.view.sample?.clip.spec.id == "idle" && p.view.emote == nil, "pending tap before restoring pack")
     p.installPack(original,persist:false)
     RunLoop.main.run(until:Date(timeIntervalSinceNow:NSEvent.doubleClickInterval+0.05))
     tick(12)

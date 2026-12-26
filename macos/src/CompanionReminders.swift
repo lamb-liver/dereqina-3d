@@ -45,16 +45,7 @@ extension Companion3D {
     private func deliverReminder(_ reminder: LocalReminder, now: Double, text: String) {
         reminderBanner = (text, now + 60)
         speak(reminder.kind.rawValue, notice: text)
-        if emotesEnabled {
-            view.emote = EmoteParticle(
-                text: reminder.kind.glyph,
-                color: reminder.kind.color,
-                duration: 3.2,
-                startXFrac: 0.78,
-                startYFrac: 0.62,
-                driftX: 4
-            )
-        }
+        view.emote = nil
         if state == .idle && seat == nil && !quiet && !passThrough && status.interactive && !reduceMotionEnabled {
             let clip = reminder.kind == .zzzBattery ? "greeting" : "look"
             facingLeft = false

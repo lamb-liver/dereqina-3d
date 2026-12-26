@@ -281,7 +281,8 @@ void paintHintText(Canvas& c, HFONT font, const std::wstring& text, int left) {
 
 bool WinHost::showDialogue(const std::string& text, bool notice, bool battery) {
     if (!app->hint || !IsWindowVisible(app->panel) || (!notice && mono() < app->hintUntil)) return false;
-    showHint(text, notice ? "dialogueNotice" : "dialogue", notice ? 6 : 3.2, battery, 1);
+    showHint(text, notice ? "dialogueNotice" : "dialogue", notice ? 6 : 3.2, false, 1);
+    (void)battery;
     return app->talking;
 }
 
