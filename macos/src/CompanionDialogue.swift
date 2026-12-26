@@ -21,7 +21,8 @@ extension Companion3D {
     }
 
     func applyPackDialogue() {
-        dialogue.usePackDefault(pack?.packDialogue ?? "", builtin: currentPackId == "dereqina", zones: pack?.characterZones ?? [])
+        let events = (pack?.characterZones ?? []).map { $0.dialogue.isEmpty ? $0.name : $0.dialogue }
+        dialogue.usePackDefault(pack?.packDialogue ?? "", builtin: currentPackId == "dereqina", events: events)
         loadDialoguePreferences()
     }
 

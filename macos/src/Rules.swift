@@ -198,9 +198,9 @@ struct Dialogue {
 
     mutating func restore() { custom = nil }
 
-    mutating func usePackDefault(_ text: String, builtin: Bool, zones: [CharacterZone]) {
+    mutating func usePackDefault(_ text: String, builtin: Bool, events: [String]) {
         var seen = Set<String>()
-        zoneEvents = zones.map { $0.dialogue.isEmpty ? $0.name : $0.dialogue }
+        zoneEvents = events
             .filter { !$0.contains("|") && !$0.contains(where: { $0.isNewline }) && seen.insert($0).inserted }
         let parsed = text.split(whereSeparator: { $0.isNewline }).map {
             $0.split(separator: "|").map(String.init)
