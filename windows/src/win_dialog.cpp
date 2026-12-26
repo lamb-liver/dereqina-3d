@@ -97,14 +97,7 @@ void chooseExternalPack(HWND hwnd) {
     SHGetPathFromIDListW(pidl, path);
     CoTaskMemFree(pidl);
     std::string folder = U(path);
-    std::string extras = folder;
-    auto slash = extras.find_last_of("\\/");
-    extras = (slash == std::string::npos ? "." : extras.substr(0, slash)) + "\\Extras";
-    if (!gApp->pet.tryExternalPack(folder, extras)) {
-        int choice = MessageBoxW(hwnd, W(Polish::packFallbackMessage(gApp->pet.packError)).c_str(),
-                                 L"未更換影格包", MB_YESNO | MB_ICONWARNING);
-        if (choice == IDYES) gApp->pet.restoreBuiltinPack();
-    }
+    if (!folder.empty()) gApp->pet.requestExternalPack(folder);
 }
 
 void showSettings(HWND hwnd) {

@@ -65,17 +65,7 @@ void Companion::loadPrefs(const std::string& file) {
     reminderFireAt = prefs.num("pet.reminder.fireAt", 0);
     reminderDue = prefs.flag("pet.reminder.due", false);
     reminderDelivered = prefs.flag("pet.reminder.delivered", false);
-    auto savedPack = prefs.str("pet.packPath");
-    auto savedId = prefs.str("pet.activePackId", "dereqina");
-    if (savedId.empty()) savedId = "dereqina";
-    if (savedId != "dereqina") {
-        if (!applySavedCharacterPack()) packFallbackNotice = true;
-    } else if (!savedPack.empty() && savedPack != packDir) {
-        if (!tryExternalPack(savedPack, extrasDir.empty() ? builtinExtrasDir : extrasDir)) {
-            packFallbackNotice = true;
-            prefs.remove("pet.packPath");
-        }
-    }
+    if (!applySavedCharacterPack()) packFallbackNotice = true;
     hoyolabRole = prefs.str("pet.hoyolab.role");
     hoyolabServer = prefs.str("pet.hoyolab.server", "prod_gf_jp");
     hoyolabLinked = prefs.flag("pet.hoyolab.enabled", false) && !hoyolabRole.empty();

@@ -113,6 +113,15 @@ LRESULT CALLBACK trayProc(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp) {
     if (msg == WM_TIMER) {
         // KillTimer does not remove WM_TIMER messages already in the queue.
         if (wp != activityId && (wp != animationId || !gApp->animationTimer)) return 0;
+        auto& selecting = gApp->pet;
+        selecting.pollPack();
+        if (selecting.manualPackPending && selecting.packProgress.empty()) {
+            selecting.manualPackPending = false;
+            if (!selecting.packError.empty() &&
+                MessageBoxW(hwnd, W(Polish::packFallbackMessage(selecting.packError)).c_str(),
+                            L"未更換影格包", MB_YESNO | MB_ICONWARNING) == IDYES)
+                selecting.requestPack(selecting.builtinListing());
+        }
         static double lastTick = 0;
         static std::vector<double> tickMs;
         double now = mono();

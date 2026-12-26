@@ -13,15 +13,43 @@ struct PackListing {
     std::string name;
     std::string path;
     bool builtin = false;
+    std::string version, problem;
+    std::string title() const {
+        if (!problem.empty()) return problem;
+        return name + (version.empty() ? "" : " (" + version + ")") + " [" + id + "]";
+    }
 };
 
 inline std::string sanitizePackId(const std::string& raw) {
-    std::string id;
-    for (unsigned char c : raw) {
-        if ((c >= 'a' && c <= 'z') || (c >= 'A' && c <= 'Z') || (c >= '0' && c <= '9') || c == '-' || c == '_')
-            id.push_back(char(c));
-    }
+    if (raw.empty() || raw.size() > 64) return {};
+    for (unsigned char c : raw)
+        if (!((c >= 'a' && c <= 'z') || (c >= 'A' && c <= 'Z') ||
+              (c >= '0' && c <= '9') || c == '-' || c == '_')) return {};
+    return raw;
+}
+
+inline std::string packIdKey(std::string id) {
+    for (char& c : id) if (c >= 'A' && c <= 'Z') c += 'a' - 'A';
     return id;
+}
+
+// Missing IDs inherit the whole folder name. Never merge by stripping characters.
+inline PackListing describePack(const std::filesystem::path& dir, const Json& meta) {
+    PackListing item;
+    item.path = dir.u8string();
+    auto folder = dir.filename().u8string();
+    const auto* hitZones = meta.get("hitZones");
+    bool legacy = meta.str("id") == "dereqina" && hitZones && hitZones->type == Json::OBJ && !meta.get("zones");
+    item.id = sanitizePackId(meta.get("id") && !legacy ? meta.str("id") : folder);
+    if (item.id.empty() || packIdKey(item.id) == "dereqina") {
+        item.problem = folder + " · ID 無效或保留，請檢查 character.json";
+        item.id.clear();
+    }
+    item.name = meta.str("name");
+    if (item.name.empty()) item.name = meta.str("label");
+    if (item.name.empty()) item.name = folder;
+    item.version = meta.str("version");
+    return item;
 }
 
 inline bool packFolderReady(const std::filesystem::path& dir) {
@@ -60,22 +88,22 @@ inline std::vector<PackListing> scanCharacterPacks(const std::string& packsDir, 
     std::error_code error;
     std::filesystem::path root = std::filesystem::u8path(packsDir);
     if (!std::filesystem::is_directory(root, error)) return found;
-    for (auto& entry : std::filesystem::directory_iterator(root, error)) {
-        if (error) break;
-        if (!entry.is_directory()) continue;
-        auto dir = entry.path();
-        if (!packFolderReady(dir)) continue;
-        std::string path = dir.u8string();
+    std::map<std::string, size_t> first;
+    std::filesystem::directory_iterator end;
+    for (std::filesystem::directory_iterator it(root, error); !error && it != end; it.increment(error)) {
+        auto dir = it->path();
+        if (dir.filename().u8string().front() == '.' || !packFolderReady(dir)) continue;
         if (catalogMetadata(dir / "manifest.json", 2000000).str("schema") != "dereqina-3d-pack-v1") continue;
-        auto meta = catalogMetadata(dir / "character.json", 20000);
-        PackListing item;
-        item.id = sanitizePackId(meta.str("id"));
-        if (item.id.empty() || item.id == "dereqina") item.id = sanitizePackId(dir.filename().u8string());
-        if (item.id.empty() || item.id == "dereqina") continue;
-        item.name = meta.str("name");
-        if (item.name.empty()) item.name = meta.str("label");
-        if (item.name.empty()) item.name = item.id;
-        item.path = path;
+        auto item = describePack(dir, catalogMetadata(dir / "character.json", 20000));
+        if (!item.id.empty()) {
+            auto inserted = first.emplace(packIdKey(item.id), found.size());
+            if (!inserted.second) {
+                auto& prior = found[inserted.first->second];
+                auto other = std::filesystem::u8path(prior.path).filename().u8string();
+                item.problem = other + " / " + dir.filename().u8string() + " · ID 重複 " + item.id;
+                if (prior.problem.empty()) prior.problem = item.problem;
+            }
+        }
         found.push_back(std::move(item));
     }
     std::sort(found.begin(), found.end(), [](const PackListing& a, const PackListing& b) {
@@ -85,6 +113,6 @@ inline std::vector<PackListing> scanCharacterPacks(const std::string& packsDir, 
 }
 
 inline std::string findPackPathById(const std::vector<PackListing>& packs, const std::string& id) {
-    for (auto& pack : packs) if (pack.id == id) return pack.path;
+    for (auto& pack : packs) if (!id.empty() && pack.id == id && pack.problem.empty()) return pack.path;
     return {};
 }

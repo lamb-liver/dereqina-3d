@@ -135,7 +135,7 @@ struct WinApp {
     HANDLE mutex = nullptr;
     bool passHotkeyLive = false, hideHotkeyLive = false;
     std::string hotkeyError;
-    std::vector<std::string> menuPackIds;
+    std::vector<PackListing> menuPacks;
 };
 
 inline constexpr UINT_PTR animationId = 1, activityId = 2;

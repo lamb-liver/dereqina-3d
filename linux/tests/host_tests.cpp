@@ -1567,8 +1567,30 @@ int main(int argc, char** argv) {
         writePack(brokenDialogue, 24, 24, "{\"id\":\"baddialogue\",\"name\":\"壞台詞\"}", "{not json");
         PetPack badLines;
         if (!badLines.load(brokenDialogue.u8string(), "")) return fail("broken dialogue still loads pack");
-        if (!badLines.packDialogue.empty()) return fail("broken dialogue falls back");
+        if (!badLines.packDialogue.empty() || badLines.dialogueWarning.empty()) return fail("broken dialogue falls back");
 
+        auto catalog = root / "catalog";
+        for (int n = 1; n <= 10; ++n) {
+            auto dir = catalog / std::filesystem::u8path(n == 1 ? "中文" : "Legacy" + std::to_string(n));
+            std::filesystem::create_directories(dir);
+            std::filesystem::copy_file(square / "manifest.json", dir / "manifest.json");
+            if (n == 1) std::ofstream(dir / "character.json") << R"({"id":"Test-A","version":"1"})";
+            if (n == 3) std::ofstream(dir / "character.json") << R"({"id":"test-a"})";
+            if (n == 4) std::ofstream(dir / "character.json") << R"({"id":"test.a"})";
+            if (n != 1 && n != 3 && n != 10) continue;
+            for (int pass = 0; pass < 2; ++pass) {
+                auto started = std::chrono::steady_clock::now();
+                auto entries = scanCharacterPacks(catalog.u8string(), "");
+                auto elapsed = std::chrono::steady_clock::now() - started;
+                std::printf("catalog %d pass %d µs %lld\n", n, pass + 1,
+                            (long long)std::chrono::duration_cast<std::chrono::microseconds>(elapsed).count());
+                int blocked = 0;
+                for (auto& row : entries) if (!row.problem.empty()) ++blocked;
+                if (int(entries.size()) != n || blocked != (n == 1 ? 0 : n == 3 ? 2 : 3) ||
+                    (n == 1 && (entries[0].id != "Test-A" || entries[0].version != "1")) ||
+                    (n > 1 && findPackPathById(entries, "Legacy2").empty())) return fail("metadata-only catalog");
+            }
+        }
         auto packs = root / "packs";
         std::filesystem::create_directories(packs / "squarecat");
         std::filesystem::copy(square, packs / "squarecat", std::filesystem::copy_options::recursive);
@@ -1591,7 +1613,21 @@ int main(int argc, char** argv) {
         std::ofstream(customPath) << "hat|*|target\n";
         pet2.host = &host2;
         pet2.loadPrefs((root / "settings.json").u8string());
-        if (!pet2.switchCharacterPack("squarecat")) return fail("switch to scanned pack");
+        auto finishSelection = [&] {
+            while (pet2.packWorker.valid()) {
+                if (pet2.packWorker.wait_for(std::chrono::seconds(12)) != std::future_status::ready) return false;
+                pet2.pollPack();
+            }
+            return pet2.packProgress.empty();
+        };
+        pet2.singleTapUntil = 42;
+        pet2.pendingClicks = 1;
+        pet2.requestPack(listed.front());
+        pet2.requestPack(pet2.builtinListing());
+        pet2.requestPack(listed.front());
+        if (pet2.currentPackId != "dereqina" || !finishSelection() || !pet2.packError.empty())
+            return fail("background latest selection");
+        if (pet2.singleTapUntil != 0 || pet2.pendingClicks) return fail("clear stale tap");
         if (pet2.currentPackId != "squarecat" || pet2.pack.manifest.frameWidth != 24) return fail("switched pack active");
         if (pet2.pack.specCount() != 12 || pet2.pack.hasClip("tilt") || pet2.pack.hasClip("twirl"))
             return fail("custom pack stays independent of builtin extras");
@@ -1603,6 +1639,20 @@ int main(int argc, char** argv) {
             pet2.dialogue.candidate("hat",12,10,0) != "帽子專用句") return fail("pack-specific template");
         std::filesystem::remove(customPath);
         auto fixture = packs / "squarecat";
+        std::ofstream(customPath) << "# comment\r\n\r\nhat|bad|oops\r\n";
+        pet2.selectDialogue(false);
+        if (pet2.dialogueError.find("dialogue.txt 第 3 行") == std::string::npos ||
+            pet2.dialogue.candidate("hat",12,10,0) != "帽子專用句") return fail("custom issue and fallback");
+        std::filesystem::remove(customPath);
+        pet2.requestExternalPack(brokenDialogue.u8string());
+        pet2.packWorker.wait();
+        std::filesystem::rename(brokenDialogue, root / "removed");
+        if (!finishSelection() || pet2.packError.empty() || pet2.currentPackId != "squarecat" ||
+            pet2.activePackId() != "squarecat") return fail("removed before commit");
+        pet2.requestExternalPack(brokenDialogue.u8string());
+        pet2.requestPack(listed.front());
+        if (!finishSelection() || !pet2.packError.empty() || !pet2.dialogueError.empty())
+            return fail("ignore stale failure");
         std::filesystem::remove(fixture / "dialogue.json");
         if (!pet2.switchCharacterPack("squarecat") || !pet2.dialogue.candidate("beret",12,10,0).empty())
             return fail("silent external pack");
@@ -1618,6 +1668,24 @@ int main(int argc, char** argv) {
         auto first = raw.find("{\"id\":\"idle\"");
         auto end = raw.find("]}", first);
         auto one = raw.substr(first,end+2-first);
+        for (int bits = 0; bits < 8; ++bits) for (std::string other : {"", "wriggle", "nuzzle"}) {
+            std::string clips;
+            auto add = [&](const std::string& name) {
+                if (!clips.empty()) clips += ",";
+                clips += std::string(one).replace(7, 4, name);
+            };
+            if (!other.empty()) add(other);
+            if (bits & 1) add("rightstart");
+            if (bits & 2) add("rightwalk");
+            if (bits & 4) add("rightstop");
+            std::ofstream(ext / "manifest.json") << raw.substr(0,first) << clips << "]}";
+            if (!pet2.switchCharacterPack("squarecat") || pet2.pack.hasRightGait() != (bits == 7))
+                return fail("right gait matrix");
+            pet2.facingLeft = false;
+            pet2.trigger("walk");
+            if (pet2.shownFlip != (bits != 7) || !pet2.shown || pet2.shown->spec.id != (bits == 7 ? "rightwalk" : "walk"))
+                return fail("right gait playback");
+        }
         one.replace(7,4,"wriggle");
         std::ofstream(ext / "manifest.json") << raw.substr(0,first) << one << "]}";
         mf.close();
@@ -1626,7 +1694,16 @@ int main(int argc, char** argv) {
         pet2.facingLeft = false;
         pet2.trigger("walk");
         if (!pet2.shownFlip || pet2.activeClipID != "walk") return fail("mirror partial gait");
-        std::filesystem::remove(fixture / "frames" / "walk" / "000.png");
+        auto png = fixture / "frames" / "walk" / "000.png";
+        std::ofstream(png) << "broken";
+        auto previous = pet2.shown;
+        pet2.requestPack(listed.front());
+        if (!finishSelection() || pet2.shown != previous || pet2.packError.find("000.png") == std::string::npos)
+            return fail("corrupt PNG keeps live sample");
+        std::filesystem::copy_file(square / "frames" / "walk" / "000.png", png, std::filesystem::copy_options::overwrite_existing);
+        pet2.requestPack(listed.front());
+        if (!finishSelection() || !pet2.packError.empty()) return fail("repair and retry");
+        std::filesystem::remove(png);
         if (pet2.listCharacterPacks().size()!=1 || pet2.switchCharacterPack("squarecat") ||
             pet2.currentPackId!="squarecat") return fail("scan metadata, validate on selection");
         std::filesystem::remove_all(packs / "squarecat");

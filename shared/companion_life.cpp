@@ -22,18 +22,24 @@ bool Companion::prepareDialogueFile() {
 
 void Companion::loadDialoguePreferences() {
     dialogue.custom.clear();
+    dialogueError = pack.dialogueWarning;
     if (!host) return;
     if (prefs.flag(dialoguePreferenceKey(), false)) return;
-    DialogueFile::load(dialogue, std::filesystem::u8path(dialogueFilePath()));
+    std::string issue;
+    DialogueFile::load(dialogue, std::filesystem::u8path(dialogueFilePath()), &issue);
+    if (!issue.empty()) dialogueError = issue;
 }
 
 void Companion::selectDialogue(bool builtin) {
     prefs.setFlag(dialoguePreferenceKey(), builtin);
     prefs.save();
     dialogue.custom.clear();
-    bool valid = !builtin && DialogueFile::load(dialogue, std::filesystem::u8path(dialogueFilePath()));
+    dialogueError = pack.dialogueWarning;
+    std::string issue;
+    bool valid = !builtin && DialogueFile::load(dialogue, std::filesystem::u8path(dialogueFilePath()), &issue);
+    if (!issue.empty()) dialogueError = issue;
     host->showHint(builtin ? "已恢復角色預設台詞，自訂檔仍保留" :
-        !valid ? "台詞檔缺少或格式有誤，已回到角色預設" :
+        !valid ? (issue.empty() ? "缺少 dialogue.txt" : issue) + "，已回到角色預設" :
         dialogue.custom.empty() ? "尚未填寫自訂台詞" : "已載入自訂台詞", "info", 5, false, 1);
 }
 
