@@ -1,5 +1,6 @@
 import Foundation
 import Security
+import LocalAuthentication
 import CryptoKit
 
 // HoYoLAB 絕區零即時便箋（選用）· 憑證只存 macOS Keychain，絕不寫入 UserDefaults
@@ -38,6 +39,10 @@ enum PetKeychain {
         // Scope its legacy UI switch to one synchronous operation. Fail closed.
         var previous: DarwinBoolean = false
         if !interactive {
+            // Also suppress UI on the query itself for the modern keychain path.
+            let context = LAContext()
+            context.interactionNotAllowed = true
+            query[kSecUseAuthenticationContext as String] = context
             guard SecKeychainGetUserInteractionAllowed(&previous) == errSecSuccess,
                   SecKeychainSetUserInteractionAllowed(false) == errSecSuccess else {
                 throw Failure.status(errSecInteractionNotAllowed)

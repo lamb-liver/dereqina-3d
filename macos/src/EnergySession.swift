@@ -309,8 +309,10 @@ final class EnergySession {
     }
 
     // Force bypasses time throttling only. No timer, wake or reminder grants UI access.
-    func refresh(force: Bool = false, userInitiated: Bool = false) {
-        guard canRefresh, userInitiated || (backgroundAllowed && pause == nil),
+    func refresh(force: Bool = false, userInitiated: Bool = false, confirmedKeychain: Bool = false) {
+        // Manual refresh bypasses throttling, never the Keychain consent dialog.
+        let interactive = userInitiated && confirmedKeychain && (pause == .legacy || pause == .keychain)
+        guard canRefresh, pause == nil || interactive, userInitiated || backgroundAllowed,
               force || userInitiated || Date() >= nextPoll else { return }
         manualRefresh = userInitiated
         fetching = true
@@ -318,7 +320,7 @@ final class EnergySession {
         nextPoll = Date(timeIntervalSinceNow: 600)
         let pair: Credentials
         do {
-            pair = try loadCredentials(interactive: userInitiated)
+            pair = try loadCredentials(interactive: interactive)
         } catch {
             guard generation == ticket else { return }
             fetching = false

@@ -58,14 +58,16 @@ enum SessionTests {
         prefs.set("1300000000", forKey: "pet.hoyolab.role")
         let old = session()
         for _ in 0..<3 { old.refresh(force:true) }
-        precondition(reads.isEmpty && old.pause == .legacy && old.canRefresh)
         old.refresh(userInitiated:true)
+        old.refresh(force:true, confirmedKeychain:true)
+        precondition(reads.isEmpty && old.pause == .legacy && old.canRefresh)
+        old.refresh(userInitiated:true, confirmedKeychain:true)
         for _ in 0..<100 { old.refresh(force:true) }
         precondition(old.error?.contains("取消") == true && reads == [true] && replies.isEmpty)
         session().refresh(force:true)
         precondition(reads.count == 1)
         denied = nil
-        old.refresh(userInitiated:true)
+        old.refresh(userInitiated:true, confirmedKeychain:true)
         precondition(reads == [true,true,true] && replies.count == 1 && !old.canRefresh)
         let note = ZZZNote(current:239,max:240,restore:30)
         replies.removeFirst()(.success(note))
@@ -84,7 +86,7 @@ enum SessionTests {
         old.refresh()
         precondition(writes == 1 && replies.isEmpty && old.snapshot?.current == 239)
         let combined = session()
-        combined.refresh(force:true)
+        combined.refresh(userInitiated:true)
         precondition(reads.last == false && reads.count == 4)
         replies.removeFirst()(.success(note))
         combined.refresh(force:true)
@@ -99,6 +101,17 @@ enum SessionTests {
         let blocked = session()
         for _ in 0..<3 { blocked.refresh(force:true) }
         precondition(reads.count == 5 && !reads.last! && blocked.pause == .keychain && blocked.freshness() != .authExpired)
+        blocked.refresh(userInitiated:true)
+        session().refresh(force:true)
+        precondition(reads.count == 5 && replies.isEmpty)
+        denied = nil
+        blocked.refresh(userInitiated:true, confirmedKeychain:true)
+        precondition(reads.count == 6 && reads.last == true && replies.count == 1 && blocked.pause == nil)
+        replies.removeFirst()(.success(note))
+        blocked.refresh(force:true)
+        precondition(reads.count == 6 && replies.count == 1)
+        replies.removeFirst()(.success(note))
+        denied = errSecInteractionNotAllowed
         let priorRemovals = removals
         precondition(!blocked.unlink().ok && removals == priorRemovals + 1 && blocked.needsCleanup && !blocked.linked)
         denied = nil
