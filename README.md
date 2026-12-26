@@ -42,18 +42,18 @@
 
 右鍵選「角色包 → 打開角色包資料夾」，放入解壓後的資料夾。確認裡面直接看得到 `manifest.json`，再回到「角色包」選擇角色。一次顯示一位，隨時可以切回德蕾琪娜。[查看各平台路徑與格式](docs/character-pack.md)
 
-**版本差異**　目前正式版為 v0.9.6。`main` 已修正外部包右行、摸頭判定與台詞混用，開選單時也只讀基本資料，並以 Extras 覆寫 7 段重渲染動作、讓對話氣泡只顯示台詞。這些修正尚未收錄於 v0.9.6 下載檔。[Windows 驗收步驟](docs/windows-handoff.md)
+**[v0.9.8](https://github.com/lamb-liver/dereqina-3d/releases/tag/v0.9.8)**　Windows 支援中文路徑，收起後暫停動畫更新，保留提醒和自動恢復。這版也保留內海字體，並減少待機影格的記憶體用量和縮放運算。[Windows 效能實測](docs/windows-0.9.8-phase2.md)
 
 <a id="install"></a>
 ## 下載與安裝
 
-到 [GitHub Releases](https://github.com/lamb-liver/dereqina-3d/releases/latest) 展開 **Assets**，下載對應平台的壓縮檔。檔名中的 `X.Y.Z` 是發行版號。更新前先結束舊版桌寵。
+到 [GitHub Releases](https://github.com/lamb-liver/dereqina-3d/releases/latest) 展開 **Assets**，下載對應平台的壓縮檔。更新前先結束舊版桌寵。
 
 | 系統需求與平台指南 | 下載檔案 | 解壓後啟動 |
 | --- | --- | --- |
-| [macOS 13 以上](macos/README.md) · Apple Silicon | `Dereqina3D-macOS-arm64-X.Y.Z.zip` | 將 `德蕾琪娜3D.app` 移到「應用程式」後開啟 |
-| [Windows 10 1703 以上或 11](windows/README.md) · x64 | `DereqinaPet-windows-X.Y.Z.zip` | 解壓整個資料夾，保留同層的 `pack` 與 `Extras`，執行 `DereqinaPet.exe` |
-| [Linux](linux/README.md) · X11 | `dereqina-pet-linux-X.Y.Z.tar.gz` | 保留同層資源，在解壓目錄執行 `./dereqina-pet` |
+| [macOS 13 以上](macos/README.md) · Apple Silicon | `Dereqina3D-macOS-arm64-0.9.8.zip` | 將 `德蕾琪娜3D.app` 移到「應用程式」後開啟 |
+| [Windows 10 1703 以上或 11](windows/README.md) · x64 | `DereqinaPet-windows-0.9.8.zip` | 解壓整個資料夾，保留同層的 `pack`、`Extras` 與 `fonts`，執行 `DereqinaPet.exe` |
+| [Linux](linux/README.md) · X11 | `dereqina-pet-linux-0.9.8.tar.gz` | 保留同層資源，在解壓目錄執行 `./dereqina-pet` |
 
 macOS 版採臨時簽章，未經 Apple 公證。Windows 和 Linux 版未簽章，Windows SmartScreen 可能顯示警告。Linux 需要 X11，Wayland 工作階段需提供 XWayland。
 

@@ -36,6 +36,11 @@
 
 0.9.7 回退至 [v0.9.6](https://github.com/lamb-liver/dereqina-3d/releases/tag/v0.9.6)（`5575178`）。結束桌寵後換回完整發行檔，並把 `pack` 與 `Extras` 一起換回。偏好、台詞檔、角色包目錄、連動、憑證與登入項目不變。合併後才打 `v0.9.7` 標籤。
 
+| 0.9.7 | `v0.9.7` | 更新七段動作與對話氣泡。 |
+| 0.9.8 | `v0.9.8` | 保留內海字體，修正 Windows 中文路徑，優化隱藏排程、待機快取與縮放。 |
+
+0.9.8 沿用 0.9.7 的偏好、角色包、憑證與登入項目。回退時先結束桌寵，再換回完整的 [v0.9.7](https://github.com/lamb-liver/dereqina-3d/releases/tag/v0.9.7) 壓縮檔。Windows 舊版請使用純英文路徑。保留使用者資料。
+
 0.9.6 回退至 [v0.9.5](https://github.com/lamb-liver/dereqina-3d/releases/tag/v0.9.5)（`d176716`）。結束桌寵後換回完整發行檔。保留 `pet.activePackId` 以外的既有偏好、`dialogue.txt`、角色包目錄、連動、憑證與登入項目。舊版會忽略 `pet.activePackId`，並繼續使用內建德蕾琪娜。合併後才打 `v0.9.6` 標籤。
 
 0.9.5 回退至 [v0.9.4](https://github.com/lamb-liver/dereqina-3d/releases/tag/v0.9.4)（`86f21f2`）。結束桌寵後換回完整發行檔，並把 `pack` 與 `Extras` 一起換回。偏好、台詞檔、連動、憑證與登入項目不變。合併後才打 `v0.9.5` 標籤。

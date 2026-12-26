@@ -1,6 +1,6 @@
 # Windows Codex 接手測試｜角色包修正
 
-目標是驗證 v0.9.6 之後的 main。現有 Release 不含修正，兩者版本字串相同，請以提交 SHA 和 Actions run ID 識別。只做驗收與回報，不發布、不覆蓋安裝、不使用真實帳號。
+目標是驗證 v0.9.8。請以提交 SHA 和 Actions run ID 識別建置。只做驗收與回報，不發布、不覆蓋安裝、不使用真實帳號。
 
 ## 取得同一提交的 Windows 成品
 
@@ -12,8 +12,8 @@ $sha = git rev-parse HEAD
 $run = gh run list --workflow ci.yml --branch main --commit $sha --status success --limit 1 --json databaseId --jq '.[0].databaseId'
 if (!$run -or $run -eq 'null') { throw '找不到該提交的成功 CI' }
 $work = Join-Path $env:TEMP ([guid]::NewGuid().ToString())
-gh run download $run -n dereqina-windows-0.9.6 -D $work
-$zip = Join-Path $work 'DereqinaPet-windows-0.9.6.zip'
+gh run download $run -n dereqina-windows-0.9.8 -D $work
+$zip = Join-Path $work 'DereqinaPet-windows-0.9.8.zip'
 Get-FileHash $zip -Algorithm SHA256
 Expand-Archive $zip (Join-Path $work 'app')
 Set-Location (Join-Path $work 'app')
