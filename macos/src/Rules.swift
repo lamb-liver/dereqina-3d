@@ -184,11 +184,16 @@ struct Dialogue {
     private var rows: [[String]] { custom ?? defaults }
     var usingCustom: Bool { custom != nil }
     var template: String {
-        "# UTF-8　事件|時段|台詞　每行一句，行首加 # 可停用。\n" +
+        let lines: [String]
+        if defaults.isEmpty {
+            let keys = ["general"] + zoneEvents.filter { $0 != "general" }
+            lines = keys.map { "#\($0)|*|請填寫台詞" }
+        } else {
+            lines = defaults.map { $0.joined(separator: "|") }
+        }
+        return "# UTF-8　事件|時段|台詞　每行一句，行首加 # 可停用。\n" +
         "# 時段：*、morning、day、evening、night。general 是備用句。儲存後選「重新載入台詞」。\n" +
-        (defaults.isEmpty
-            ? (["general"] + zoneEvents.filter { $0 != "general" }).map { "#\($0)|*|請填寫台詞" }
-            : defaults.map { $0.joined(separator: "|") }).joined(separator: "\n") + "\n"
+        lines.joined(separator: "\n") + "\n"
     }
 
     mutating func restore() { custom = nil }
