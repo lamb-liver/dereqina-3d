@@ -66,6 +66,10 @@ BOOL CALLBACK enumWins(HWND hwnd, LPARAM lp) {
     auto* pack = reinterpret_cast<std::pair<std::vector<ActivityWindow>*, std::map<DWORD, std::string>>*>(lp);
     auto* out = pack->first;
     if (!IsWindowVisible(hwnd) || hwnd == gApp->panel || hwnd == gApp->hover || hwnd == gApp->hint) return TRUE;
+    // A desktop host can span all monitors and share Explorer's PID.
+    // Exclude only its HWND class, not other foreground Explorer windows.
+    wchar_t cls[128]{};
+    if (GetClassNameW(hwnd, cls, 128) && desktopBackgroundClass(cls)) return TRUE;
     RECT r{};
     if (!windowFrame(hwnd, r)) return TRUE;
     DWORD pid = 0; GetWindowThreadProcessId(hwnd, &pid);
@@ -116,9 +120,9 @@ std::optional<int> WinHost::frontPid() {
 bool WinHost::frontIsSystem() {
     HWND f = GetForegroundWindow();
     if (!f) return true;
-    wchar_t cls[128]; GetClassNameW(f, cls, 128);
+    wchar_t cls[128]{}; GetClassNameW(f, cls, 128);
     std::wstring c(cls);
-    return c == L"Shell_TrayWnd" || c == L"Progman" || c == L"WorkerW" || c == L"DV2ControlHost";
+    return c == L"Shell_TrayWnd" || desktopBackgroundClass(c) || c == L"DV2ControlHost";
 }
 bool WinHost::classifyGame(const ActivityWindow& w) { return w.game; }
 bool WinHost::onBattery() {
@@ -223,9 +227,8 @@ void WinHost::setPassThrough(bool pass) {
     app->pass = pass;
     setTransparent(app->panel, pass);
     setTransparent(app->hint, true);
-    bool hoverPass = pass || app->pet.passThrough() || !app->pet.interactive();
-    setTransparent(app->hover, hoverPass);
-    if (hoverPass && app->hover) ShowWindow(app->hover, SW_HIDE);
+    // A miss on the character mask is local to the panel. syncChrome owns
+    // toolbar hit testing, including explicit and timed pass-through.
 }
 void WinHost::requestRedraw() {
     if (!app->panel || !IsWindowVisible(app->panel)) return;
@@ -351,8 +354,12 @@ void WinHost::syncChrome() {
     int hx = (r.left + r.right) / 2 - Product::kHoverBarWidth / 2, hy = r.top - Product::kHoverBarHeight - 6;
     if (hy < 2) { hx = r.right + 8; hy = (r.top + r.bottom) / 2; }
     RECT hr{};
-    if (app->hover) GetWindowRect(app->hover, &hr);
-    bool onBar = app->hover && IsWindowVisible(app->hover) && p.x >= hr.left && p.x <= hr.right && p.y >= hr.top && p.y <= hr.bottom;
+    const bool visible = app->hover && IsWindowVisible(app->hover) && GetWindowRect(app->hover, &hr);
+    const bool onBar = visible && PtInRect(&hr, p);
+    if (keepHoverPosition(visible, onBar, GetCapture() == app->hover)) {
+        hx = hr.left;
+        hy = hr.top;
+    }
     bool toward = Product::towardToolbar(p.x, p.y, (r.left + r.right) / 2.0, r.top, hx, hy, hx + Product::kHoverBarWidth, hy + Product::kHoverBarHeight);
     Product::HoverSample sample;
     sample.now = app->pet.host ? app->pet.host->uptime() : 0;
@@ -363,22 +370,16 @@ void WinHost::syncChrome() {
     bool show = Product::updateHover(app->pet.hoverMachine, sample);
     setTransparent(app->hint, true);
     if (!app->pet.interactive()) hideChrome();
-    static bool hoverShown = false;
-    static bool hoverPass = false;
-    static int hoverX = 0, hoverY = 0;
     if (show && app->hover) {
-        bool pass = overlay.hoverIgnoresMouse;
-        if (!hoverShown || hoverPass != pass || hoverX != hx || hoverY != hy) {
-            setTransparent(app->hover, pass);
+        setTransparent(app->hover, overlay.hoverIgnoresMouse);
+        if (!visible || hr.left != hx || hr.top != hy) {
             Canvas c; c.resize(Product::kHoverBarWidth, Product::kHoverBarHeight);
             drawHoverBar(c, -1, app->pet.passThrough());
             present(app, app->hover, c, hx, hy);
             ShowWindow(app->hover, SW_SHOWNOACTIVATE);
-            hoverShown = true; hoverPass = pass; hoverX = hx; hoverY = hy;
         }
-    } else if (app->hover) {
-        if (hoverShown) ShowWindow(app->hover, SW_HIDE);
-        hoverShown = false;
+    } else if (visible) {
+        ShowWindow(app->hover, SW_HIDE);
     }
     int ind = app->pet.trayIndicator();
     std::wstring tip = W(std::string(DEREQINA_VERSION_LABEL) + " · " + app->pet.activityName());

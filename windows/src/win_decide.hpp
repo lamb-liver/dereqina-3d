@@ -1,5 +1,14 @@
 #pragma once
 #include <cmath>
+#include <string_view>
+
+inline bool desktopBackgroundClass(std::wstring_view name) {
+    return name == L"Progman" || name == L"WorkerW";
+}
+
+inline bool keepHoverPosition(bool visible, bool onBar, bool captured) {
+    return visible && (onBar || captured);
+}
 
 // Windows 呈現與桌面座標的純判斷。數值與 0.7.5 的內聯條件相同。
 enum class PresentKind { Full = 0, Move = 1, Skip = 2 };
