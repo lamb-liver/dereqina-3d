@@ -1,4 +1,4 @@
-德蕾琪娜 3D 0.9.7 授權範圍與第三方聲明
+德蕾琪娜 3D 0.9.8 授權範圍與第三方聲明
 
 對話氣泡使用內海字體 TW Regular（NaikaiFont，源自 Nozomi Seto 的瀨戶字體，由 max32002 維護）。
 字型原檔依 SIL Open Font License 1.1 散布，授權全文見 fonts/OFL.txt。
@@ -91,7 +91,7 @@ Windows：Win32、GDI、DWM、Shell、WinHTTP、認證管理員（advapi32）。
 交叉編譯使用 mingw-w64；產出的執行檔靜態連結執行期，並只匯入系統 DLL。
 
 =======================================================================
-未包含在 0.9.7 執行檔內
+未包含在 0.9.8 執行檔內
 
 目前倉庫與三平台執行檔都不包含 three.js、Ammo.js / Bullet，
 也不包含 Vuena「8 Free Blocky Characters」範例包。

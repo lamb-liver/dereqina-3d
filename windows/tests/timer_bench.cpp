@@ -1,7 +1,7 @@
 #include "win_app.hpp"
 #include <psapi.h>
 #include <cstdio>
-#include <filesystem>
+
 
 // Run from an extracted build with pack/ and Extras/. No daily preferences or accounts.
 struct BenchHost : WinHost {
@@ -24,6 +24,8 @@ int main() {
     auto begin = mono();
     if (!pet.loadPack(U(exeDir()+L"\\pack"),U(exeDir()+L"\\Extras"))) return 1;
     printf("load_ms %.2f\n",(mono()-begin)*1000);
+    pet.fakeClock = Companion::LocalClock{2026,12,26,12,0};
+    pet.seenIntro = true;
     pet.start(mono());
     pet.mode = CompanionMode::Stay;
     pet.nextLifeAt = 1e9;
@@ -97,8 +99,15 @@ int main() {
         SendMessageW(app.trayWnd,WM_TIMER,animationId,0);
         if(!pet.recoverShowCharacter() || !app.animationTimer) return 9;
     }
+    pet.remind("rest",.02,true);
     pet.hideFor(.03);
-    pump(5.2);
+    // Expiry is polled once per second, followed by the fullscreen clear grace period.
+    double hiddenAt = mono();
+    while (mono() - hiddenAt < 9 && (!pet.reminderDelivered || !app.animationTimer))
+        pump(.05);
+    printf("timed_restore_ms %.1f delivered=%d active=%d\n",
+           1000*(mono()-hiddenAt),int(pet.reminderDelivered),int(app.animationTimer));
+    if(!pet.reminderDelivered || !pet.reminderKind.empty()) return 11;
     if(!IsWindowVisible(app.panel)||!app.animationTimer) return 10;
 #endif
     puts("PASS");
