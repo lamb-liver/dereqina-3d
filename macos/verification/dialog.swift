@@ -53,7 +53,7 @@ var cancellations = 0
 var denySave = false
 var denyDelete = false
 var pendingReply: ((Result<ZZZNote, Error>) -> Void)?
-let mockStore = EnergySession.Store(read: { _,_ in fatalError("form read Keychain") },
+let mockStore = EnergySession.Store(read: { _ in fatalError("form read Keychain") },
                                     write: { _,_ in
                                         if denySave { throw PetKeychain.Failure.status(errSecAuthFailed) }
                                         writes += 1
@@ -565,3 +565,48 @@ func verifyPrivacySwitch() {
     print("PASS companion-only AppKit switch, desktop layout and preference preservation")
 }
 verifyPrivacySwitch()
+
+func verifySilentRecovery() {
+    let domain = "local.dereqina.test.recovery." + UUID().uuidString
+    let isolated = UserDefaults(suiteName:domain)!
+    defer { isolated.removePersistentDomain(forName:domain) }
+    isolated.set(true, forKey:"pet.hoyolab.enabled")
+    isolated.set("1300000000", forKey:"pet.hoyolab.role")
+    var saved = [String:String]()
+    var reply: ((Result<ZZZNote, Error>) -> Void)?
+    let store = EnergySession.Store(read: { key in
+        guard let value = saved[key] else { throw PetKeychain.Failure.status(errSecInteractionNotAllowed) }
+        return value
+    }, write: { _,_ in fatalError("must not overwrite old credentials") },
+       insertIfAbsent: { key, value in saved[key] = value },
+       remove: { _ in fatalError("must not delete credentials") })
+    let session = EnergySession(defaults:isolated,store:store,fetch:{ role,server,id,token,callback in
+        check(role=="1300000000" && server=="prod_gf_jp" && id=="123" && token=="mock","locked role")
+        reply = callback
+        return {}
+    })
+    let owner = Companion3D(energy:session)
+    for cancel in [true,false] {
+        let start = Date()
+        let timer = Timer(timeInterval:0.15,repeats:true) { _ in
+            check(Date().timeIntervalSince(start)<8,"recovery timed out")
+            guard let content = NSApp.modalWindow?.contentView else { return }
+            let all = views(content)
+            let buttons = all.compactMap { $0 as? NSButton }
+            if let callback = reply { reply = nil; callback(.success(sample)); return }
+            let fields = all.compactMap { $0 as? NSTextField }.filter { $0.isEnabled && $0.isEditable }
+            check(fields.count==2 && fields.allSatisfy { $0 is NSSecureTextField && $0.stringValue.isEmpty },
+                  "empty secure Cookie fields only")
+            check(all.compactMap { $0 as? NSPopUpButton }.allSatisfy { !$0.isEnabled }, "server locked")
+            for field in fields { field.stringValue = field.placeholderString=="ltuid_v2" ? "123" : "mock" }
+            buttons.first { $0.title == (cancel ? "取消" : "驗證並連動") }?.performClick(nil)
+        }
+        RunLoop.main.add(timer,forMode:.modalPanel)
+        owner.refreshHoYoLABFromMenu()
+        timer.invalidate()
+        check(cancel ? (session.canRecover && saved.isEmpty) : (session.pause == nil && saved.count == 1),
+              "cancel preserves original, save verifies one new item")
+    }
+    print("PASS silent recovery, locked role, protected Cookie fields, cancel and verified save")
+}
+verifySilentRecovery()

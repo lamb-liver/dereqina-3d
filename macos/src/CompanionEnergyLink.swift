@@ -81,16 +81,10 @@ extension Companion3D {
 
     @objc func refreshHoYoLABFromMenu() {
         guard !screensAsleep, energy.canRefresh else { return }
-        let requiresConsent = energy.pause != nil
-        if requiresConsent {
-            let alert = NSAlert()
-            alert.messageText = "允許桌寵讀取已儲存的連動資料？"
-            alert.informativeText = "macOS 可能要求登入鑰匙圈的密碼。舊版分開存放兩筆資料，可能各要求一次授權。取消後會暫停同步，其他桌寵功能不受影響。"
-            alert.addButton(withTitle: "繼續")
-            alert.addButton(withTitle: "取消")
-            guard alert.runModal() == .alertFirstButtonReturn else { return }
+        energy.refresh(userInitiated: true)
+        if energy.canRecover {
+            _ = runHoYoLABLinkForm(energy, recovering: true)
         }
-        energy.refresh(userInitiated: true, confirmedKeychain: requiresConsent)
         settingsWindow?.updateEnergyStatus()
     }
 

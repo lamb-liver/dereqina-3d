@@ -15,7 +15,7 @@
 
 把《絕區零》的德蕾琪娜・挽晝（Dracaene Sunbringer）拖到視窗上緣，等導引線出現再放手，她就會坐在窗沿陪你。點點她的貝雷帽，或讓她在遊戲電量回滿時提醒你。
 
-**[下載與安裝](#install)** · [自訂台詞](#dialogue) · [角色包](#pack) · [HoYoLAB 與隱私](#privacy) · [常見問題](#help) · [授權](#rights)
+**[下載與安裝](#install)** · [自訂台詞](#dialogue) · [菲歐妮角色包](#pack) · [HoYoLAB 與隱私](#privacy) · [常見問題](#help) · [授權](#rights)
 
 <div align="center">
 
@@ -122,11 +122,26 @@ general|night|夜深了，早點休息吧。
 </details>
 
 <a id="pack"></a>
-### 切換角色包
+### 菲歐妮・空想症候群
 
-程式內建德蕾琪娜。發行頁只提供三個平台的程式，**其他角色包需自備**。
+程式內建德蕾琪娜。想換成菲歐妮，可以安裝倉庫裡的 [`phoenix-fantasy` 角色包](packs/phoenix-fantasy)。她有自己的台詞，試著把她拖到窗沿，等她坐下來聊兩句。
 
-右鍵選「角色包 → 打開角色包資料夾」，放入解壓後的資料夾。確認裡面直接看得到 `manifest.json`，再回到「角色包」選擇角色。一次顯示一位，隨時可以切回德蕾琪娜。[查看各平台路徑與格式](docs/character-pack.md)
+1. 在本頁上方選 **Code → Download ZIP**，解壓後找到 `packs/phoenix-fantasy`。這會下載整個倉庫，Release 的三平台程式包未含菲歐妮。
+2. 右鍵點桌寵，選「角色包 → 打開角色包資料夾」，將整個 `phoenix-fantasy` 資料夾放進去。打開該資料夾就應看到 `manifest.json`、`character.json`、`dialogue.json`、`frames`、`masks` 和 `Extras`。
+3. 重新打開「角色包」，選「菲歐妮・空想症候群」。一次顯示一位，隨時可以切回德蕾琪娜。
+
+<details>
+<summary>用 Git 只下載菲歐妮角色包</summary>
+
+```sh
+git clone --filter=blob:none --sparse https://github.com/lamb-liver/desktop-pet.git
+cd desktop-pet
+git sparse-checkout set packs/phoenix-fantasy
+```
+
+完成後從上方第 2 步繼續。其他角色包需自備。[各平台路徑與格式](docs/character-pack.md)
+
+</details>
 
 外部角色包各自保存自訂台詞。沒有可用台詞時，該角色會保持安靜。
 
@@ -136,6 +151,8 @@ general|night|夜深了，早點休息吧。
 **不連動也能使用桌寵、提醒和手動電量估算。** 這是非官方工具，第三方存取可能涉及服務條款與帳號風險。請勿輸入密碼，或在截圖、Issues、私訊中提供 UID、Cookie 或 Token。
 
 驗證及同步透過 HTTPS 將角色 UID、伺服器及 Cookie 欄位 `ltuid_v2`、`ltoken_v2` 送至 `sg-act-public-api.hoyolab.com`。可選亞服、台港澳、美服及歐服。
+
+**macOS 更新後顯示同步暫停？** 在「設定 → 提醒」選「重試或重新驗證…」。桌寵會先靜默讀取，失敗才開啟同一角色的驗證表單。只在桌寵內填入兩個 Cookie，請勿輸入 Mac 密碼。這項修正目前在原始碼中，未收錄於上方的正式版下載檔。
 
 連動與憑證保存方式見 [macOS 指南](macos/README.md#keychain) · [Windows 指南](windows/README.md#隱私與本機資料) · [Linux 指南](linux/README.md#隱私與本機資料)。
 
@@ -173,7 +190,7 @@ macOS 版不要求螢幕錄製權限。桌寵沒有遙測或自動上傳截圖�
 <details>
 <summary>自備影格包的必要動作與載入條件</summary>
 
-自備影格包須符合 `dereqina-3d-pack-v1`，並包含 `idle`、`walk`、`start`、`stop`、`sit`、`perch`、`rise`、`greeting`、`tuck`、`drowsy`、`look`、`stretch`。只有與內建 `macos/pack/manifest.json` 完全相同的包，才會再載入 `macos/Extras`。
+自備影格包須符合 `dereqina-3d-pack-v1`，並包含 `idle`、`walk`、`start`、`stop`、`sit`、`perch`、`rise`、`greeting`、`tuck`、`drowsy`、`look`、`stretch`。外部角色的選用動作放在該包自己的 `Extras`，請一併保留。
 
 </details>
 
